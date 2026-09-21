@@ -1,7 +1,18 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AuthController;
 
 Route::get('/', function () {
     return view('welcome');
 });
+
+// Menampilkan Halaman Login (Default Root URL)
+Route::get('/', [AuthController::class, 'showLoginForm'])->name('login');
+Route::get('/login', [AuthController::class, 'showLoginForm']);
+
+// Memproses Submit Form Login
+Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+
+// Memproses Logout
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
