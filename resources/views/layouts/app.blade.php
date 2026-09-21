@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@yield('title', 'SIMAK ATMI')</title>
+
+    <!-- Plus Jakarta Sans Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome 6 Icons CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        
+        /* 🟢 Mencegah Scrollbar Horizontal Halaman Utuh */
+        html, body { 
+            width: 100%; 
+            min-height: 100vh; 
+            background-color: #EFEFEF; 
+            overflow-x: hidden;
+        }
+
+        /* 🟢 1. TOPBAR STICKY FULL WIDTH (#09354C) */
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            background-color: #09354C;
+            height: 65px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-right: 24px;
+            color: #FFFFFF;
+            width: 100%;
+        }
+
+        .topbar-left {
+            display: flex;
+            align-items: center;
+            height: 100%;
+        }
+
+        /* 🟢 CONTAINER LOGO SELEBAR SIDEBAR */
+        .brand-container {
+            width: 260px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            padding-left: 20px;
+            transition: width 0.3s ease;
+            flex-shrink: 0;
+        }
+
+        .logo-atmi {
+            height: 36px;
+            object-fit: contain;
+            transition: all 0.3s;
+        }
+
+        /* 🟢 HAMBURGER BUTTON TEPAT DI SAMPING LOGO */
+        .hamburger-btn {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 20px;
+            outline: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 45px;
+            height: 45px;
+            flex-shrink: 0;
+            transition: opacity 0.2s;
+        }
+        .hamburger-btn:hover { opacity: 0.8; }
+
+        /* USER PROFILE HOVER & MODAL */
+        .user-profile-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 14px;
+            border-radius: 23px;
+            cursor: pointer;
+            transition: background 0.2s;
+            position: relative;
+        }
+        .user-profile-btn:hover { background-color: rgba(255, 255, 255, 0.2); }
+        .user-avatar { width: 32px; height: 32px; border-radius: 50%; }
+
+        .user-card-dropdown {
+            display: none;
+            position: absolute;
+            top: 55px;
+            right: 0;
+            width: 250px;
+            background: #FFFFFF;
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            color: #333;
+            z-index: 2000;
+            box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.25);
+        }
+        .user-card-dropdown.active { display: block; }
+        .role-badge { background: #D1D5DB; color: #374151; font-size: 11px; padding: 3px 10px; border-radius: 12px; }
+        
+        .btn-keluar {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            margin-top: 15px;
+            padding: 8px 16px;
+            border: 1.5px solid #FF0000;
+            color: #FF0000;
+            background: none;
+            border-radius: 20px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        /* 🟢 2. MAIN LAYOUT DI BAWAH TOPBAR */
+        .app-body {
+            display: flex;
+            min-height: calc(100vh - 65px);
+            width: 100%;
+            overflow-x: hidden;
+        }
+
+        /* SIDEBAR (#074768) */
+        .sidebar {
+            width: 260px;
+            background-color: #074768;
+            color: #FFFFFF;
+            display: flex;
+            flex-direction: column;
+            transition: width 0.3s ease;
+            flex-shrink: 0;
+            padding-top: 15px;
+            overflow: hidden;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 22px;
+            color: #FFFFFF;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            height: 54px;
+            width: 100%;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            transition: background 0.2s;
+        }
+        .nav-item-content { display: flex; align-items: center; gap: 16px; }
+        .nav-item i.nav-icon { font-size: 18px; width: 24px; text-align: center; flex-shrink: 0; }
+        .nav-item:hover, .nav-item.active { background-color: rgba(255, 255, 255, 0.12); }
+
+        /* DROPDOWN MENU SIDEBAR */
+        .dropdown-menu-sidebar {
+            display: none;
+            background-color: #04354E;
+            border-radius: 10px;
+            margin: 8px 12px;
+            box-shadow: 2px 4px 5px 2px rgba(0, 0, 0, 0.25);
+            overflow: hidden;
+        }
+        .dropdown-menu-sidebar.active { display: block; }
+        .dropdown-menu-sidebar a {
+            display: flex; align-items: center; gap: 12px; padding: 12px 18px; color: #FFFFFF;
+            text-decoration: none; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.05);
+            white-space: nowrap;
+        }
+
+        /* MAIN CONTENT AREA RESPONSIF */
+        .main-content {
+            flex: 1;
+            padding: 24px;
+            transition: all 0.3s ease;
+            min-width: 0; /* Mencegah flex item meluap melebihi layar */
+            width: 100%;
+        }
+
+        /* 🟢 STATE COLLAPSED (SAAT HAMBURGER DIKLIK) */
+        body.sidebar-collapsed .brand-container {
+            width: 70px;
+            padding-left: 12px;
+        }
+
+        /* Sembunyikan Logo Besar & Tampilkan Hanya Bila Diperlukan */
+        body.sidebar-collapsed .logo-atmi {
+            opacity: 0;
+            pointer-events: none;
+            width: 0;
+        }
+
+        body.sidebar-collapsed .sidebar {
+            width: 70px;
+        }
+
+        body.sidebar-collapsed .sidebar .menu-text,
+        body.sidebar-collapsed .sidebar .chevron-icon,
+        body.sidebar-collapsed .sidebar .dropdown-menu-sidebar {
+            display: none !important;
+        }
+
+        body.sidebar-collapsed .sidebar .nav-item {
+            justify-content: center;
+            padding: 0;
+        }
+
+        body.sidebar-collapsed .sidebar .nav-item-content {
+            gap: 0;
+            justify-content: center;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. TOPBAR STICKY FULL WIDTH -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <div class="brand-container">
+                <img src="{{ asset('images/logo-atmi.png') }}" alt="Logo Politeknik ATMI" class="logo-atmi">
+            </div>
+            <button class="hamburger-btn" onclick="toggleSidebarCollapse()" title="Tarik/Perluas Sidebar">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+        </div>
+        
+        <!-- USER PROFILE -->
+        <div class="user-profile-btn" onclick="toggleUserDropdown(event)">
+            <img src="https://ui-avatars.com/api/?name=Jane+Doe&background=random" class="user-avatar" alt="Avatar">
+            <span>Jane Doe</span>
+
+            <!-- USER CARD MODAL -->
+            <div class="user-card-dropdown" id="userCard">
+                <img src="https://ui-avatars.com/api/?name=Jane+Doe&background=09354C&color=fff" style="width:50px; height:50px; border-radius:50%; margin-bottom:10px;">
+                <h4 style="font-size:15px; font-weight:700;">Jane Doe</h4>
+                <span class="role-badge">Staff Finance</span>
+                
+                <hr style="margin: 12px 0; border: none; border-top: 1px solid #EEE;">
+                
+                @if(auth()->user()->role ?? 'admin' === 'admin')
+                    <a href="#" style="display:block; text-decoration:none; color:#333; font-weight:600; margin-bottom:12px; font-size:13px;">
+                        <i class="fa-solid fa-user-gear" style="margin-right: 6px;"></i> Kelola Profil
+                    </a>
+                @endif
+
+                <form action="{{ route('logout') }}" method="POST">
+                    @csrf
+                    <button type="submit" class="btn-keluar">
+                        <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                    </button>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. CONTAINER UTAMA -->
+    <div class="app-body">
+        <!-- SIDEBAR VERTIKAL KIRI -->
+        <aside class="sidebar" id="sidebar">
+            <a href="#" class="nav-item active">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-house nav-icon"></i>
+                    <span class="menu-text">Dashboard</span>
+                </div>
+            </a>
+
+            <a href="#" class="nav-item">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-database nav-icon"></i>
+                    <span class="menu-text">Chart of Accounts</span>
+                </div>
+            </a>
+
+            <a href="#" class="nav-item">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-file-pen nav-icon"></i>
+                    <span class="menu-text">Input Anggaran</span>
+                </div>
+            </a>
+
+            <a href="#" class="nav-item">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-arrow-right-arrow-left nav-icon"></i>
+                    <span class="menu-text">Input Transaksi</span>
+                </div>
+            </a>
+
+            <a href="#" class="nav-item">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-book nav-icon"></i>
+                    <span class="menu-text">Buku Kas & Bank</span>
+                </div>
+            </a>
+            
+            <!-- DROPDOWN LAPORAN KEUANGAN -->
+            <div class="nav-item" onclick="toggleLaporanDropdown()">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-square-poll-vertical nav-icon" style="color: rgb(255, 255, 255);"></i>
+                    <span class="menu-text">Laporan Keuangan</span>
+                </div>
+                <i class="fa-solid fa-chevron-down chevron-icon" style="font-size: 12px;"></i>
+            </div>
+
+            <div class="dropdown-menu-sidebar" id="laporanDropdown">
+                <a href="#"><span class="menu-text"> Laporan Laba Rugi</span></a>
+                <a href="#"></i> <span class="menu-text"> Laporan Neraca</span></a>
+                <a href="#"><span class="menu-text"> Laporan Rekap RAB</span></a>
+            </div>
+        </aside>
+
+        <!-- KONTEN UTAMA -->
+        <main class="main-content">
+            @yield('content')
+        </main>
+    </div>
+
+    <script>
+        function toggleSidebarCollapse() {
+            document.body.classList.toggle('sidebar-collapsed');
+
+            // 🟢 Pemicu Otomatis Resize Chart.js
+            setTimeout(() => {
+                window.dispatchEvent(new Event('resize'));
+            }, 310);
+        }
+
+        function toggleUserDropdown(event) {
+            event.stopPropagation();
+            document.getElementById('userCard').classList.toggle('active');
+        }
+
+        function toggleLaporanDropdown() {
+            if (!document.body.classList.contains('sidebar-collapsed')) {
+                document.getElementById('laporanDropdown').classList.toggle('active');
+            }
+        }
+        
+        window.addEventListener('click', function() {
+            document.getElementById('userCard').classList.remove('active');
+        });
+    </script>
+</body>
+</html>

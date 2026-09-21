@@ -16,3 +16,7 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 
 // Memproses Logout
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+Route::get('/dashboard', function () {
+    return view('dashboard');
+});
