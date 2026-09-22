@@ -432,7 +432,7 @@
     <div class="modal-box">
         <h3 class="modal-title">Import Data COA dari Excel</h3>
         <p style="font-size: 13px; color: #6B7280; margin-bottom: 16px;">
-            Pilih file template Excel (`.xls` / `.xlsx`) berisi susunan Chart of Accounts Politeknik.
+            Pilih file template Excel (`.xls` / `.xlsx`) berisi susunan Chart of Accounts Politeknik Industri ATMI.
         </p>
         <div class="form-group">
             <input type="file" class="form-control" accept=".xls,.xlsx">

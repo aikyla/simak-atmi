@@ -24,3 +24,7 @@ Route::get('/dashboard', function () {
 Route::get('/coa', function () {
     return view('coa.index');
 });
+
+Route::get('/anggaran', function () {
+    return view('anggaran.index');
+});

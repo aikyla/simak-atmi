@@ -19,19 +19,19 @@
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
         
-        /* 🟢 Mencegah Scrollbar Horizontal Halaman Utuh */
         html, body { 
             width: 100%; 
             min-height: 100vh; 
             background-color: #EFEFEF; 
-            overflow-x: hidden;
         }
 
-        /* 🟢 1. TOPBAR STICKY FULL WIDTH (#09354C) */
+        /* 🟢 1. TOPBAR FIXED DI PALING ATAS (TIDAK AKAN IKUT SCROLL) */
         .topbar {
-            position: sticky;
+            position: fixed;
             top: 0;
-            z-index: 1000;
+            left: 0;
+            right: 0;
+            z-index: 2000; /* Memastikan topbar selalu berada di lapisan teratas */
             background-color: #09354C;
             height: 65px;
             display: flex;
@@ -40,6 +40,7 @@
             padding-right: 24px;
             color: #FFFFFF;
             width: 100%;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
         }
 
         .topbar-left {
@@ -48,7 +49,6 @@
             height: 100%;
         }
 
-        /* 🟢 CONTAINER LOGO SELEBAR SIDEBAR */
         .brand-container {
             width: 260px;
             height: 100%;
@@ -57,15 +57,16 @@
             padding-left: 20px;
             transition: width 0.3s ease;
             flex-shrink: 0;
+            overflow: hidden;
         }
 
         .logo-atmi {
             height: 36px;
+            width: auto;
             object-fit: contain;
-            transition: all 0.3s;
+            transition: opacity 0.2s ease, transform 0.2s ease;
         }
 
-        /* 🟢 HAMBURGER BUTTON TEPAT DI SAMPING LOGO */
         .hamburger-btn {
             background: none;
             border: none;
@@ -83,7 +84,6 @@
         }
         .hamburger-btn:hover { opacity: 0.8; }
 
-        /* USER PROFILE HOVER & MODAL */
         .user-profile-btn {
             display: flex;
             align-items: center;
@@ -108,7 +108,7 @@
             padding: 20px;
             text-align: center;
             color: #333;
-            z-index: 2000;
+            z-index: 3000;
             box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.25);
         }
         .user-card-dropdown.active { display: block; }
@@ -131,15 +131,15 @@
             text-decoration: none;
         }
 
-        /* 🟢 2. MAIN LAYOUT DI BAWAH TOPBAR */
+        /* 🟢 2. MAIN LAYOUT DI BAWAH TOPBAR (DIBERI PADDING TOP 65px) */
         .app-body {
             display: flex;
-            min-height: calc(100vh - 65px);
+            padding-top: 65px; /* Memberi ruang agar tidak tertutup Topbar Fixed */
+            min-height: 100vh;
             width: 100%;
-            overflow-x: hidden;
         }
 
-        /* SIDEBAR (#074768) */
+        /* 🟢 SIDEBAR STICKY DI BAWAH TOPBAR */
         .sidebar {
             width: 260px;
             background-color: #074768;
@@ -149,7 +149,10 @@
             transition: width 0.3s ease;
             flex-shrink: 0;
             padding-top: 15px;
-            overflow: hidden;
+            position: sticky;
+            top: 65px;
+            height: calc(100vh - 65px);
+            overflow-y: auto;
         }
 
         .nav-item {
@@ -172,7 +175,6 @@
         .nav-item i.nav-icon { font-size: 18px; width: 24px; text-align: center; flex-shrink: 0; }
         .nav-item:hover, .nav-item.active { background-color: rgba(255, 255, 255, 0.12); }
 
-        /* DROPDOWN MENU SIDEBAR */
         .dropdown-menu-sidebar {
             display: none;
             background-color: #04354E;
@@ -191,9 +193,9 @@
         /* MAIN CONTENT AREA RESPONSIF */
         .main-content {
             flex: 1;
-            padding: 24px;
+            padding: 28px 32px;
             transition: all 0.3s ease;
-            min-width: 0; /* Mencegah flex item meluap melebihi layar */
+            min-width: 0;
             width: 100%;
         }
 
@@ -203,7 +205,6 @@
             padding-left: 12px;
         }
 
-        /* Sembunyikan Logo Besar & Tampilkan Hanya Bila Diperlukan */
         body.sidebar-collapsed .logo-atmi {
             opacity: 0;
             pointer-events: none;
@@ -234,7 +235,7 @@
 </head>
 <body>
 
-    <!-- 1. TOPBAR STICKY FULL WIDTH -->
+    <!-- 1. TOPBAR FIXED FULL WIDTH -->
     <header class="topbar">
         <div class="topbar-left">
             <div class="brand-container">
@@ -292,7 +293,7 @@
                 </div>
             </a>
 
-            <a href="#" class="nav-item {{ request()->is('anggaran*') ? 'active' : '' }}">
+            <a href="{{ url('/anggaran') }}" class="nav-item {{ request()->is('anggaran*') ? 'active' : '' }}">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-file-pen nav-icon"></i>
                     <span class="menu-text">Input Anggaran</span>
@@ -315,25 +316,24 @@
             
             <div class="nav-item {{ request()->is('laporan*') ? 'active' : '' }}" onclick="toggleLaporanDropdown()">
                 <div class="nav-item-content">
-                    <i class="fa-solid fa-square-poll-vertical nav-icon" style="color: rgb(255, 255, 255);"></i>
+                    <i class="fa-solid fa-square-poll-vertical nav-icon"></i>
                     <span class="menu-text">Laporan Keuangan</span>
                 </div>
                 <i class="fa-solid fa-chevron-down chevron-icon" style="font-size: 12px;"></i>
             </div>
 
             <div class="dropdown-menu-sidebar" id="laporanDropdown">
-                <a href="#"><span class="menu-text"> Laporan Laba Rugi</span></a>
-                <a href="#"></i> <span class="menu-text"> Laporan Neraca</span></a>
-                <a href="#"><span class="menu-text"> Laporan Rekap RAB</span></a>
+                <a href="#"><span class="menu-text">Laporan Laba Rugi</span></a>
+                <a href="#"><span class="menu-text">Laporan Neraca</span></a>
+                <a href="#"><span class="menu-text">Laporan Rekap RAB</span></a>
             </div>
 
             <a href="#" class="nav-item {{ request()->is('log-activity*') ? 'active' : '' }}">
                 <div class="nav-item-content">
-                    <i class="fa-solid fa-clock-rotate-left nav-icon" style="color: rgb(255, 255, 255);"></i>
+                    <i class="fa-solid fa-clock-rotate-left nav-icon"></i>
                     <span class="menu-text">Log Aktivitas</span>
                 </div>
             </a>
-
         </aside>
 
         <main class="main-content">
