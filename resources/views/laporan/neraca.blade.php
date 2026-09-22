@@ -56,7 +56,7 @@
 
     .btn-cetak-pdf:hover, .btn-ekspor-excel:hover { opacity: 0.9; }
 
-    /* CARD CONTAINER UTAMA (BORDER TIPIS & DROP SHADOW) */
+    /* CARD CONTAINER UTAMA */
     .laporan-card {
         background: #FFFFFF;
         border: 1px solid #D1D5DB;
@@ -65,7 +65,7 @@
         box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.12);
     }
 
-    /* DROPDOWN PERIODE (#074768) */
+    /* DROPDOWN PERIODE */
     .periode-select-wrapper {
         margin-bottom: 20px;
         width: 220px;
@@ -89,7 +89,7 @@
         background-size: 20px;
     }
 
-    /* 🟢 4 METRIKS GRID (CENTER ALIGNED) */
+    /* 4 METRIKS GRID */
     .metrics-grid-4 {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -155,7 +155,7 @@
         color: #1F2937;
     }
 
-    /* STYLING HIERARKI BARIS (SESUAI ACCURATE EXCEL) */
+    /* STYLING HIERARKI BARIS */
     .row-header-1 {
         font-weight: 800;
         background-color: #F9FAFB;
@@ -217,7 +217,7 @@
         </select>
     </div>
 
-    <!-- 🟢 4 METRIKS CARDS (CENTER ALIGNED) -->
+    <!-- 4 METRIKS CARDS -->
     <div class="metrics-grid-4">
         <div class="metric-item-card">
             <span class="metric-label">Total Aset</span>
@@ -247,7 +247,7 @@
                 </tr>
             </thead>
             <tbody>
-                <!-- 🟢 1. ASET (ASSETS) -->
+                <!-- ASET (ASSETS) -->
                 <tr class="row-header-1">
                     <td>ASET (ASSETS)</td>
                     <td></td>
@@ -347,7 +347,7 @@
                     <td style="text-align: right; font-weight: 800;">Rp0</td>
                 </tr>
 
-                <!-- 🟢 2. LIABILITAS DAN EKUITAS (LIABILITIES & EQUITIES) -->
+                <!-- LIABILITAS DAN EKUITAS (LIABILITIES & EQUITIES) -->
                 <tr class="row-header-1">
                     <td>LIABILITAS DAN EKUITAS (LIABILITIES & EQUITIES)</td>
                     <td></td>

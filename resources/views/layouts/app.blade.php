@@ -326,7 +326,7 @@
             <div class="dropdown-menu-sidebar" id="laporanDropdown">
                 <a href="{{ url('laporan/laba-rugi') }}"><span class="menu-text">Laporan Laba Rugi</span></a>
                 <a href="{{ url('laporan/neraca') }}"><span class="menu-text">Laporan Neraca</span></a>
-                <a href="#"><span class="menu-text">Laporan Rekap RAB</span></a>
+                <a href="{{ url('laporan/rab') }}"><span class="menu-text">Laporan Rekap RAB</span></a>
             </div>
 
             <a href="#" class="nav-item {{ request()->is('log-activity*') ? 'active' : '' }}">

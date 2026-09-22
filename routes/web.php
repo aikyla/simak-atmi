@@ -44,3 +44,7 @@ Route::get('/laporan/laba-rugi', function () {
 Route::get('/laporan/neraca', function () {
     return view('laporan.neraca');
 });
+
+Route::get('/laporan/rab', function () {
+    return view('laporan.rab');
+});
