@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon.png') }}">
     <title>@yield('title', 'SIMAK ATMI')</title>
 
     <!-- Plus Jakarta Sans Font -->
@@ -324,7 +325,7 @@
 
             <div class="dropdown-menu-sidebar" id="laporanDropdown">
                 <a href="{{ url('laporan/laba-rugi') }}"><span class="menu-text">Laporan Laba Rugi</span></a>
-                <a href="#"><span class="menu-text">Laporan Neraca</span></a>
+                <a href="{{ url('laporan/neraca') }}"><span class="menu-text">Laporan Neraca</span></a>
                 <a href="#"><span class="menu-text">Laporan Rekap RAB</span></a>
             </div>
 
