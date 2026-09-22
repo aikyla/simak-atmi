@@ -13,18 +13,18 @@
         font-size: 32px;
         font-weight: 800;
         color: #000000;
-        margin-bottom: 12px; /* Jarak dari judul ke tombol di bawahnya */
+        margin-bottom: 12px; 
     }
 
-    /* 🟢 CONTAINER TOMBOL DI BAWAH JUDUL MERAPAT KANAN */
+    /* CONTAINER TOMBOL */
     .btn-action-row {
         display: flex;
-        justify-content: flex-end; /* Dorong tombol ke kanan */
+        justify-content: flex-end; 
         gap: 12px;
         align-items: center;
     }
 
-    /* TOMBOL IMPORT EXCEL (#21A366) */
+    /* TOMBOL IMPORT EXCEL */
     .btn-import-excel {
         background-color: #21A366;
         color: #FFFFFF;
@@ -40,7 +40,7 @@
         transition: opacity 0.2s;
     }
 
-    /* TOMBOL TAMBAH COA BARU (#FBAA19) */
+    /* TOMBOL TAMBAH COA */
     .btn-add-coa {
         background-color: #FBAA19;
         color: #FFFFFF;
@@ -60,7 +60,7 @@
         opacity: 0.9;
     }
 
-    /* CARD CONTAINER UTAMA (BORDER TIPIS & DROP SHADOW) */
+    /* CARD CONTAINER UTAMA */
     .coa-card {
         background: #FFFFFF;
         border: 1px solid #D1D5DB;
@@ -175,7 +175,7 @@
 
     /* AKSI BUTTONS */
     .btn-action-edit {
-        background-color: rgba(97, 168, 255, 0.21); /* #61A8FF opacity 21% */
+        background-color: rgba(97, 168, 255, 0.21); 
         color: #4649FF;
         border: none;
         width: 32px;
@@ -190,7 +190,7 @@
     }
 
     .btn-action-delete {
-        background-color: rgba(255, 107, 107, 0.21); /* #FF6B6B opacity 21% */
+        background-color: rgba(255, 107, 107, 0.21); 
         color: #F10000;
         border: none;
         width: 32px;
@@ -235,7 +235,7 @@
     .form-group label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 6px; }
     .form-control { width: 100%; padding: 10px 12px; border: 1px solid #D1D5DB; border-radius: 8px; font-size: 13px; outline: none; }
 
-    /* WARNING MODAL HAPUS (#FB1919) */
+    /* WARNING MODAL HAPUS */
     .delete-modal-box {
         background: #FFFFFF;
         border-radius: 16px;
@@ -284,7 +284,7 @@
     }
 </style>
 
-<!-- HEADER PAGE DENGAN TOMBOL DI BAWAH JUDUL (KANAN) -->
+<!-- HEADER PAGE -->
 <div class="header-section">
     <h1 class="page-title">Chart of Accounts</h1>
     <div class="btn-action-row">
@@ -297,7 +297,7 @@
     </div>
 </div>
 
-<!-- FLOATING CARD DENGAN SEARCH & TABLE -->
+<!-- FLOATING CARD -->
 <div class="coa-card">
     <div class="filter-bar">
         <div class="search-box">
@@ -331,7 +331,7 @@
                 </tr>
             </thead>
             <tbody>
-                <!-- 1. Header Level 1 -->
+                <!-- Header Level -->
                 <tr>
                     <td style="font-weight: 800; text-align: center;">1.100.000,00</td>
                     <td style="font-weight: 800;">KAS & BANK</td>
@@ -343,7 +343,7 @@
                         <button class="btn-action-delete" onclick="openDeleteModal()"><i class="fa-regular fa-trash-can"></i></button>
                     </td>
                 </tr>
-                <!-- 2. Header Level 2 -->
+                <!-- Header Level -->
                 <tr>
                     <td style="font-weight: 800; text-align: center;">1.110.000,00</td>
                     <td style="font-weight: 800; padding-left: 28px;">KAS</td>
@@ -355,7 +355,7 @@
                         <button class="btn-action-delete" onclick="openDeleteModal()"><i class="fa-regular fa-trash-can"></i></button>
                     </td>
                 </tr>
-                <!-- 3. Detail Akun -->
+                <!-- Detail Akun -->
                 <tr>
                     <td style="text-align: center;">1.110.110,00</td>
                     <td style="padding-left: 46px;">Kas besar YKA</td>
@@ -367,7 +367,7 @@
                         <button class="btn-action-delete" onclick="openDeleteModal()"><i class="fa-regular fa-trash-can"></i></button>
                     </td>
                 </tr>
-                <!-- 4. Detail Akun -->
+                <!-- Detail Akun -->
                 <tr>
                     <td style="text-align: center;">1.110.120,00</td>
                     <td style="padding-left: 46px;">Advance kas Besar YKA</td>

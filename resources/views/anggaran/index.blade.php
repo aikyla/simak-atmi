@@ -23,7 +23,7 @@
         align-items: center;
     }
 
-    /* TOMBOL IMPORT EXCEL (#21A366) */
+    /* TOMBOL IMPORT EXCEL*/
     .btn-import-excel {
         background-color: #21A366;
         color: #FFFFFF;
@@ -49,7 +49,7 @@
         box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.12);
     }
 
-    /* DROPDOWN PERIODE (#09354C) */
+    /* DROPDOWN PERIODE */
     .periode-select-wrapper {
         margin-bottom: 20px;
         width: 240px;
@@ -109,7 +109,7 @@
         color: #1F2937;
     }
 
-    /* INPUT FIELD DI DALAM TABEL */
+    /* INPUT FIELD */
     .input-nominal {
         width: 100%;
         padding: 6px 8px;
@@ -142,7 +142,7 @@
         background-color: #FFFFFF;
     }
 
-    /* TOMBOL SIMPAN (#FBAA19) */
+    /* TOMBOL SIMPAN */
     .btn-save-container {
         display: flex;
         justify-content: flex-end;
@@ -162,7 +162,7 @@
     }
     .btn-simpan-anggaran:hover { opacity: 0.9; }
 
-    /* MODAL IMPORT EXCEL */
+    /* IMPORT EXCEL */
     .modal-overlay {
         display: none;
         position: fixed;
@@ -221,7 +221,7 @@
                 </tr>
             </thead>
             <tbody>
-                <!-- 🟢 1. PENERIMAAN UANG TUNAI (CASH-IN) -->
+                <!-- PENERIMAAN UANG TUNAI  -->
                 <tr class="category-header-row">
                     <td colspan="5">Penerimaan Uang Tunai (Cash-In)</td>
                 </tr>
@@ -256,7 +256,7 @@
                     <td style="text-align: right; padding-right: 12px;">Rp0</td>
                 </tr>
 
-                <!-- 🟢 2. PENGELUARAN UANG TUNAI (CASH-OUT) -->
+                <!-- PENGELUARAN UANG TUNAI -->
                 <tr class="category-header-row">
                     <td colspan="5">Pengeluaran Uang Tunai (Cash-Out)</td>
                 </tr>
@@ -284,7 +284,7 @@
                     <td style="text-align: right; padding-right: 12px;">Rp0</td>
                 </tr>
 
-                <!-- 🟢 3. SALDO AKHIR -->
+                <!-- SALDO AKHIR -->
                 <tr class="saldo-akhir-row">
                     <td>SALDO AKHIR</td>
                     <td style="text-align: right; padding-right: 12px;">Rp0</td>

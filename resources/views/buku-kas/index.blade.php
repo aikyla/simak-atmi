@@ -16,7 +16,7 @@
         margin-bottom: 16px;
     }
 
-    /* 🟢 TAB PILIHAN KAS & BANK (BORDER TIPIS + DROP SHADOW) */
+    /* TAB PILIHAN KAS & BANK */
     .sumber-dana-grid {
         display: flex;
         gap: 12px;
@@ -44,7 +44,7 @@
         border-color: #074768;
     }
 
-    /* STATUS AKTIF (#074768) */
+    /* STATUS AKTIF */
     .btn-sumber-dana.active {
         background-color: #074768;
         color: #FFFFFF;
@@ -69,7 +69,7 @@
         margin-bottom: 20px;
     }
 
-    /* TOMBOL CETAK PDF (#A32121) */
+    /* TOMBOL CETAK PDF */
     .btn-cetak-pdf {
         background-color: #A32121;
         color: #FFFFFF;
@@ -85,7 +85,7 @@
         transition: opacity 0.2s;
     }
 
-    /* TOMBOL EKSPOR EXCEL (#007B42) */
+    /* TOMBOL EKSPOR EXCEL */
     .btn-ekspor-excel {
         background-color: #007B42;
         color: #FFFFFF;
@@ -103,7 +103,7 @@
 
     .btn-cetak-pdf:hover, .btn-ekspor-excel:hover { opacity: 0.9; }
 
-    /* FILTER BAR (PERIODE & SEARCH) */
+    /* FILTER BAR */
     .filter-bar {
         display: flex;
         gap: 16px;
@@ -254,7 +254,7 @@
 <div class="header-section">
     <h1 class="page-title">Buku Kas & Bank</h1>
 
-    <!-- 🟢 OPSI BUKU KAS & 5 BUKU BANK -->
+    <!-- OPSI BUKU KAS & 5 BUKU BANK -->
     <div class="sumber-dana-grid">
         <button class="btn-sumber-dana active" onclick="switchSumberDana(this, 'Buku Kas')">Buku Kas</button>
         <button class="btn-sumber-dana" onclick="switchSumberDana(this, 'Bank BCA Yayasan')">Bank 1</button>
@@ -382,13 +382,10 @@
 
 <script>
     function switchSumberDana(element, name) {
-        // Remove class active dari semua button
         document.querySelectorAll('.btn-sumber-dana').forEach(btn => btn.classList.remove('active'));
         
-        // Tambahkan active ke button yang diklik
         element.classList.add('active');
 
-        // Update nama rekening pada informasi
         document.getElementById('infoRekeningNama').innerText = name;
     }
 </script>

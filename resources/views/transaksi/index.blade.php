@@ -13,13 +13,13 @@
         font-size: 32px;
         font-weight: 800;
         color: #000000;
-        margin-bottom: 12px; /* Jarak antara judul dan tombol di bawahnya */
+        margin-bottom: 12px; 
     }
 
-    /* 🟢 CONTAINER TOMBOL DI BAWAH JUDUL MERAPAT KANAN */
+    /* CONTAINER TOMBOL*/
     .btn-action-row {
         display: flex;
-        justify-content: flex-end; /* Memaksa grup tombol di sisi kanan */
+        justify-content: flex-end; 
         gap: 16px;
         align-items: center;
         flex-wrap: wrap;
@@ -52,7 +52,7 @@
         box-shadow: 0 2px 6px rgba(0,0,0,0.1);
     }
 
-    /* TOMBOL IMPORT EXCEL (#21A366) */
+    /* TOMBOL IMPORT EXCEL */
     .btn-import-excel {
         background-color: #21A366;
         color: #FFFFFF;
@@ -269,11 +269,11 @@
     }
 </style>
 
-<!-- HEADER PAGE DENGAN TOMBOL DI BAWAH JUDUL (KANAN) -->
+<!-- HEADER PAGE -->
 <div class="header-section">
     <h1 class="page-title">Input Transaksi</h1>
     <div class="btn-action-row">
-        <!-- TAB TOGGLE: SINGLE VS BULK -->
+        <!-- TAB TOGGLE -->
         <div class="tab-switcher">
             <button class="tab-btn active" id="tabSingleBtn" onclick="switchTab('single')">Single Input</button>
             <button class="tab-btn" id="tabBulkBtn" onclick="switchTab('bulk')">Bulk Input (Tabel)</button>
@@ -286,17 +286,17 @@
     </div>
 </div>
 
-<!-- 🟢 VERSI 1: SINGLE INPUT FORM -->
+<!-- SINGLE INPUT FORM -->
 <div id="viewSingleInput">
     <div class="transaksi-card">
         <form action="#" method="POST">
-            <!-- 1. TANGGAL TRANSAKSI -->
+            <!-- ANGGAL TRANSAKSI -->
             <div class="form-group-transaksi">
                 <label class="form-label-transaksi">Tanggal transaksi</label>
                 <input type="date" class="input-gray" name="tanggal_transaksi" value="{{ date('Y-m-d') }}" required>
             </div>
 
-            <!-- 2. KATEGORI SUMBER DANA -->
+            <!-- KATEGORI SUMBER DANA -->
             <div class="form-group-transaksi">
                 <label class="form-label-transaksi">Kategori Sumber Dana</label>
                 <div class="radio-group">
@@ -311,7 +311,7 @@
                 </div>
             </div>
 
-            <!-- 3. PILIH REKENING / KAS -->
+            <!-- PILIH REKENING / KAS -->
             <div class="form-group-transaksi" id="rekeningContainer">
                 <label class="form-label-transaksi">Pilih Rekening / Kas:</label>
                 <select class="input-gray" name="rekening_id">
@@ -322,7 +322,7 @@
                 </select>
             </div>
 
-            <!-- 4. JENIS TRANSAKSI -->
+            <!-- JENIS TRANSAKSI -->
             <div class="form-group-transaksi">
                 <label class="form-label-transaksi">Jenis Transaksi</label>
                 <div class="radio-group">
@@ -337,7 +337,7 @@
                 </div>
             </div>
 
-            <!-- 5. KODE & NAMA COA -->
+            <!-- KODE & NAMA COA -->
             <div class="form-group-transaksi">
                 <label class="form-label-transaksi">Kode & Nama COA</label>
                 <div class="input-icon-wrapper">
@@ -346,13 +346,13 @@
                 </div>
             </div>
 
-            <!-- 6. DESKRIPSI -->
+            <!-- DESKRIPSI -->
             <div class="form-group-transaksi">
                 <label class="form-label-transaksi">Deskripsi</label>
                 <textarea class="input-gray" name="deskripsi" rows="3" placeholder="Masukkan deskripsi" required></textarea>
             </div>
 
-            <!-- 7. NOMINAL TRANSAKSI -->
+            <!-- NOMINAL TRANSAKSI -->
             <div class="form-group-transaksi">
                 <label class="form-label-transaksi">Nominal Transaksi</label>
                 <input type="text" class="input-gray" id="nominalInput" name="nominal" placeholder="Rp 0" onkeyup="formatRupiah(this)" required>
@@ -363,10 +363,10 @@
     </div>
 </div>
 
-<!-- 🟢 VERSI 2: BULK INPUT FORM (TABEL DINAMIS) -->
+<!-- BULK INPUT FORM (TABEL DINAMIS) -->
 <div id="viewBulkInput" style="display: none;">
     <div class="transaksi-card-full">
-        <!-- GLOBAL FILTER DI ATAS TABEL BULK -->
+        <!-- GLOBAL FILTER -->
         <div style="display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; background: #F9FAFB; padding: 16px; border-radius: 12px; border: 1px solid #E5E7EB;">
             <div style="flex: 1; min-width: 200px;">
                 <label style="font-size: 13px; font-weight: 700; display: block; margin-bottom: 6px;">Tanggal Transaksi Default</label>
@@ -398,7 +398,6 @@
                     </tr>
                 </thead>
                 <tbody id="bulkTableBody">
-                    <!-- Baris 1 -->
                     <tr>
                         <td style="text-align: center; font-weight: 700;">1</td>
                         <td><input type="date" class="input-table-cell" value="{{ date('Y-m-d') }}"></td>
@@ -477,7 +476,7 @@
         }
     }
 
-    // TOGGLE REKENING BANK (VERSI SINGLE)
+    // TOGGLE REKENING BANK 
     function toggleRekeningBank(isBank) {
         const container = document.getElementById('rekeningContainer');
         container.style.display = isBank ? 'block' : 'none';
@@ -493,7 +492,7 @@
         }
     }
 
-    // TAMBAH BARIS TABEL (VERSI BULK)
+    // TAMBAH BARIS TABEL 
     function addNewRow() {
         const tbody = document.getElementById('bulkTableBody');
         const rowCount = tbody.rows.length + 1;
@@ -533,7 +532,7 @@
         tbody.insertAdjacentHTML('beforeend', newRow);
     }
 
-    // HAPUS BARIS TABEL (VERSI BULK)
+    // HAPUS BARIS TABEL 
     function removeRow(btn) {
         const row = btn.closest('tr');
         const tbody = document.getElementById('bulkTableBody');

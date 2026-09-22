@@ -36,3 +36,11 @@ Route::get('/transaksi', function () {
 Route::get('/buku-kas', function () {
     return view('buku-kas.index');
 });
+
+Route::get('/laporan/laba-rugi', function () {
+    return view('laporan.laba-rugi');
+});
+
+Route::get('/laporan/neraca', function () {
+    return view('laporan.neraca');
+});

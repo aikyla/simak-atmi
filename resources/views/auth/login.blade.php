@@ -16,7 +16,7 @@
 
         .login-wrapper { display: flex; width: 100vw; min-height: 100vh; }
 
-        /* SISI KIRI: BRANDING & GRADIENT */
+        /* BRANDING & GRADIENT */
         .left-panel {
             flex: 1;
             background: linear-gradient(180deg, #0D2A39 0%, #11415A 52%, #276A8C 100%);
@@ -28,7 +28,7 @@
         .system-title { font-size: 32px; font-weight: 800; letter-spacing: 1.5px; margin-bottom: 12px; }
         .system-subtitle { font-size: 18px; font-weight: 600; line-height: 1.4; max-width: 380px; }
 
-        /* SISI KANAN: FORM LOGIN */
+        /* FORM LOGIN */
         .right-panel {
             flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;
             padding: 40px 20px; background-color: #FFFFFF;

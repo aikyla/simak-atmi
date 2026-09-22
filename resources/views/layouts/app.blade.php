@@ -25,13 +25,13 @@
             background-color: #EFEFEF; 
         }
 
-        /* 🟢 1. TOPBAR FIXED DI PALING ATAS (TIDAK AKAN IKUT SCROLL) */
+        /* TOPBAR */
         .topbar {
             position: fixed;
             top: 0;
             left: 0;
             right: 0;
-            z-index: 2000; /* Memastikan topbar selalu berada di lapisan teratas */
+            z-index: 2000; 
             background-color: #09354C;
             height: 65px;
             display: flex;
@@ -131,15 +131,15 @@
             text-decoration: none;
         }
 
-        /* 🟢 2. MAIN LAYOUT DI BAWAH TOPBAR (DIBERI PADDING TOP 65px) */
+        /* MAIN LAYOUT DI BAWAH TOPBAR */
         .app-body {
             display: flex;
-            padding-top: 65px; /* Memberi ruang agar tidak tertutup Topbar Fixed */
+            padding-top: 65px; 
             min-height: 100vh;
             width: 100%;
         }
 
-        /* 🟢 SIDEBAR STICKY DI BAWAH TOPBAR */
+        /*  SIDEBAR STICKY DI BAWAH TOPBAR */
         .sidebar {
             width: 260px;
             background-color: #074768;
@@ -190,7 +190,7 @@
             white-space: nowrap;
         }
 
-        /* MAIN CONTENT AREA RESPONSIF */
+        /* MAIN CONTENT */
         .main-content {
             flex: 1;
             padding: 28px 32px;
@@ -199,7 +199,7 @@
             width: 100%;
         }
 
-        /* 🟢 STATE COLLAPSED (SAAT HAMBURGER DIKLIK) */
+        /* STATE COLLAPSED */
         body.sidebar-collapsed .brand-container {
             width: 70px;
             padding-left: 12px;
@@ -235,7 +235,7 @@
 </head>
 <body>
 
-    <!-- 1. TOPBAR FIXED FULL WIDTH -->
+    <!-- TOPBAR FIXED -->
     <header class="topbar">
         <div class="topbar-left">
             <div class="brand-container">
@@ -275,9 +275,9 @@
         </div>
     </header>
 
-    <!-- 2. CONTAINER UTAMA -->
+    <!-- CONTAINER UTAMA -->
     <div class="app-body">
-        <!-- SIDEBAR VERTIKAL KIRI -->
+        <!-- SIDEBAR VERTIKAL -->
         <aside class="sidebar" id="sidebar">
             <a href="{{ url('/dashboard') }}" class="nav-item {{ request()->is('dashboard*') ? 'active' : '' }}">
                 <div class="nav-item-content">
@@ -323,7 +323,7 @@
             </div>
 
             <div class="dropdown-menu-sidebar" id="laporanDropdown">
-                <a href="#"><span class="menu-text">Laporan Laba Rugi</span></a>
+                <a href="{{ url('laporan/laba-rugi') }}"><span class="menu-text">Laporan Laba Rugi</span></a>
                 <a href="#"><span class="menu-text">Laporan Neraca</span></a>
                 <a href="#"><span class="menu-text">Laporan Rekap RAB</span></a>
             </div>

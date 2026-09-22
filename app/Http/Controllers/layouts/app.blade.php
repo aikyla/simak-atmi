@@ -121,7 +121,7 @@
     </header>
 
     <div class="app-body">
-        <!-- SIDEBAR DENGAN ICON FONT AWESOME -->
+        <!-- SIDEBAR DENGAN ICON FONT -->
         <aside class="sidebar">
             <a href="#" class="nav-item active">
                 <div><i class="fa-solid fa-house"></i> Dashboard</div>
