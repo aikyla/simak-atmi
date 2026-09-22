@@ -4,20 +4,25 @@
 
 @section('content')
 <style>
-    /* PAGE HEADER */
+    /* PAGE HEADER CONTAINER */
     .header-section {
         margin-bottom: 24px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 16px;
     }
 
     .page-title {
         font-size: 32px;
         font-weight: 800;
         color: #000000;
+        margin-bottom: 12px; /* Jarak antara judul dan tombol di bawahnya */
+    }
+
+    /* 🟢 CONTAINER TOMBOL DI BAWAH JUDUL MERAPAT KANAN */
+    .btn-action-row {
+        display: flex;
+        justify-content: flex-end; /* Memaksa grup tombol di sisi kanan */
+        gap: 16px;
+        align-items: center;
+        flex-wrap: wrap;
     }
 
     /* TAB SWITCHER (SINGLE VS BULK) */
@@ -47,6 +52,7 @@
         box-shadow: 0 2px 6px rgba(0,0,0,0.1);
     }
 
+    /* TOMBOL IMPORT EXCEL (#21A366) */
     .btn-import-excel {
         background-color: #21A366;
         color: #FFFFFF;
@@ -95,7 +101,6 @@
         margin-bottom: 10px;
     }
 
-    /* 🟢 REVISI CSS INPUT & DROPDOWN AGAR TIDAK MENUMPUK ATAU MEPET */
     .input-gray {
         width: 100%;
         padding: 12px 16px;
@@ -108,7 +113,6 @@
         transition: border-color 0.2s;
     }
 
-    /* Khusus Select/Dropdown agar panah berjarak aman dari border kanan */
     select.input-gray {
         padding-right: 40px;
         appearance: none;
@@ -153,7 +157,6 @@
         position: relative;
     }
 
-    /* 🟢 REVISI IKON KACA PEMBESAR */
     .input-icon-wrapper i.icon-inside {
         position: absolute;
         right: 16px;
@@ -184,7 +187,7 @@
     }
     .btn-simpan-transaksi:hover { opacity: 0.9; }
 
-    /* STYLING TABEL BULK INPUT (VERSI 2) */
+    /* STYLING TABEL BULK INPUT */
     .bulk-table {
         width: 100%;
         border-collapse: collapse;
@@ -266,17 +269,17 @@
     }
 </style>
 
-<!-- HEADER PAGE & TAB SWITCHER -->
+<!-- HEADER PAGE DENGAN TOMBOL DI BAWAH JUDUL (KANAN) -->
 <div class="header-section">
     <h1 class="page-title">Input Transaksi</h1>
-
-    <div style="display:flex; gap:16px; align-items:center;">
+    <div class="btn-action-row">
         <!-- TAB TOGGLE: SINGLE VS BULK -->
         <div class="tab-switcher">
             <button class="tab-btn active" id="tabSingleBtn" onclick="switchTab('single')">Single Input</button>
             <button class="tab-btn" id="tabBulkBtn" onclick="switchTab('bulk')">Bulk Input (Tabel)</button>
         </div>
 
+        <!-- TOMBOL IMPORT EXCEL -->
         <button class="btn-import-excel" onclick="openImportModal()">
             <i class="fa-solid fa-file-excel"></i> Import Excel
         </button>
@@ -338,7 +341,6 @@
             <div class="form-group-transaksi">
                 <label class="form-label-transaksi">Kode & Nama COA</label>
                 <div class="input-icon-wrapper">
-                    <!-- 🟢 DIPERBAIKI: Tanpa atribut list="" agar tidak ada dua panah menumpuk -->
                     <input type="text" class="input-gray" name="coa_search" placeholder="Cari Chart of Accounts (Kode / Nama)" required style="padding-right: 42px;">
                     <i class="fa-solid fa-magnifying-glass icon-inside"></i>
                 </div>
@@ -372,7 +374,7 @@
             </div>
             <div style="flex: 1; min-width: 200px;">
                 <label style="font-size: 13px; font-weight: 700; display: block; margin-bottom: 6px;">Sumber Dana Default</label>
-                <select class="input-gray" id="bulkDefaultSumber" onchange="applyDefaultSumber(this.value)">
+                <select class="input-gray" id="bulkDefaultSumber">
                     <option value="Kas">Buku Kas</option>
                     <option value="BCA Yayasan (8730357878)">BCA Yayasan (8730357878)</option>
                     <option value="BCA Yayasan 2 (0947547333)">BCA Yayasan 2 (0947547333)</option>
@@ -392,7 +394,7 @@
                         <th style="min-width: 220px;">Akun COA</th>
                         <th>Deskripsi</th>
                         <th style="width: 160px;">Nominal (Rp)</th>
-                        <th style="width: 50px;">Aksi</th>
+                        <th style="width: 50px;">#</th>
                     </tr>
                 </thead>
                 <tbody id="bulkTableBody">
@@ -537,7 +539,6 @@
         const tbody = document.getElementById('bulkTableBody');
         if (tbody.rows.length > 1) {
             row.remove();
-            // Re-index nomor baris
             Array.from(tbody.rows).forEach((r, idx) => {
                 r.cells[0].innerText = idx + 1;
             });

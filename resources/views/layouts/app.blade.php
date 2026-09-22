@@ -307,7 +307,7 @@
                 </div>
             </a>
 
-            <a href="#" class="nav-item {{ request()->is('buku-kas*') ? 'active' : '' }}">
+            <a href="{{ url('/buku-kas') }}" class="nav-item {{ request()->is('buku-kas*') ? 'active' : '' }}">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-book nav-icon"></i>
                     <span class="menu-text">Buku Kas & Bank</span>

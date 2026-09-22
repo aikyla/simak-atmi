@@ -32,3 +32,7 @@ Route::get('/anggaran', function () {
 Route::get('/transaksi', function () {
     return view('transaksi.index');
 });
+
+Route::get('/buku-kas', function () {
+    return view('buku-kas.index');
+});
