@@ -300,7 +300,7 @@
                 </div>
             </a>
 
-            <a href="#" class="nav-item {{ request()->is('transaksi*') ? 'active' : '' }}">
+            <a href="{{ url('/transaksi') }}" class="nav-item {{ request()->is('transaksi*') ? 'active' : '' }}">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-arrow-right-arrow-left nav-icon"></i>
                     <span class="menu-text">Input Transaksi</span>

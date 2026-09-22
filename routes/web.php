@@ -28,3 +28,7 @@ Route::get('/coa', function () {
 Route::get('/anggaran', function () {
     return view('anggaran.index');
 });
+
+Route::get('/transaksi', function () {
+    return view('transaksi.index');
+});
