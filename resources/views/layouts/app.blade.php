@@ -278,43 +278,42 @@
     <div class="app-body">
         <!-- SIDEBAR VERTIKAL KIRI -->
         <aside class="sidebar" id="sidebar">
-            <a href="#" class="nav-item active">
+            <a href="{{ url('/dashboard') }}" class="nav-item {{ request()->is('dashboard*') ? 'active' : '' }}">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-house nav-icon"></i>
                     <span class="menu-text">Dashboard</span>
                 </div>
             </a>
 
-            <a href="#" class="nav-item">
+            <a href="{{ url('/coa') }}" class="nav-item {{ request()->is('coa*') ? 'active' : '' }}">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-database nav-icon"></i>
                     <span class="menu-text">Chart of Accounts</span>
                 </div>
             </a>
 
-            <a href="#" class="nav-item">
+            <a href="#" class="nav-item {{ request()->is('anggaran*') ? 'active' : '' }}">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-file-pen nav-icon"></i>
                     <span class="menu-text">Input Anggaran</span>
                 </div>
             </a>
 
-            <a href="#" class="nav-item">
+            <a href="#" class="nav-item {{ request()->is('transaksi*') ? 'active' : '' }}">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-arrow-right-arrow-left nav-icon"></i>
                     <span class="menu-text">Input Transaksi</span>
                 </div>
             </a>
 
-            <a href="#" class="nav-item">
+            <a href="#" class="nav-item {{ request()->is('buku-kas*') ? 'active' : '' }}">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-book nav-icon"></i>
                     <span class="menu-text">Buku Kas & Bank</span>
                 </div>
             </a>
             
-            <!-- DROPDOWN LAPORAN KEUANGAN -->
-            <div class="nav-item" onclick="toggleLaporanDropdown()">
+            <div class="nav-item {{ request()->is('laporan*') ? 'active' : '' }}" onclick="toggleLaporanDropdown()">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-square-poll-vertical nav-icon" style="color: rgb(255, 255, 255);"></i>
                     <span class="menu-text">Laporan Keuangan</span>
@@ -329,7 +328,6 @@
             </div>
         </aside>
 
-        <!-- KONTEN UTAMA -->
         <main class="main-content">
             @yield('content')
         </main>
@@ -338,8 +336,6 @@
     <script>
         function toggleSidebarCollapse() {
             document.body.classList.toggle('sidebar-collapsed');
-
-            // 🟢 Pemicu Otomatis Resize Chart.js
             setTimeout(() => {
                 window.dispatchEvent(new Event('resize'));
             }, 310);

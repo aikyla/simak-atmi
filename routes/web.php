@@ -20,3 +20,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/dashboard', function () {
     return view('dashboard');
 });
+
+Route::get('/coa', function () {
+    return view('coa.index');
+});
