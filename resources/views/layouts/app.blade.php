@@ -326,6 +326,14 @@
                 <a href="#"></i> <span class="menu-text"> Laporan Neraca</span></a>
                 <a href="#"><span class="menu-text"> Laporan Rekap RAB</span></a>
             </div>
+
+            <a href="#" class="nav-item {{ request()->is('log-activity*') ? 'active' : '' }}">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-clock-rotate-left nav-icon" style="color: rgb(255, 255, 255);"></i>
+                    <span class="menu-text">Log Aktivitas</span>
+                </div>
+            </a>
+
         </aside>
 
         <main class="main-content">
