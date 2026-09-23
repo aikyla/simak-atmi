@@ -52,3 +52,7 @@ Route::get('/laporan/rab', function () {
 Route::get('/users', function () {
     return view('users.index');
 });
+
+Route::get('/log-activity', function () {
+    return view('activity-log.index');
+});
