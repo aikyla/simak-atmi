@@ -103,33 +103,56 @@
             position: absolute;
             top: 55px;
             right: 0;
-            width: 250px;
+            width: 270px;
             background: #FFFFFF;
-            border-radius: 16px;
-            padding: 20px;
+            border-radius: 20px;
+            padding: 24px 20px 20px 20px;
             text-align: center;
             color: #333;
             z-index: 3000;
-            box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.25);
+            box-shadow: 2px 4px 15px rgba(0, 0, 0, 0.2);
         }
+
         .user-card-dropdown.active { display: block; }
         .role-badge { background: #D1D5DB; color: #374151; font-size: 11px; padding: 3px 10px; border-radius: 12px; }
         
+        .user-card-menu-link {
+            display: block;
+            padding: 12px 0;
+            text-decoration: none;
+            color: #000000;
+            font-size: 16px;
+            font-weight: 800;
+            text-align: center;
+            transition: background-color 0.2s;
+        }
+
+        .user-card-menu-link:hover {
+            background-color: #F3F4F6;
+        }
+
         .btn-keluar {
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            width: 100%;
-            margin-top: 15px;
+            width: 140px;
             padding: 8px 16px;
-            border: 1.5px solid #FF0000;
+            border: 2px solid #FF0000;
             color: #FF0000;
-            background: none;
-            border-radius: 20px;
+            background: #FFFFFF;
+            border-radius: 25px;
             font-weight: 700;
+            font-size: 14px;
             cursor: pointer;
             text-decoration: none;
+            margin: 0 auto;
+            transition: all 0.2s;
+        }
+        
+        .btn-keluar:hover {
+            background-color: #FF0000;
+            color: #FFFFFF;
         }
 
         /* MAIN LAYOUT DI BAWAH TOPBAR */
@@ -251,21 +274,34 @@
         <div class="user-profile-btn" onclick="toggleUserDropdown(event)">
             <img src="https://ui-avatars.com/api/?name=Jane+Doe&background=random" class="user-avatar" alt="Avatar">
             <span>Jane Doe</span>
-
-            <!-- USER CARD MODAL -->
+            <!-- USER CARD MODAL  -->
             <div class="user-card-dropdown" id="userCard">
-                <img src="https://ui-avatars.com/api/?name=Jane+Doe&background=09354C&color=fff" style="width:50px; height:50px; border-radius:50%; margin-bottom:10px;">
-                <h4 style="font-size:15px; font-weight:700;">Jane Doe</h4>
-                <span class="role-badge">Staff Finance</span>
-                
-                <hr style="margin: 12px 0; border: none; border-top: 1px solid #EEE;">
-                
-                @if(auth()->user()->role ?? 'admin' === 'admin')
-                    <a href="#" style="display:block; text-decoration:none; color:#333; font-weight:600; margin-bottom:12px; font-size:13px;">
-                        <i class="fa-solid fa-user-gear" style="margin-right: 6px;"></i> Kelola Profil
-                    </a>
-                @endif
+                <div style="text-align: center; margin-bottom: 12px;">
+                    <img src="https://ui-avatars.com/api/?name=Jane+Doe&background=09354C&color=fff" style="width:60px; height:60px; border-radius:50%; margin-bottom:8px;">
+                    <h3 style="font-size:20px; font-weight:800; color:#000000; margin-bottom:4px;">Jane Doe</h3>
+                    <span class="role-badge" style="font-size:12px; padding:4px 12px; background:#C4C4C4; color:#FFFFFF; font-weight:600;">Staff Finance</span>
+                </div>
 
+                <!-- GARIS PEMBATAS 1 -->
+                <hr style="margin: 14px -20px; border: none; border-top: 1px solid #E5E7EB;">
+
+                <!-- LINK KELOLA PROFIL -->
+                <a href="{{ url('/users') }}" class="user-card-menu-link">
+                    Kelola Pengguna
+                </a>
+
+                <!-- GARIS PEMBATAS 2 -->
+                <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
+
+                <!-- 🟢 LINK RIWAYAT AKTIVITAS -->
+                <a href="{{ url('/log-activity') }}" class="user-card-menu-link">
+                    Riwayat Aktivitas
+                </a>
+
+                <!-- GARIS PEMBATAS 3 -->
+                <hr style="margin: 0 -20px 16px -20px; border: none; border-top: 1px solid #E5E7EB;">
+
+                <!-- TOMBOL KELUAR -->
                 <form action="{{ route('logout') }}" method="POST">
                     @csrf
                     <button type="submit" class="btn-keluar">
@@ -328,13 +364,6 @@
                 <a href="{{ url('laporan/neraca') }}"><span class="menu-text">Laporan Neraca</span></a>
                 <a href="{{ url('laporan/rab') }}"><span class="menu-text">Laporan Rekap RAB</span></a>
             </div>
-
-            <a href="#" class="nav-item {{ request()->is('log-activity*') ? 'active' : '' }}">
-                <div class="nav-item-content">
-                    <i class="fa-solid fa-clock-rotate-left nav-icon"></i>
-                    <span class="menu-text">Log Aktivitas</span>
-                </div>
-            </a>
         </aside>
 
         <main class="main-content">

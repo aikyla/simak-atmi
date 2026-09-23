@@ -40,6 +40,21 @@
         transition: opacity 0.2s;
     }
 
+    .btn-simpan-coa {
+        background-color: #FBAA19;
+        color: #FFFFFF;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        transition: opacity 0.2s;
+    }
+
     /* TOMBOL TAMBAH COA */
     .btn-add-coa {
         background-color: #FBAA19;
@@ -231,8 +246,15 @@
         margin-bottom: 20px;
     }
 
-    .form-group { margin-bottom: 16px; }
-    .form-group label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 6px; }
+    .form-group { 
+        margin-bottom: 16px; 
+    }
+    .form-group label { 
+        display: block; 
+        font-size: 13px; 
+        font-weight: 700; 
+        color: #374151; 
+        margin-bottom: 6px; }
     .form-control { width: 100%; padding: 10px 12px; border: 1px solid #D1D5DB; border-radius: 8px; font-size: 13px; outline: none; }
 
     /* WARNING MODAL HAPUS */
@@ -422,7 +444,7 @@
             </div>
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px;">
                 <button type="button" class="btn-filter-target" onclick="closeModal('formModal')">Batal</button>
-                <button type="button" class="btn-import-excel" onclick="closeModal('formModal')">Simpan</button>
+                <button type="button" class="btn-simpan-coa" onclick="closeModal('formModal')">Simpan</button>
             </div>
         </form>
     </div>

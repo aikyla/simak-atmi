@@ -48,3 +48,7 @@ Route::get('/laporan/neraca', function () {
 Route::get('/laporan/rab', function () {
     return view('laporan.rab');
 });
+
+Route::get('/users', function () {
+    return view('users.index');
+});

@@ -125,7 +125,7 @@
         <div class="table-responsive">
             <table style="width: 100%; border-collapse: collapse; font-size: 13px; min-width: 300px;">
                 <thead>
-                    <tr style="border-bottom: 2px solid #EEE; text-align: left;">
+                    <tr style="border-bottom: 2px solid #EEE; text-align: center;">
                         <th style="padding: 10px;">Tanggal</th>
                         <th style="padding: 10px;">Sumber Dana</th>
                         <th style="padding: 10px;">Kode COA</th>
@@ -137,7 +137,7 @@
                 <tbody>
                     <tr style="border-bottom: 1px solid #F3F4F6;">
                         <td style="padding: 10px;">17/09/2026</td>
-                        <td><span style="background:#E0E7FF; color:#3730A3; padding:3px 8px; border-radius:6px; font-weight:600; font-size:11px;"><i class="fa-solid fa-wallet"></i> Kas</span></td>
+                        <td><span style="background:#E0E7FF; color:#3730A3; padding:3px 8px; border-radius:6px; font-weight:600; font-size:11px;"></i>Kas</span></td>
                         <td style="font-weight:700;">1-1001</td>
                         <td style="padding: 10px;">Pembayaran Vendor</td>
                         <td style="font-weight:700;">Rp 100.000</td>
@@ -145,7 +145,7 @@
                     </tr>
                     <tr style="border-bottom: 1px solid #F3F4F6;">
                         <td style="padding: 10px;">16/09/2026</td>
-                        <td><span style="background:#D1FAE5; color:#065F46; padding:3px 8px; border-radius:6px; font-weight:600; font-size:11px;"><i class="fa-solid fa-building-columns"></i> Bank</span></td>
+                        <td><span style="background:#D1FAE5; color:#065F46; padding:3px 8px; border-radius:6px; font-weight:600; font-size:11px;"></i> Bank</span></td>
                         <td style="font-weight:700;">1-1002</td>
                         <td style="padding: 10px;">Pembelian Perlengkapan</td>
                         <td style="font-weight:700;">Rp 2.500.000</td>
@@ -153,7 +153,7 @@
                     </tr>
                     <tr style="border-bottom: 1px solid #F3F4F6;">
                         <td style="padding: 10px;">15/09/2026</td>
-                        <td><span style="background:#D1FAE5; color:#065F46; padding:3px 8px; border-radius:6px; font-weight:600; font-size:11px;"><i class="fa-solid fa-building-columns"></i> Bank</span></td>
+                        <td><span style="background:#D1FAE5; color:#065F46; padding:3px 8px; border-radius:6px; font-weight:600; font-size:11px;"></i> Bank</span></td>
                         <td style="font-weight:700;">1-1002</td>
                         <td style="padding: 10px;">Pembayaran Gaji</td>
                         <td style="font-weight:700;">Rp 50.000.000</td>
