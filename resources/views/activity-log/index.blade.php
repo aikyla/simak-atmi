@@ -16,7 +16,7 @@
         margin-bottom: 20px;
     }
 
-    /* CARD CONTAINER UTAMA (BORDER TIPIS & DROP SHADOW) */
+    /* CARD CONTAINER UTAMA */
     .log-card {
         background: #FFFFFF;
         border: 1px solid #D1D5DB;
@@ -59,7 +59,7 @@
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     }
 
-    /* TOMBOL TAMPILKAN (#FBAA19) & REFRESH */
+    /* TOMBOL TAMPILKAN & REFRESH */
     .btn-tampilkan {
         background-color: #FBAA19;
         color: #FFFFFF;
@@ -94,7 +94,7 @@
 
     .btn-tampilkan:hover, .btn-refresh:hover { opacity: 0.9; }
 
-    /* SEARCH BOX DI KANAN FILTER */
+    /* SEARCH BOX */
     .search-box-log {
         position: relative;
         width: 280px;
@@ -120,7 +120,7 @@
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     }
 
-    /* TABEL LOG AKTIVITAS MODERN */
+    /* TABEL LOG AKTIVITAS */
     .table-container {
         width: 100%;
         overflow-x: auto;

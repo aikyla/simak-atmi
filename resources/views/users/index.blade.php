@@ -264,7 +264,7 @@
         cursor: pointer;
     }
 
-    /* WARNING MODAL HAPUS (#FB1919) */
+    /* WARNING MODAL HAPUS */
     .delete-modal-box {
         background: #FFFFFF;
         border-radius: 20px;

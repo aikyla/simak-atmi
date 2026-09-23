@@ -65,7 +65,7 @@
         box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.12);
     }
 
-    /* FILTER BAR (DROPDOWN PERIODE & FILTER COA) */
+    /* FILTER BAR */
     .filter-bar {
         display: flex;
         gap: 16px;
@@ -179,7 +179,7 @@
         </button>
     </div>
 
-    <!-- TABEL LAPORAN RAB (PLANING VS REAL) -->
+    <!-- TABEL LAPORAN RAB  -->
     <div class="table-container">
         <table class="rab-table">
             <thead>
@@ -253,7 +253,7 @@
                     <td style="text-align: right;">Rp0</td>
                 </tr>
 
-                <!-- PENGELUARAN UANG TUNAI (CASH-OUT) -->
+                <!-- PENGELUARAN UANG TUNAI  -->
                 <tr class="category-header-row">
                     <td colspan="9">Pengeluaran Uang Tunai (Cash-Out)</td>
                 </tr>

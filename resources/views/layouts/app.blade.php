@@ -155,7 +155,7 @@
             color: #FFFFFF;
         }
 
-        /* MAIN LAYOUT DI BAWAH TOPBAR */
+        /* MAIN LAYOUT */
         .app-body {
             display: flex;
             padding-top: 65px; 
@@ -163,7 +163,7 @@
             width: 100%;
         }
 
-        /*  SIDEBAR STICKY DI BAWAH TOPBAR */
+        /*  SIDEBAR STICKY */
         .sidebar {
             width: 260px;
             background-color: #074768;
@@ -282,7 +282,6 @@
                     <span class="role-badge" style="font-size:12px; padding:4px 12px; background:#C4C4C4; color:#FFFFFF; font-weight:600;">Staff Finance</span>
                 </div>
 
-                <!-- GARIS PEMBATAS 1 -->
                 <hr style="margin: 14px -20px; border: none; border-top: 1px solid #E5E7EB;">
 
                 <!-- LINK KELOLA PROFIL -->
@@ -290,18 +289,16 @@
                     Kelola Pengguna
                 </a>
 
-                <!-- GARIS PEMBATAS 2 -->
                 <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
 
-                <!-- 🟢 LINK RIWAYAT AKTIVITAS -->
+                <!-- RIWAYAT AKTIVITAS -->
                 <a href="{{ url('/log-activity') }}" class="user-card-menu-link">
                     Riwayat Aktivitas
                 </a>
 
-                <!-- GARIS PEMBATAS 3 -->
                 <hr style="margin: 0 -20px 16px -20px; border: none; border-top: 1px solid #E5E7EB;">
 
-                <!-- TOMBOL KELUAR -->
+                <!-- KELUAR -->
                 <form action="{{ route('logout') }}" method="POST">
                     @csrf
                     <button type="submit" class="btn-keluar">

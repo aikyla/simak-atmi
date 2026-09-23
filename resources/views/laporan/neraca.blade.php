@@ -98,27 +98,46 @@
     }
 
     .metric-item-card {
-        background: #FFFFFF;
-        border: 1px solid #D1D5DB;
-        border-radius: 12px;
-        padding: 16px 12px;
-        box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.08);
-        text-align: center; /* Rata tengah */
+        border-radius: 14px;
+        padding: 18px 14px;
+        border: 1px solid #E5E7EB;
+        box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.05);
+        text-align: center;
+        transition: transform 0.2s ease;
     }
+
+    .metric-item-card:hover {
+        transform: translateY(-2px);
+    }
+
+    .metric-card-green { background-color: #ECFDF5; }
+    .metric-card-red   { background-color: #FEF2F2; }
+    .metric-card-blue  { background-color: #EFF6FF; }
+    .metric-card-amber { background-color: #FFFBEB; }
 
     .metric-label {
         font-size: 11px;
-        color: #6B7280;
         font-weight: 600;
-        margin-bottom: 6px;
+        margin-bottom: 8px;
         display: block;
     }
 
+    .metric-label-green { color: #065F46; }
+    .metric-label-red   { color: #991B1B; }
+    .metric-label-blue  { color: #1E40AF; }
+    .metric-label-amber { color: #92400E; }
+
     .metric-val {
-        font-size: 22px;
+        font-size: 24px;
         font-weight: 800;
-        color: #000000;
+        letter-spacing: -0.5px;
     }
+
+    .text-val-green { color: #047857; }
+    .text-val-red   { color: #B91C1C; }
+    .text-val-blue  { color: #1D4ED8; }
+    .text-val-amber { color: #B45309; }
+
 
     /* BADGE BALANCE CHECK */
     .balance-badge {
@@ -219,21 +238,21 @@
 
     <!-- 4 METRIKS CARDS -->
     <div class="metrics-grid-4">
-        <div class="metric-item-card">
-            <span class="metric-label">Total Aset</span>
-            <div class="metric-val">Rp99 M</div>
+        <div class="metric-item-card metric-card-green">
+            <span class="metric-label metric-label-green">Total Aset</span>
+            <div class="metric-val text-val-green">Rp99 M</div>
         </div>
-        <div class="metric-item-card">
-            <span class="metric-label">Total Liabilities</span>
-            <div class="metric-val">Rp99 M</div>
+        <div class="metric-item-card metric-card-red">
+            <span class="metric-label metric-label-red">Total Liabilities</span>
+            <div class="metric-val text-val-red">Rp99 M</div>
         </div>
-        <div class="metric-item-card">
-            <span class="metric-label">Total Equities</span>
-            <div class="metric-val">Rp99 M</div>
+        <div class="metric-item-card metric-card-blue">
+            <span class="metric-label metric-label-blue">Total Equities</span>
+            <div class="metric-val text-val-blue">Rp99 M</div>
         </div>
-        <div class="metric-item-card">
-            <span class="metric-label">Balance Check</span>
-            <div class="metric-val balance-badge">BALANCED</div>
+        <div class="metric-item-card metric-card-amber">
+            <span class="metric-label metric-label-amber">Balance Check</span>
+            <div class="metric-val text-val-amber">BALANCED</div>
         </div>
     </div>
 
@@ -247,7 +266,7 @@
                 </tr>
             </thead>
             <tbody>
-                <!-- ASET (ASSETS) -->
+                <!-- ASET  -->
                 <tr class="row-header-1">
                     <td>ASET (ASSETS)</td>
                     <td></td>
@@ -347,7 +366,7 @@
                     <td style="text-align: right; font-weight: 800;">Rp0</td>
                 </tr>
 
-                <!-- LIABILITAS DAN EKUITAS (LIABILITIES & EQUITIES) -->
+                <!-- LIABILITAS DAN EKUITAS -->
                 <tr class="row-header-1">
                     <td>LIABILITAS DAN EKUITAS (LIABILITIES & EQUITIES)</td>
                     <td></td>

@@ -25,7 +25,7 @@
         flex-wrap: wrap;
     }
 
-    /* TAB SWITCHER (SINGLE VS BULK) */
+    /* TAB SWITCHER */
     .tab-switcher {
         display: flex;
         background: #E5E7EB;
@@ -363,7 +363,7 @@
     </div>
 </div>
 
-<!-- BULK INPUT FORM (TABEL DINAMIS) -->
+<!-- BULK INPUT FORM -->
 <div id="viewBulkInput" style="display: none;">
     <div class="transaksi-card-full">
         <!-- GLOBAL FILTER -->

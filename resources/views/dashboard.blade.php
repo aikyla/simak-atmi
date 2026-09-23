@@ -24,7 +24,6 @@
         overflow-x: auto;
     }
 
-    /* 🟢 DITAMBAHKAN FLEXBOX PADA CARD UNTUK MENJAGA ELEMEN TERATUR */
     .floating-card {
         background: #FFFFFF;
         border: 1px solid #D1D5DB;
@@ -35,7 +34,7 @@
         min-width: 0;
         display: flex;
         flex-direction: column;
-        justify-content: space-between; /* Memaksa footer berada di posisi paling bawah yang sejajar */
+        justify-content: space-between; 
     }
 
     .floating-card:hover {
@@ -43,10 +42,31 @@
         box-shadow: 2px 6px 14px 2px rgba(0, 0, 0, 0.16);
     }
 
-    /* 🟢 MENYAMAKAN TINGGI AREA JUDUL AGAR NOMINAL SELALU SEJAJAR HORIZONTAL */
+    .metric-card-green { background-color: #ECFDF5; }
+    .metric-card-red   { background-color: #FEF2F2; }
+    .metric-card-blue  { background-color: #EFF6FF; }
+    .metric-card-amber { background-color: #FFFBEB; }
+
+    .text-val-green { color: #047857; }
+    .text-val-red   { color: #B91C1C; }
+    .text-val-blue  { color: #1D4ED8; }
+    .text-val-amber { color: #B45309; }
+
     .card-title-container {
         min-height: 32px;
         margin-bottom: 6px;
+    }
+
+    .card-footer-info {
+        border-top: 1px solid rgba(0, 0, 0, 0.08);
+        padding-top: 10px;
+        font-size: 11px;
+        color: #4B5563;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap; 
     }
 
     @media (max-width: 1100px) {
@@ -59,58 +79,58 @@
 <!-- 4 TOP METRICS CARDS FLOATING -->
 <div class="metrics-grid">
     <!-- Card 1 -->
-    <div class="floating-card">
+    <div class="floating-card metric-card-green">
         <div>
             <div class="card-title-container">
-                <span style="font-size: 11px; color: #4B5563; font-weight: 600; display:block;">Total Realisasi Pendapatan (September)</span>
+                <span style="font-size: 11.5px; color: #065F46; font-weight: 700; display:block;">Total Realisasi Pendapatan (September)</span>
             </div>
-            <h2 style="font-size: 26px; font-weight: 800; margin-bottom: 10px; color: #000000;">Rp99 M</h2>
+            <h2 class="text-val-green" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">Rp99 M</h2>
         </div>
-        <div style="border-top: 1px solid #E5E7EB; padding-top: 8px; font-size: 11px; color: #6B7280; display:flex; justify-content:space-between;">
-            <span>Target: <b>Rp999 M</b></span>
-            <span>Sisa: <b>Rp900 M</b></span>
+        <div class="card-footer-info">
+            <span>Target: <b style="color: #065F46;">Rp999 M</b></span>
+            <span>Sisa: <b style="color: #065F46;">Rp900 M</b></span>
         </div>
     </div>
 
     <!-- Card 2 -->
-    <div class="floating-card">
+    <div class="floating-card metric-card-red">
         <div>
             <div class="card-title-container">
-                <span style="font-size: 11px; color: #4B5563; font-weight: 600; display:block;">Total Realisasi Pengeluaran (September)</span>
+                <span style="font-size: 11.5px; color: #991B1B; font-weight: 700; display:block;">Total Realisasi Pengeluaran (September)</span>
             </div>
-            <h2 style="font-size: 26px; font-weight: 800; margin-bottom: 10px; color: #000000;">Rp99 M</h2>
+            <h2 class="text-val-red" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">Rp99 M</h2>
         </div>
-        <div style="border-top: 1px solid #E5E7EB; padding-top: 8px; font-size: 11px; color: #6B7280; display:flex; justify-content:space-between;">
-            <span>Budget: <b>Rp999 M</b></span>
-            <span>Sisa: <b>Rp900 M</b></span>
+        <div class="card-footer-info">
+            <span>Budget: <b style="color: #991B1B;">Rp999 M</b></span>
+            <span>Sisa: <b style="color: #991B1B;">Rp900 M</b></span>
         </div>
     </div>
 
-    <!-- Card 3 (SALDO KAS & BANK SEJAJAR) -->
-    <div class="floating-card">
+    <!-- Card 3 -->
+    <div class="floating-card metric-card-blue">
         <div>
             <div class="card-title-container">
-                <span style="font-size: 11px; color: #4B5563; font-weight: 600; display:block;">Saldo Kas & Bank (September)</span>
+                <span style="font-size: 11.5px; color: #1E40AF; font-weight: 700; display:block;">Saldo Kas & Bank (September)</span>
             </div>
-            <h2 style="font-size: 26px; font-weight: 800; margin-bottom: 10px; color: #000000;">Rp99 M</h2>
+            <h2 class="text-val-blue" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">Rp99 M</h2>
         </div>
-        <div style="border-top: 1px solid #E5E7EB; padding-top: 8px; font-size: 11px; color: #6B7280; display:flex; justify-content:space-between;">
-            <span>Kas: <b>Rp99 M</b></span>
-            <span>Bank: <b>Rp99 M</b></span>
+        <div class="card-footer-info">
+            <span>Kas: <b style="color: #1E40AF;">Rp99 M</b></span>
+            <span>Bank: <b style="color: #1E40AF;">Rp99 M</b></span>
         </div>
     </div>
 
     <!-- Card 4 -->
-    <div class="floating-card">
+    <div class="floating-card metric-card-amber">
         <div>
             <div class="card-title-container">
-                <span style="font-size: 11px; color: #4B5563; font-weight: 600; display:block;">% Serapan Anggaran RAB (September)</span>
+                <span style="font-size: 11.5px; color: #92400E; font-weight: 700; display:block;">% Serapan Anggaran RAB (September)</span>
             </div>
-            <h2 style="font-size: 26px; font-weight: 800; margin-bottom: 10px; color: #000000;">68%</h2>
+            <h2 class="text-val-amber" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">68%</h2>
         </div>
-        <div style="border-top: 1px solid #E5E7EB; padding-top: 8px; font-size: 11px; color: #6B7280; display:flex; justify-content:space-between;">
-            <span>Terpakai: <b>Rp67,32 M</b></span>
-            <span>Target: <b>Rp99 M</b></span>
+        <div class="card-footer-info">
+            <span>Terpakai: <b style="color: #92400E;">Rp67,32 M</b></span>
+            <span>Target: <b style="color: #92400E;">Rp99 M</b></span>
         </div>
     </div>
 </div>
