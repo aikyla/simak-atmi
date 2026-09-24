@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Budget extends Model
+{
+    use HasFactory;
+
+    protected $table = 'budget'; 
+    protected $primaryKey = 'id_budget';
+
+    protected $fillable = [
+        'coa_id',
+        'periode_bul',
+        'periode_tah',
+        'minggu_ke',
+        'jumlah_plan',
+        'created_by',
+    ];
+
+    public function coa()
+    {
+        return $this->belongsTo(ChartOfAccount::class, 'coa_id', 'id_coa');
+    }
+}

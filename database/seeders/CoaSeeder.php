@@ -55,6 +55,7 @@ class CoaSeeder extends Seeder
 
             // Tipe Akun & Saldo Normal dari digit pertama
             $firstDigit = substr($kodeAkun, 0, 1);
+
             $typeMap = [
                 '1' => ['ASSET', 'DEBIT'],
                 '2' => ['LIABILITY', 'CREDIT'],
@@ -66,7 +67,7 @@ class CoaSeeder extends Seeder
                 '8' => ['EXPENSE', 'DEBIT'],
                 '9' => ['EXPENSE', 'DEBIT'],
             ];
-
+            
             [$tipeAkun, $normalBalance] = $typeMap[$firstDigit] ?? ['ASSET', 'DEBIT'];
 
             $insertedId = DB::table('coa')->insertGetId([

@@ -12,7 +12,7 @@ class CoaController extends Controller
      */
     public function index(Request $request)
     {
-        $query = ChartOfAccount::with('parent');
+        $query = ChartOfAccount::with(['parent', 'children']);
 
         // Filter Pencarian Kode atau Nama Akun
         if ($request->has('search') && $request->search != '') {
@@ -29,11 +29,14 @@ class CoaController extends Controller
         }
 
         // Urutkan berdasarkan kode akun
-        $coas = $query->orderBy('kode_akun', 'asc')->paginate(15);
+        $coas = $query->orderBy('kode_akun', 'asc')->paginate(50);
 
         // Ambil semua akun induk untuk pilihan dropdown Modal Tambah/Edit
-        $parentAccounts = ChartOfAccount::orderBy('kode_akun', 'asc')->get();
-
+        $parentAccounts = ChartOfAccount::whereNull('id_ortu')
+            ->orWhereHas('children')
+            ->orderBy('kode_akun', 'asc')
+            ->get();
+            
         return view('coa.index', compact('coas', 'parentAccounts'));
     }
 
@@ -49,7 +52,8 @@ class CoaController extends Controller
         ]);
 
         // Otomatisasi Tipe Akun & Saldo Normal dari digit pertama kode COA
-        $firstDigit = substr(trim($request->kode_akun), 0, 1);
+       $firstDigit = substr(trim($request->kode_akun), 0, 1);
+
         $typeMap = [
             '1' => ['ASSET', 'DEBIT'],
             '2' => ['LIABILITY', 'CREDIT'],

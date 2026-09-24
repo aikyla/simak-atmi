@@ -368,8 +368,9 @@
             <tbody>
                 @forelse($coas as $coa)
                     @php
-                        $isHeader = is_null($coa->id_ortu);
-                        $targetLaporan = in_array($coa->tipe_akun, ['ASSET', 'LIABILITY', 'EQUITY']) ? 'Neraca' : 'Laba Rugi';
+                        $isHeader = is_null($coa->id_ortu) || $coa->children->isNotEmpty();
+                        $firstDigit = substr(trim($coa->kode_akun), 0, 1);
+                        $targetLaporan = in_array($firstDigit, ['1', '2', '3']) ? 'Neraca' : 'Laba Rugi';
                         $fontWeight = $isHeader ? 'font-weight: 800;' : '';
                         $paddingLeft = $isHeader ? 'padding-left: 14px;' : 'padding-left: 38px;';
                     @endphp
@@ -399,12 +400,24 @@
                 @endforelse
             </tbody>
         </table>
-    </div>
-
-    <!-- PAGINATION LINK -->
-    <div style="margin-top: 20px;">
-        {{ $coas->appends(request()->query())->links('pagination::bootstrap-5') }}
-    </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; font-size: 13px; color: #6B7280;">
+            <div>
+                Menampilkan <b>{{ $coas->firstItem() ?? 0 }}</b> sampai <b>{{ $coas->lastItem() ?? 0 }}</b> dari <b>{{ $coas->total() }}</b> akun
+            </div>
+            <div style="display: flex; gap: 8px;">
+                @if ($coas->onFirstPage())
+                    <span style="padding: 6px 12px; background: #F3F4F6; border-radius: 6px; color: #9CA3AF; cursor: not-allowed;">&laquo; Sebelumnya</span>
+                @else
+                    <a href="{{ $coas->previousPageUrl() }}" style="padding: 6px 12px; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; text-decoration: none; font-weight: 600;">&laquo; Sebelumnya</a>
+                @endif
+            
+                @if ($coas->hasMorePages())
+                    <a href="{{ $coas->nextPageUrl() }}" style="padding: 6px 12px; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; text-decoration: none; font-weight: 600;">Selanjutnya &raquo;</a>
+                @else
+                    <span style="padding: 6px 12px; background: #F3F4F6; border-radius: 6px; color: #9CA3AF; cursor: not-allowed;">Selanjutnya &raquo;</span>
+                @endif
+            </div>
+        </div>
 </div>
 
 <!-- MODAL TAMBAH / EDIT COA -->
@@ -431,7 +444,9 @@
                 <select name="id_ortu" id="selectIdOrtu" class="form-control">
                     <option value="">-- Tanpa Induk (Header Utama) --</option>
                     @foreach($parentAccounts as $parent)
-                        <option value="{{ $parent->id_coa }}">{{ $parent->kode_akun }} - {{ $parent->nama_akun }}</option>
+                        <option value="{{ $parent->id_coa }}" class="parent-option-{{ $parent->id_coa }}">
+                            {{ $parent->kode_akun }} - {{ $parent->nama_akun }}
+                        </option>
                     @endforeach
                 </select>
             </div>
@@ -482,10 +497,22 @@
 </div>
 
 <script>
+    function toggleFilterDropdown(event) {
+        event.stopPropagation();
+        document.getElementById('filterPopup').classList.toggle('active');
+    }
+
+    function selectFilter(targetName) {
+        document.getElementById('filterPopup').classList.remove('active');
+    }
+
     function openFormModal(mode, id = '', kode = '', nama = '', idOrtu = '') {
         const title = document.getElementById('formModalTitle');
         const form = document.getElementById('coaForm');
         const methodInput = document.getElementById('formMethod');
+        const selectOrtu = document.getElementById('selectIdOrtu');
+
+        Array.from(selectOrtu.options).forEach(opt => opt.style.display = 'block');
 
         if (mode === 'edit') {
             title.innerText = 'Edit COA';
@@ -493,14 +520,17 @@
             methodInput.value = 'PUT';
             document.getElementById('inputKodeAkun').value = kode;
             document.getElementById('inputNamaAkun').value = nama;
-            document.getElementById('selectIdOrtu').value = idOrtu || '';
+            selectOrtu.value = idOrtu || '';
+
+            const currentOpt = selectOrtu.querySelector(`option[value="${id}"]`);
+            if (currentOpt) currentOpt.style.display = 'none';
         } else {
             title.innerText = 'Tambah COA Baru';
             form.action = "{{ route('coa.store') }}";
             methodInput.value = 'POST';
             document.getElementById('inputKodeAkun').value = '';
             document.getElementById('inputNamaAkun').value = '';
-            document.getElementById('selectIdOrtu').value = '';
+            selectOrtu.value = '';
         }
         document.getElementById('formModal').classList.add('active');
     }
