@@ -38,6 +38,7 @@
         align-items: center;
         gap: 8px;
         transition: opacity 0.2s;
+        text-decoration: none;
     }
 
     .btn-simpan-coa {
@@ -137,30 +138,6 @@
         gap: 10px;
     }
 
-    .filter-popup {
-        display: none;
-        position: absolute;
-        top: 45px;
-        left: 0;
-        width: 200px;
-        background: #FFFFFF;
-        border: 1px solid #E5E7EB;
-        border-radius: 10px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        z-index: 100;
-        padding: 8px 0;
-    }
-    .filter-popup.active { display: block; }
-
-    .filter-popup-item {
-        padding: 8px 16px;
-        font-size: 13px;
-        color: #374151;
-        cursor: pointer;
-        transition: background 0.2s;
-    }
-    .filter-popup-item:hover { background-color: #F3F4F6; }
-
     /* TABEL STYLING */
     .table-container {
         width: 100%;
@@ -254,8 +231,30 @@
         font-size: 13px; 
         font-weight: 700; 
         color: #374151; 
-        margin-bottom: 6px; }
+        margin-bottom: 6px; 
+    }
     .form-control { width: 100%; padding: 10px 12px; border: 1px solid #D1D5DB; border-radius: 8px; font-size: 13px; outline: none; }
+
+    /* ALERT MESSAGES */
+    .alert-success {
+        background-color: #DEF7EC;
+        color: #03543F;
+        padding: 12px 16px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .alert-error {
+        background-color: #FDE8E8;
+        color: #9B1C1C;
+        padding: 12px 16px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        font-weight: 600;
+    }
 
     /* WARNING MODAL HAPUS */
     .delete-modal-box {
@@ -319,185 +318,189 @@
     </div>
 </div>
 
+<!-- ALERT NOTIFIKASI BACKEND -->
+@if(session('success'))
+    <div class="alert-success">
+        <i class="fa-solid fa-circle-check"></i> {{ session('success') }}
+    </div>
+@endif
+
+@if(session('error'))
+    <div class="alert-error">
+        <i class="fa-solid fa-circle-exclamation"></i> {{ session('error') }}
+    </div>
+@endif
+
 <!-- FLOATING CARD -->
 <div class="coa-card">
-    <div class="filter-bar">
+    <!-- FORM FILTER & SEARCH (GET) -->
+    <form action="{{ route('coa.index') }}" method="GET" class="filter-bar">
         <div class="search-box">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" class="search-input" placeholder="Cari kode atau nama akun">
+            <input type="text" name="search" class="search-input" value="{{ request('search') }}" placeholder="Cari kode atau nama akun" onchange="this.form.submit()">
         </div>
 
         <div class="filter-dropdown-wrapper">
-            <button class="btn-filter-target" onclick="toggleFilterDropdown(event)">
-                Filter Target Laporan <i class="fa-solid fa-filter" style="font-size: 12px;"></i>
-            </button>
-            <div class="filter-popup" id="filterPopup">
-                <div class="filter-popup-item" onclick="selectFilter('Semua')">Semua Target</div>
-                <div class="filter-popup-item" onclick="selectFilter('Neraca')">Neraca</div>
-                <div class="filter-popup-item" onclick="selectFilter('Laba Rugi')">Laba Rugi</div>
-            </div>
+            <select name="tipe" class="btn-filter-target" onchange="this.form.submit()" style="outline: none;">
+                <option value="">-- Semua Tipe --</option>
+                <option value="ASSET" {{ request('tipe') == 'ASSET' ? 'selected' : '' }}>ASSET</option>
+                <option value="LIABILITY" {{ request('tipe') == 'LIABILITY' ? 'selected' : '' }}>LIABILITY</option>
+                <option value="EQUITY" {{ request('tipe') == 'EQUITY' ? 'selected' : '' }}>EQUITY</option>
+                <option value="REVENUE" {{ request('tipe') == 'REVENUE' ? 'selected' : '' }}>REVENUE</option>
+                <option value="EXPENSE" {{ request('tipe') == 'EXPENSE' ? 'selected' : '' }}>EXPENSE</option>
+            </select>
         </div>
-    </div>
+    </form>
 
-    <!-- TABEL COA -->
+    <!-- TABEL COA DINAMIS -->
     <div class="table-container">
         <table class="coa-table">
             <thead>
                 <tr>
                     <th style="width: 160px;">Kode Akun</th>
                     <th>Nama Akun</th>
-                    <th style="width: 130px;">Tipe Akun</th>
+                    <th style="width: 140px;">Tipe Akun</th>
                     <th style="width: 140px;">Target Laporan</th>
                     <th style="width: 100px;">Sifat</th>
                     <th style="width: 100px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
-                <!-- Header Level -->
-                <tr>
-                    <td style="font-weight: 800; text-align: center;">1.100.000,00</td>
-                    <td style="font-weight: 800;">KAS & BANK</td>
-                    <td style="text-align: center;">Cash/Bank</td>
-                    <td style="text-align: center;">Neraca</td>
-                    <td style="text-align: center;">Header</td>
-                    <td style="text-align: center;">
-                        <button class="btn-action-edit" onclick="openFormModal('edit', '1.100.000,00', 'KAS & BANK')"><i class="fa-regular fa-pen-to-square"></i></button>
-                        <button class="btn-action-delete" onclick="openDeleteModal()"><i class="fa-regular fa-trash-can"></i></button>
-                    </td>
-                </tr>
-                <!-- Header Level -->
-                <tr>
-                    <td style="font-weight: 800; text-align: center;">1.110.000,00</td>
-                    <td style="font-weight: 800; padding-left: 28px;">KAS</td>
-                    <td style="text-align: center;">Cash/Bank</td>
-                    <td style="text-align: center;">Neraca</td>
-                    <td style="text-align: center;">Header</td>
-                    <td style="text-align: center;">
-                        <button class="btn-action-edit" onclick="openFormModal('edit', '1.110.000,00', 'KAS')"><i class="fa-regular fa-pen-to-square"></i></button>
-                        <button class="btn-action-delete" onclick="openDeleteModal()"><i class="fa-regular fa-trash-can"></i></button>
-                    </td>
-                </tr>
-                <!-- Detail Akun -->
-                <tr>
-                    <td style="text-align: center;">1.110.110,00</td>
-                    <td style="padding-left: 46px;">Kas besar YKA</td>
-                    <td style="text-align: center;">Cash/Bank</td>
-                    <td style="text-align: center;">Neraca</td>
-                    <td style="text-align: center;">Detail</td>
-                    <td style="text-align: center;">
-                        <button class="btn-action-edit" onclick="openFormModal('edit', '1.110.110,00', 'Kas besar YKA')"><i class="fa-regular fa-pen-to-square"></i></button>
-                        <button class="btn-action-delete" onclick="openDeleteModal()"><i class="fa-regular fa-trash-can"></i></button>
-                    </td>
-                </tr>
-                <!-- Detail Akun -->
-                <tr>
-                    <td style="text-align: center;">1.110.120,00</td>
-                    <td style="padding-left: 46px;">Advance kas Besar YKA</td>
-                    <td style="text-align: center;">Cash/Bank</td>
-                    <td style="text-align: center;">Neraca</td>
-                    <td style="text-align: center;">Detail</td>
-                    <td style="text-align: center;">
-                        <button class="btn-action-edit" onclick="openFormModal('edit', '1.110.120,00', 'Advance kas Besar YKA')"><i class="fa-regular fa-pen-to-square"></i></button>
-                        <button class="btn-action-delete" onclick="openDeleteModal()"><i class="fa-regular fa-trash-can"></i></button>
-                    </td>
-                </tr>
+                @forelse($coas as $coa)
+                    @php
+                        $isHeader = is_null($coa->id_ortu);
+                        $targetLaporan = in_array($coa->tipe_akun, ['ASSET', 'LIABILITY', 'EQUITY']) ? 'Neraca' : 'Laba Rugi';
+                        $fontWeight = $isHeader ? 'font-weight: 800;' : '';
+                        $paddingLeft = $isHeader ? 'padding-left: 14px;' : 'padding-left: 38px;';
+                    @endphp
+                    <tr>
+                        <td style="{{ $fontWeight }} text-align: center;">
+                            {{ $coa->kode_akun }}
+                        </td>
+                        <td style="{{ $fontWeight }} {{ $paddingLeft }}">
+                            @if(!$isHeader) ↳ @endif {{ $coa->nama_akun }}
+                        </td>
+                        <td style="text-align: center;">{{ $coa->tipe_akun }}</td>
+                        <td style="text-align: center;">{{ $targetLaporan }}</td>
+                        <td style="text-align: center;">{{ $isHeader ? 'Header' : 'Detail' }}</td>
+                        <td style="text-align: center;">
+                            <button type="button" class="btn-action-edit" onclick="openFormModal('edit', '{{ $coa->id_coa }}', '{{ $coa->kode_akun }}', '{{ $coa->nama_akun }}', '{{ $coa->id_ortu }}')">
+                                <i class="fa-regular fa-pen-to-square"></i>
+                            </button>
+                            <button type="button" class="btn-action-delete" onclick="openDeleteModal('{{ route('coa.destroy', $coa->id_coa) }}')">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="6" style="text-align: center; padding: 20px;">Data Chart of Accounts tidak ditemukan.</td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
+
+    <!-- PAGINATION LINK -->
+    <div style="margin-top: 20px;">
+        {{ $coas->appends(request()->query())->links('pagination::bootstrap-5') }}
+    </div>
 </div>
 
-<!-- MODALS -->
+<!-- MODAL TAMBAH / EDIT COA -->
 <div class="modal-overlay" id="formModal">
     <div class="modal-box">
         <h3 class="modal-title" id="formModalTitle">Tambah COA Baru</h3>
-        <form>
+        
+        <form id="coaForm" method="POST" action="{{ route('coa.store') }}">
+            @csrf
+            <input type="hidden" name="_method" id="formMethod" value="POST">
+
             <div class="form-group">
                 <label>Kode Akun</label>
-                <input type="text" id="inputKodeAkun" class="form-control" placeholder="Contoh: 1.110.130,00">
+                <input type="text" name="kode_akun" id="inputKodeAkun" class="form-control" required placeholder="Contoh: 1.110.130">
             </div>
+
             <div class="form-group">
                 <label>Nama Akun</label>
-                <input type="text" id="inputNamaAkun" class="form-control" placeholder="Masukkan nama akun">
+                <input type="text" name="nama_akun" id="inputNamaAkun" class="form-control" required placeholder="Masukkan nama akun">
             </div>
+
             <div class="form-group">
-                <label>Tipe Akun</label>
-                <select class="form-control">
-                    <option value="Cash/Bank">Cash/Bank</option>
-                    <option value="Accounts Receivable">Accounts Receivable</option>
-                    <option value="Other Current Asset">Other Current Asset</option>
-                    <option value="Expense">Expense</option>
+                <label>Akun Induk (Parent / Header)</label>
+                <select name="id_ortu" id="selectIdOrtu" class="form-control">
+                    <option value="">-- Tanpa Induk (Header Utama) --</option>
+                    @foreach($parentAccounts as $parent)
+                        <option value="{{ $parent->id_coa }}">{{ $parent->kode_akun }} - {{ $parent->nama_akun }}</option>
+                    @endforeach
                 </select>
             </div>
-            <div class="form-group">
-                <label>Target Laporan</label>
-                <select class="form-control">
-                    <option value="Neraca">Neraca</option>
-                    <option value="Laba Rugi">Laba Rugi</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label>Sifat Akun</label>
-                <select class="form-control">
-                    <option value="Detail">Detail</option>
-                    <option value="Header">Header</option>
-                </select>
-            </div>
+
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px;">
                 <button type="button" class="btn-filter-target" onclick="closeModal('formModal')">Batal</button>
-                <button type="button" class="btn-simpan-coa" onclick="closeModal('formModal')">Simpan</button>
+                <button type="submit" class="btn-simpan-coa">Simpan</button>
             </div>
         </form>
     </div>
 </div>
 
+<!-- MODAL IMPORT EXCEL -->
 <div class="modal-overlay" id="importModal">
     <div class="modal-box">
         <h3 class="modal-title">Import Data COA dari Excel</h3>
         <p style="font-size: 13px; color: #6B7280; margin-bottom: 16px;">
             Pilih file template Excel (`.xls` / `.xlsx`) berisi susunan Chart of Accounts Politeknik Industri ATMI.
         </p>
-        <div class="form-group">
-            <input type="file" class="form-control" accept=".xls,.xlsx">
-        </div>
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px;">
-            <button type="button" class="btn-filter-target" onclick="closeModal('importModal')">Batal</button>
-            <button type="button" class="btn-import-excel" onclick="closeModal('importModal')">Upload & Import</button>
-        </div>
+        <form action="{{ url('/coa/import') }}" method="POST" enctype="multipart/form-data">
+            @csrf
+            <div class="form-group">
+                <input type="file" name="file" class="form-control" accept=".xls,.xlsx,.csv" required>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px;">
+                <button type="button" class="btn-filter-target" onclick="closeModal('importModal')">Batal</button>
+                <button type="submit" class="btn-import-excel">Upload & Import</button>
+            </div>
+        </form>
     </div>
 </div>
 
+<!-- MODAL WARNING HAPUS -->
 <div class="modal-overlay" id="deleteModal">
     <div class="delete-modal-box">
         <div class="delete-modal-text">
             Anda yakin akan menghapus CoA ini?
         </div>
-        <div class="delete-modal-actions">
-            <button class="btn-modal-cancel" onclick="closeModal('deleteModal')">Batal</button>
-            <button class="btn-modal-delete" onclick="closeModal('deleteModal')">Hapus</button>
-        </div>
+        <form id="deleteForm" method="POST" action="">
+            @csrf
+            @method('DELETE')
+            <div class="delete-modal-actions">
+                <button type="button" class="btn-modal-cancel" onclick="closeModal('deleteModal')">Batal</button>
+                <button type="submit" class="btn-modal-delete">Hapus</button>
+            </div>
+        </form>
     </div>
 </div>
 
 <script>
-    function toggleFilterDropdown(event) {
-        event.stopPropagation();
-        document.getElementById('filterPopup').classList.toggle('active');
-    }
-
-    function selectFilter(targetName) {
-        document.getElementById('filterPopup').classList.remove('active');
-    }
-
-    function openFormModal(mode, kode = '', nama = '') {
+    function openFormModal(mode, id = '', kode = '', nama = '', idOrtu = '') {
         const title = document.getElementById('formModalTitle');
+        const form = document.getElementById('coaForm');
+        const methodInput = document.getElementById('formMethod');
+
         if (mode === 'edit') {
             title.innerText = 'Edit COA';
+            form.action = `/coa/${id}`;
+            methodInput.value = 'PUT';
             document.getElementById('inputKodeAkun').value = kode;
             document.getElementById('inputNamaAkun').value = nama;
+            document.getElementById('selectIdOrtu').value = idOrtu || '';
         } else {
             title.innerText = 'Tambah COA Baru';
+            form.action = "{{ route('coa.store') }}";
+            methodInput.value = 'POST';
             document.getElementById('inputKodeAkun').value = '';
             document.getElementById('inputNamaAkun').value = '';
+            document.getElementById('selectIdOrtu').value = '';
         }
         document.getElementById('formModal').classList.add('active');
     }
@@ -506,7 +509,8 @@
         document.getElementById('importModal').classList.add('active');
     }
 
-    function openDeleteModal() {
+    function openDeleteModal(actionUrl) {
+        document.getElementById('deleteForm').action = actionUrl;
         document.getElementById('deleteModal').classList.add('active');
     }
 
@@ -514,8 +518,10 @@
         document.getElementById(modalId).classList.remove('active');
     }
 
-    window.addEventListener('click', function() {
-        document.getElementById('filterPopup').classList.remove('active');
+    window.addEventListener('click', function(e) {
+        if (e.target.classList.contains('modal-overlay')) {
+            e.target.classList.remove('active');
+        }
     });
 </script>
 @endsection

@@ -21,7 +21,12 @@ class AuthController extends Controller
 
         $remember = $request->has('remember');
 
-        if (Auth::attempt($credentials, $remember)) {
+        $authData = [
+            'username' => $credentials['username'],
+            'password' => $credentials['password'], 
+        ];
+
+        if (Auth::attempt($authData, $remember)) {
             $request->session()->regenerate();
             return redirect()->intended('/dashboard');
         }

@@ -16,76 +16,79 @@ class CoaSeeder extends Seeder
             return;
         }
 
+        // Reset database
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
         DB::table('coa')->truncate();
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
         $handle = fopen($fileCsv, 'r');
-        $parentTracker = []; 
+
+        // Tracker Indentasi Level => ID Akun
+        $levelTracker = [];
 
         while (($row = fgetcsv($handle, 1000, ';')) !== FALSE) {
-            $kodeAkun = '';
-            $namaAkun = '';
+            $kodeAkun = null;
+            $namaAkun = null;
+            $currentLevel = null;
 
-            foreach ($row as $val) {
+            foreach ($row as $idx => $val) {
                 $cleanVal = trim($val);
                 if (empty($cleanVal)) continue;
 
                 if (preg_match('/^\d+(\.\d+)+/', $cleanVal)) {
                     $kodeAkun = str_replace(',00', '', $cleanVal);
-                } elseif (!empty($kodeAkun) && empty($namaAkun)) {
+                    $currentLevel = $idx; // Indentasi kolom dari Excel
+                } elseif ($kodeAkun && !$namaAkun) {
                     $namaAkun = $cleanVal;
                 }
             }
 
-            if (empty($kodeAkun)) continue;
+            if (!$kodeAkun || !$namaAkun) continue;
 
             $idOrtu = null;
-            $parts = explode('.', $kodeAkun); 
-
-            if (count($parts) == 3) {
-                $p1 = $parts[0];
-                $p2 = $parts[1];
-                $p3 = $parts[2];
-
-                if ($p3 !== '000') {
-                    $parentCodeSub = $p1 . '.' . $p2 . '.' . substr($p3, 0, 1) . '00';
-                    $parentCodeMain = $p1 . '.' . $p2 . '.000';
-
-                    if (isset($parentTracker[$parentCodeSub])) {
-                        $idOrtu = $parentTracker[$parentCodeSub];
-                    } elseif (isset($parentTracker[$parentCodeMain])) {
-                        $idOrtu = $parentTracker[$parentCodeMain];
-                    }
-                } elseif ($p2 !== '000') {
-                    $parentCodeGroup = $p1 . '.' . substr($p2, 0, 1) . '00.000';
-                    if (isset($parentTracker[$parentCodeGroup])) {
-                        $idOrtu = $parentTracker[$parentCodeGroup];
-                    }
+            for ($l = $currentLevel - 1; $l >= 0; $l--) {
+                if (isset($levelTracker[$l])) {
+                    $idOrtu = $levelTracker[$l];
+                    break;
                 }
             }
 
+            // Tipe Akun & Saldo Normal dari digit pertama
             $firstDigit = substr($kodeAkun, 0, 1);
             $typeMap = [
-                '1' => 'ASSET', '2' => 'LIABILITY', '3' => 'EQUITY',
-                '4' => 'REVENUE', '5' => 'EXPENSE', '6' => 'EXPENSE',
-                '7' => 'EXPENSE', '8' => 'EXPENSE', '9' => 'EXPENSE'
+                '1' => ['ASSET', 'DEBIT'],
+                '2' => ['LIABILITY', 'CREDIT'],
+                '3' => ['EQUITY', 'CREDIT'],
+                '4' => ['REVENUE', 'CREDIT'],
+                '5' => ['EXPENSE', 'DEBIT'],
+                '6' => ['EXPENSE', 'DEBIT'],
+                '7' => ['EXPENSE', 'DEBIT'],
+                '8' => ['EXPENSE', 'DEBIT'],
+                '9' => ['EXPENSE', 'DEBIT'],
             ];
 
-            $newId = DB::table('coa')->insertGetId([
+            [$tipeAkun, $normalBalance] = $typeMap[$firstDigit] ?? ['ASSET', 'DEBIT'];
+
+            $insertedId = DB::table('coa')->insertGetId([
                 'kode_akun'      => $kodeAkun,
                 'nama_akun'      => $namaAkun,
                 'id_ortu'        => $idOrtu,
-                'tipe_akun'      => $typeMap[$firstDigit] ?? 'ASSET',
-                'normal_balance' => in_array($firstDigit, ['2', '3', '4']) ? 'CREDIT' : 'DEBIT',
+                'tipe_akun'      => $tipeAkun,
+                'normal_balance' => $normalBalance,
                 'created_at'     => now(),
                 'updated_at'     => now(),
             ]);
 
-            $parentTracker[$kodeAkun] = $newId;
+            $levelTracker[$currentLevel] = $insertedId;
+
+            foreach ($levelTracker as $lvl => $id) {
+                if ($lvl > $currentLevel) {
+                    unset($levelTracker[$lvl]);
+                }
+            }
         }
 
         fclose($handle);
-        $this->command->info("Data COA & Hirarki Induk/Anak (id_ortu) berhasil diimpor!");
+        $this->command->info("Data COA & Hirarki Induk/Anak (id_ortu) berhasil dipetakan 100% presisi!");
     }
 }

@@ -1,0 +1,134 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\ChartOfAccount;
+use Illuminate\Http\Request;
+
+class CoaController extends Controller
+{
+    /**
+     * Menampilkan daftar COA
+     */
+    public function index(Request $request)
+    {
+        $query = ChartOfAccount::with('parent');
+
+        // Filter Pencarian Kode atau Nama Akun
+        if ($request->has('search') && $request->search != '') {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('kode_akun', 'like', "%{$search}%")
+                  ->orWhere('nama_akun', 'like', "%{$search}%");
+            });
+        }
+
+        // Filter Berdasarkan Tipe Akun 
+        if ($request->has('tipe') && $request->tipe != '') {
+            $query->where('tipe_akun', $request->tipe);
+        }
+
+        // Urutkan berdasarkan kode akun
+        $coas = $query->orderBy('kode_akun', 'asc')->paginate(15);
+
+        // Ambil semua akun induk untuk pilihan dropdown Modal Tambah/Edit
+        $parentAccounts = ChartOfAccount::orderBy('kode_akun', 'asc')->get();
+
+        return view('coa.index', compact('coas', 'parentAccounts'));
+    }
+
+    /**
+     * Menyimpan COA baru ke database
+     */
+    public function store(Request $request)
+    {
+        $request->validate([
+            'kode_akun' => 'required|unique:coa,kode_akun',
+            'nama_akun' => 'required|string|max:255',
+            'id_ortu'   => 'nullable|exists:coa,id_coa',
+        ]);
+
+        // Otomatisasi Tipe Akun & Saldo Normal dari digit pertama kode COA
+        $firstDigit = substr(trim($request->kode_akun), 0, 1);
+        $typeMap = [
+            '1' => ['ASSET', 'DEBIT'],
+            '2' => ['LIABILITY', 'CREDIT'],
+            '3' => ['EQUITY', 'CREDIT'],
+            '4' => ['REVENUE', 'CREDIT'],
+            '5' => ['EXPENSE', 'DEBIT'],
+            '6' => ['EXPENSE', 'DEBIT'],
+            '7' => ['EXPENSE', 'DEBIT'],
+            '8' => ['EXPENSE', 'DEBIT'],
+            '9' => ['EXPENSE', 'DEBIT'],
+        ];
+
+        [$tipeAkun, $normalBalance] = $typeMap[$firstDigit] ?? ['ASSET', 'DEBIT'];
+
+        ChartOfAccount::create([
+            'kode_akun'      => trim($request->kode_akun),
+            'nama_akun'      => trim($request->nama_akun),
+            'id_ortu'        => $request->id_ortu,
+            'tipe_akun'      => $tipeAkun,
+            'normal_balance' => $normalBalance,
+        ]);
+
+        return redirect()->route('coa.index')->with('success', 'Akun COA berhasil ditambahkan!');
+    }
+
+    /**
+     * Mengubah data COA
+     */
+    public function update(Request $request, $id)
+    {
+        $coa = ChartOfAccount::findOrFail($id);
+
+        $request->validate([
+            'kode_akun' => 'required|unique:coa,kode_akun,' . $id . ',id_coa',
+            'nama_akun' => 'required|string|max:255',
+            'id_ortu'   => 'nullable|exists:coa,id_coa',
+        ]);
+
+        $firstDigit = substr(trim($request->kode_akun), 0, 1);
+        $typeMap = [
+            '1' => ['ASSET', 'DEBIT'],
+            '2' => ['LIABILITY', 'CREDIT'],
+            '3' => ['EQUITY', 'CREDIT'],
+            '4' => ['REVENUE', 'CREDIT'],
+            '5' => ['EXPENSE', 'DEBIT'],
+            '6' => ['EXPENSE', 'DEBIT'],
+            '7' => ['EXPENSE', 'DEBIT'],
+            '8' => ['EXPENSE', 'DEBIT'],
+            '9' => ['EXPENSE', 'DEBIT'],
+        ];
+
+        [$tipeAkun, $normalBalance] = $typeMap[$firstDigit] ?? ['ASSET', 'DEBIT'];
+
+        $coa->update([
+            'kode_akun'      => trim($request->kode_akun),
+            'nama_akun'      => trim($request->nama_akun),
+            'id_ortu'        => $request->id_ortu,
+            'tipe_akun'      => $tipeAkun,
+            'normal_balance' => $normalBalance,
+        ]);
+
+        return redirect()->route('coa.index')->with('success', 'Akun COA berhasil diperbarui!');
+    }
+
+    /**
+     * Menghapus COA
+     */
+    public function destroy($id)
+    {
+        $coa = ChartOfAccount::findOrFail($id);
+
+        // Jangan hapus jika akun ini punya sub-akun (anak)
+        $hasChildren = ChartOfAccount::where('id_ortu', $id)->exists();
+        if ($hasChildren) {
+            return redirect()->route('coa.index')->with('error', 'Gagal menghapus! Akun ini merupakan Akun Induk dari sub-akun lain.');
+        }
+
+        $coa->delete();
+
+        return redirect()->route('coa.index')->with('success', 'Akun COA berhasil dihapus!');
+    }
+}
