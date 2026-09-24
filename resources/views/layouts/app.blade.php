@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon.png') }}">
+    <title>@yield('title', 'SIMAK ATMI')</title>
+
+    <!-- Plus Jakarta Sans Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome 6 Icons CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        
+        html, body { 
+            width: 100%; 
+            min-height: 100vh; 
+            background-color: #EFEFEF; 
+        }
+
+        /* TOPBAR */
+        .topbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 2000; 
+            background-color: #09354C;
+            height: 65px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-right: 24px;
+            color: #FFFFFF;
+            width: 100%;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+
+        .topbar-left {
+            display: flex;
+            align-items: center;
+            height: 100%;
+        }
+
+        .brand-container {
+            width: 260px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            padding-left: 20px;
+            transition: width 0.3s ease;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .logo-atmi {
+            height: 36px;
+            width: auto;
+            object-fit: contain;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        .hamburger-btn {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 20px;
+            outline: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 45px;
+            height: 45px;
+            flex-shrink: 0;
+            transition: opacity 0.2s;
+        }
+        .hamburger-btn:hover { opacity: 0.8; }
+
+        .user-profile-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 14px;
+            border-radius: 23px;
+            cursor: pointer;
+            transition: background 0.2s;
+            position: relative;
+        }
+        .user-profile-btn:hover { background-color: rgba(255, 255, 255, 0.2); }
+        .user-avatar { width: 32px; height: 32px; border-radius: 50%; }
+
+        .user-card-dropdown {
+            display: none;
+            position: absolute;
+            top: 55px;
+            right: 0;
+            width: 270px;
+            background: #FFFFFF;
+            border-radius: 20px;
+            padding: 24px 20px 20px 20px;
+            text-align: center;
+            color: #333;
+            z-index: 3000;
+            box-shadow: 2px 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .user-card-dropdown.active { display: block; }
+        .role-badge { background: #D1D5DB; color: #374151; font-size: 11px; padding: 3px 10px; border-radius: 12px; }
+        
+        .user-card-menu-link {
+            display: block;
+            padding: 12px 0;
+            text-decoration: none;
+            color: #000000;
+            font-size: 16px;
+            font-weight: 800;
+            text-align: center;
+            transition: background-color 0.2s;
+        }
+
+        .user-card-menu-link:hover {
+            background-color: #F3F4F6;
+        }
+
+        .btn-keluar {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 140px;
+            padding: 8px 16px;
+            border: 2px solid #FF0000;
+            color: #FF0000;
+            background: #FFFFFF;
+            border-radius: 25px;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            text-decoration: none;
+            margin: 0 auto;
+            transition: all 0.2s;
+        }
+        
+        .btn-keluar:hover {
+            background-color: #FF0000;
+            color: #FFFFFF;
+        }
+
+        /* MAIN LAYOUT */
+        .app-body {
+            display: flex;
+            padding-top: 65px; 
+            min-height: 100vh;
+            width: 100%;
+        }
+
+        /*  SIDEBAR STICKY */
+        .sidebar {
+            width: 260px;
+            background-color: #074768;
+            color: #FFFFFF;
+            display: flex;
+            flex-direction: column;
+            transition: width 0.3s ease;
+            flex-shrink: 0;
+            padding-top: 15px;
+            position: sticky;
+            top: 65px;
+            height: calc(100vh - 65px);
+            overflow-y: auto;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 22px;
+            color: #FFFFFF;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            height: 54px;
+            width: 100%;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            transition: background 0.2s;
+        }
+        .nav-item-content { display: flex; align-items: center; gap: 16px; }
+        .nav-item i.nav-icon { font-size: 18px; width: 24px; text-align: center; flex-shrink: 0; }
+        .nav-item:hover, .nav-item.active { background-color: rgba(255, 255, 255, 0.12); }
+
+        .dropdown-menu-sidebar {
+            display: none;
+            background-color: #04354E;
+            border-radius: 10px;
+            margin: 8px 12px;
+            box-shadow: 2px 4px 5px 2px rgba(0, 0, 0, 0.25);
+            overflow: hidden;
+        }
+        .dropdown-menu-sidebar.active { display: block; }
+        .dropdown-menu-sidebar a {
+            display: flex; align-items: center; gap: 12px; padding: 12px 18px; color: #FFFFFF;
+            text-decoration: none; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.05);
+            white-space: nowrap;
+        }
+
+        /* MAIN CONTENT */
+        .main-content {
+            flex: 1;
+            padding: 28px 32px;
+            transition: all 0.3s ease;
+            min-width: 0;
+            width: 100%;
+        }
+
+        /* STATE COLLAPSED */
+        body.sidebar-collapsed .brand-container {
+            width: 70px;
+            padding-left: 12px;
+        }
+
+        body.sidebar-collapsed .logo-atmi {
+            opacity: 0;
+            pointer-events: none;
+            width: 0;
+        }
+
+        body.sidebar-collapsed .sidebar {
+            width: 70px;
+        }
+
+        body.sidebar-collapsed .sidebar .menu-text,
+        body.sidebar-collapsed .sidebar .chevron-icon,
+        body.sidebar-collapsed .sidebar .dropdown-menu-sidebar {
+            display: none !important;
+        }
+
+        body.sidebar-collapsed .sidebar .nav-item {
+            justify-content: center;
+            padding: 0;
+        }
+
+        body.sidebar-collapsed .sidebar .nav-item-content {
+            gap: 0;
+            justify-content: center;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TOPBAR FIXED -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <div class="brand-container">
+                <img src="{{ asset('images/logo-atmi.png') }}" alt="Logo Politeknik ATMI" class="logo-atmi">
+            </div>
+            <button class="hamburger-btn" onclick="toggleSidebarCollapse()" title="Tarik/Perluas Sidebar">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+        </div>
+        
+        <!-- USER PROFILE -->
+        <div class="user-profile-btn" onclick="toggleUserDropdown(event)">
+            <img src="https://ui-avatars.com/api/?name=Jane+Doe&background=random" class="user-avatar" alt="Avatar">
+            <span>Jane Doe</span>
+            <!-- USER CARD MODAL  -->
+            <div class="user-card-dropdown" id="userCard">
+                <div style="text-align: center; margin-bottom: 12px;">
+                    <img src="https://ui-avatars.com/api/?name=Jane+Doe&background=09354C&color=fff" style="width:60px; height:60px; border-radius:50%; margin-bottom:8px;">
+                    <h3 style="font-size:20px; font-weight:800; color:#000000; margin-bottom:4px;">Jane Doe</h3>
+                    <span class="role-badge" style="font-size:12px; padding:4px 12px; background:#C4C4C4; color:#FFFFFF; font-weight:600;">Staff Finance</span>
+                </div>
+
+                <hr style="margin: 14px -20px; border: none; border-top: 1px solid #E5E7EB;">
+
+                <!-- LINK KELOLA PROFIL -->
+                <a href="{{ url('/users') }}" class="user-card-menu-link">
+                    Kelola Pengguna
+                </a>
+
+                <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
+
+                <!-- RIWAYAT AKTIVITAS -->
+                <a href="{{ url('/log-activity') }}" class="user-card-menu-link">
+                    Riwayat Aktivitas
+                </a>
+
+                <hr style="margin: 0 -20px 16px -20px; border: none; border-top: 1px solid #E5E7EB;">
+
+                <!-- KELUAR -->
+                <form action="{{ route('logout') }}" method="POST">
+                    @csrf
+                    <button type="submit" class="btn-keluar">
+                        <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                    </button>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTAINER UTAMA -->
+    <div class="app-body">
+        <!-- SIDEBAR VERTIKAL -->
+        <aside class="sidebar" id="sidebar">
+            <a href="{{ url('/dashboard') }}" class="nav-item {{ request()->is('dashboard*') ? 'active' : '' }}">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-house nav-icon"></i>
+                    <span class="menu-text">Dashboard</span>
+                </div>
+            </a>
+
+            <a href="{{ url('/coa') }}" class="nav-item {{ request()->is('coa*') ? 'active' : '' }}">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-database nav-icon"></i>
+                    <span class="menu-text">Chart of Accounts</span>
+                </div>
+            </a>
+
+            <a href="{{ url('/anggaran') }}" class="nav-item {{ request()->is('anggaran*') ? 'active' : '' }}">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-file-pen nav-icon"></i>
+                    <span class="menu-text">Input Anggaran</span>
+                </div>
+            </a>
+
+            <a href="{{ url('/transaksi') }}" class="nav-item {{ request()->is('transaksi*') ? 'active' : '' }}">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-arrow-right-arrow-left nav-icon"></i>
+                    <span class="menu-text">Input Transaksi</span>
+                </div>
+            </a>
+
+            <a href="{{ url('/buku-kas') }}" class="nav-item {{ request()->is('buku-kas*') ? 'active' : '' }}">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-book nav-icon"></i>
+                    <span class="menu-text">Buku Kas & Bank</span>
+                </div>
+            </a>
+            
+            <div class="nav-item {{ request()->is('laporan*') ? 'active' : '' }}" onclick="toggleLaporanDropdown()">
+                <div class="nav-item-content">
+                    <i class="fa-solid fa-square-poll-vertical nav-icon"></i>
+                    <span class="menu-text">Laporan Keuangan</span>
+                </div>
+                <i class="fa-solid fa-chevron-down chevron-icon" style="font-size: 12px;"></i>
+            </div>
+
+            <div class="dropdown-menu-sidebar" id="laporanDropdown">
+                <a href="{{ url('laporan/laba-rugi') }}"><span class="menu-text">Laporan Laba Rugi</span></a>
+                <a href="{{ url('laporan/neraca') }}"><span class="menu-text">Laporan Neraca</span></a>
+                <a href="{{ url('laporan/rab') }}"><span class="menu-text">Laporan Rekap RAB</span></a>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            @yield('content')
+        </main>
+    </div>
+
+    <script>
+        function toggleSidebarCollapse() {
+            document.body.classList.toggle('sidebar-collapsed');
+            setTimeout(() => {
+                window.dispatchEvent(new Event('resize'));
+            }, 310);
+        }
+
+        function toggleUserDropdown(event) {
+            event.stopPropagation();
+            document.getElementById('userCard').classList.toggle('active');
+        }
+
+        function toggleLaporanDropdown() {
+            if (!document.body.classList.contains('sidebar-collapsed')) {
+                document.getElementById('laporanDropdown').classList.toggle('active');
+            }
+        }
+        
+        window.addEventListener('click', function() {
+            document.getElementById('userCard').classList.remove('active');
+        });
+    </script>
+</body>
+</html>
