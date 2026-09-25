@@ -1,15 +1,77 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemadesigner version="6.5">
 <source>
-<database>db_simak_atmi</database>
+<database charset="latin1" collation="latin1_swedish_ci">db_simak_atmi</database>
 </source>
-<canvas zoom="100">
+<canvas zoom="80">
 <tables>
+<table name="activity_logs" view="colnames">
+<left>1045</left>
+<top>418</top>
+<width>195</width>
+<height>203</height>
+<sql_create_table>CREATE TABLE `activity_logs` (
+  `id_log` bigint(20) NOT NULL COMMENT 'id unik log aktivitas',
+  `id_user` bigint(20) DEFAULT NULL COMMENT 'id pengguna yg melakukan aksi',
+  `tipe_aktivitas` enum('create','update','delete') DEFAULT NULL COMMENT 'jenis tindakan',
+  `deskripsi` text DEFAULT NULL COMMENT 'deskripsi aktivitas',
+  `ip_address` varchar(45) DEFAULT NULL COMMENT 'alamat ip pengguna',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp() COMMENT 'tanggal &amp; waktu aktivitas dilakukan',
+  `updated_at` timestamp NULL DEFAULT NULL COMMENT 'waktu diperbaharui',
+  PRIMARY KEY (`id_log`),
+  KEY `id_user` (`id_user`),
+  CONSTRAINT `activity_logs_ibfk_1` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci</sql_create_table>
+</table>
+<table name="budgets" view="colnames">
+<left>618</left>
+<top>378</top>
+<width>152</width>
+<height>291</height>
+<sql_create_table>CREATE TABLE `budgets` (
+  `id_budget` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id_deskripsi` bigint(20) unsigned NOT NULL,
+  `tahun` varchar(4) NOT NULL,
+  `bulan` tinyint(4) NOT NULL,
+  `minggu_1` decimal(15,2) DEFAULT 0.00,
+  `minggu_2` decimal(15,2) DEFAULT 0.00,
+  `minggu_3` decimal(15,2) DEFAULT 0.00,
+  `minggu_4` decimal(15,2) DEFAULT 0.00,
+  `total_anggaran` decimal(15,2) DEFAULT 0.00,
+  `created_by` bigint(20) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id_budget`),
+  KEY `id_deskripsi` (`id_deskripsi`),
+  KEY `fk_budgets_created_by` (`created_by`),
+  CONSTRAINT `budgets_ibfk_1` FOREIGN KEY (`id_deskripsi`) REFERENCES `master_deskripsi` (`id_deskripsi`) ON DELETE CASCADE,
+  CONSTRAINT `fk_budgets_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id_user`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci</sql_create_table>
+</table>
+<table name="coa" view="colnames">
+<left>1155</left>
+<top>160</top>
+<width>155</width>
+<height>221</height>
+<sql_create_table>CREATE TABLE `coa` (
+  `id_coa` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'ID unik COA',
+  `kode_akun` varchar(255) DEFAULT NULL COMMENT 'kode akun',
+  `nama_akun` varchar(255) DEFAULT NULL COMMENT 'nama akun',
+  `id_ortu` bigint(20) DEFAULT NULL COMMENT 'id induk akun',
+  `tipe_akun` enum('ASSET','LIABILITY','EQUITY','REVENUE','EXPENSE') DEFAULT NULL COMMENT 'kelompok utama laporan',
+  `normal_balance` enum('DEBIT','CREDIT') DEFAULT NULL COMMENT 'saldo normal akun',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp() COMMENT 'waktu dibuat',
+  `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT 'waktu diperbarui',
+  PRIMARY KEY (`id_coa`),
+  KEY `id_ortu` (`id_ortu`),
+  CONSTRAINT `coa_ibfk_1` FOREIGN KEY (`id_ortu`) REFERENCES `coa` (`id_coa`)
+) ENGINE=InnoDB AUTO_INCREMENT=507 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci</sql_create_table>
+</table>
 <table name="detail_transaksi" view="colnames">
-<left>453</left>
-<top>201</top>
-<width>165</width>
-<height>210</height>
+<left>914</left>
+<top>4</top>
+<width>132</width>
+<height>168</height>
 <sql_create_table>CREATE TABLE `detail_transaksi` (
   `id_detail` bigint(20) NOT NULL,
   `id_transaksi` bigint(20) DEFAULT NULL,
@@ -18,16 +80,46 @@
   `kredit` decimal(15,2) DEFAULT NULL,
   PRIMARY KEY (`id_detail`),
   KEY `id_transaksi` (`id_transaksi`),
-  KEY `id_coa` (`id_coa`),
+  KEY `fk_detail_transaksi_coa` (`id_coa`),
   CONSTRAINT `detail_transaksi_ibfk_1` FOREIGN KEY (`id_transaksi`) REFERENCES `transaksi` (`id_transaksi`),
-  CONSTRAINT `detail_transaksi_ibfk_2` FOREIGN KEY (`id_coa`) REFERENCES `coa` (`id_coa`)
+  CONSTRAINT `detail_transaksi_ibfk_2` FOREIGN KEY (`id_coa`) REFERENCES `coa` (`id_coa`),
+  CONSTRAINT `fk_detail_transaksi_coa` FOREIGN KEY (`id_coa`) REFERENCES `coa` (`id_coa`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci</sql_create_table>
 </table>
+<table name="migrations" view="colnames">
+<left>440</left>
+<top>69</top>
+<width>114</width>
+<height>133</height>
+<sql_create_table>CREATE TABLE `migrations` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `migration` varchar(255) NOT NULL,
+  `batch` int(11) NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci</sql_create_table>
+</table>
+<table name="sessions" view="colnames">
+<left>257</left>
+<top>172</top>
+<width>133</width>
+<height>186</height>
+<sql_create_table>CREATE TABLE `sessions` (
+  `id` varchar(255) NOT NULL,
+  `user_id` bigint(20) unsigned DEFAULT NULL,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `user_agent` text DEFAULT NULL,
+  `payload` longtext NOT NULL,
+  `last_activity` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `sessions_user_id_index` (`user_id`),
+  KEY `sessions_last_activity_index` (`last_activity`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci</sql_create_table>
+</table>
 <table name="transaksi" view="colnames">
-<left>986</left>
-<top>218</top>
-<width>188</width>
-<height>276</height>
+<left>690</left>
+<top>102</top>
+<width>150</width>
+<height>221</height>
 <sql_create_table>CREATE TABLE `transaksi` (
   `id_transaksi` bigint(20) NOT NULL COMMENT 'id unik transaksi',
   `tgl_transaksi` date DEFAULT NULL COMMENT 'nomor transaksi',
@@ -39,26 +131,43 @@
   `updated_at` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT 'waktu diperbarui',
   PRIMARY KEY (`id_transaksi`),
   KEY `created_by` (`created_by`),
-  KEY `id_sumber_coa` (`id_sumber_coa`),
+  KEY `fk_transaksi_sumber_coa` (`id_sumber_coa`),
+  CONSTRAINT `fk_transaksi_sumber_coa` FOREIGN KEY (`id_sumber_coa`) REFERENCES `coa` (`id_coa`) ON DELETE SET NULL,
   CONSTRAINT `transaksi_ibfk_2` FOREIGN KEY (`created_by`) REFERENCES `users` (`id_user`),
   CONSTRAINT `transaksi_ibfk_3` FOREIGN KEY (`id_sumber_coa`) REFERENCES `coa` (`id_coa`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci</sql_create_table>
 </table>
 <table name="users" view="colnames">
-<left>1333</left>
+<left>850</left>
 <top>541</top>
-<width>159</width>
-<height>254</height>
+<width>127</width>
+<height>203</height>
 <sql_create_table>CREATE TABLE `users` (
   `id_user` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'ID unik pengguna',
   `nama` varchar(255) DEFAULT NULL COMMENT 'nama lengkap pengguna',
   `username` varchar(100) DEFAULT NULL COMMENT 'username utk login',
   `sandi` varchar(255) DEFAULT NULL COMMENT 'sandi yang dihash',
-  `peran` enum('Admin','Staff Finance') DEFAULT NULL COMMENT 'peran/hak akses',
+  `peran` enum('Admin','Staff Finance','Kepala Bagian') DEFAULT NULL COMMENT 'peran/hak akses',
   `created_at` timestamp NULL DEFAULT NULL COMMENT 'waktu akun dibuat',
   `updated_at` timestamp NULL DEFAULT NULL COMMENT 'waktu akun diubah',
   PRIMARY KEY (`id_user`)
-) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci</sql_create_table>
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci</sql_create_table>
+</table>
+<table name="master_deskripsi" view="colnames">
+<left>354</left>
+<top>399</top>
+<width>154</width>
+<height>203</height>
+<sql_create_table>CREATE TABLE `master_deskripsi` (
+  `id_deskripsi` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `id_coa` int(10) unsigned DEFAULT NULL,
+  `nama_deskripsi` varchar(255) NOT NULL,
+  `kategori` enum('CASH_IN','CASH_OUT') NOT NULL,
+  `urutan` int(11) NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id_deskripsi`)
+) ENGINE=InnoDB AUTO_INCREMENT=56 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci</sql_create_table>
 </table>
 </tables>
 </canvas>

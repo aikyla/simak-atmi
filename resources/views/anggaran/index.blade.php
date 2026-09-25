@@ -197,21 +197,39 @@
 <!-- CARD CONTAINING FORM ANGGARAN -->
 <div class="anggaran-card">
     <!-- DROPDOWN PILIH PERIODE -->
-    <div class="periode-select-wrapper">
-        <select class="periode-select" id="periodeSelect" onchange="changePeriode(this)">
-            @php
-                $bulanList = [
-                    1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-                    5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-                    9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
-                ];
-            @endphp
-            @foreach($bulanList as $num =>$name)
-                <option value="{{ $tahun }}-{{ sprintf('\%02d',$num) }}" {{ $bulan ==$num ? 'selected' : '' }}>
-                    {{ $name }} {{$tahun }}
-                </option>
-            @endforeach
-        </select>
+    <div class="periode-filter-container" style="display: flex; gap: 12px; margin-bottom: 20px; align-items: center; z-index: 10; position: relative;">
+        <!-- Dropdown Bulan -->
+        <div style="width: 180px;">
+            <select class="periode-select" id="selectBulan" onchange="filterPeriode()">
+                @php
+                    $bulanList = [
+                        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+                    ];
+                @endphp
+                @foreach($bulanList as $num => $name)
+                    <option value="{{ $num }}" {{ (int)$bulan === $num ? 'selected' : '' }}>
+                        {{ $name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+        <!-- Dropdown Tahun -->
+        <div style="width: 130px;">
+            <select class="periode-select" id="selectTahun" onchange="filterPeriode()">
+                @php
+                    $currentYr = (int)date('Y');
+                    $startYr = $currentYr - 3;
+                    $endYr = $currentYr + 5;
+                @endphp
+                @for($y = $startYr; $y <= $endYr; $y++)
+                    <option value="{{ $y }}" {{ (int)$tahun === $y ? 'selected' : '' }}>
+                        {{ $y }}
+                    </option>
+                @endfor
+            </select>
+        </div>
     </div>
 
     <!-- TABEL ANGGARAN MINGGUAN -->
@@ -236,16 +254,22 @@
                     <tr class="category-header-row">
                         <td colspan="5">Penerimaan Uang Tunai (Cash-In)</td>
                     </tr>
-                    
+
                     @php $hasRevenue = false; @endphp
-                    @foreach($coas as$coa)
-                        @if(in_array(strtoupper($coa->tipe_akun), ['REVENUE', 'INCOME']) \vert{}\vert{} substr($coa->kode_akun, 0, 1) == '4')
+                    @foreach($coas as $coa)
+                        @php
+                            $tipeUpper = strtoupper($coa->tipe_akun ?? '');
+                            $firstDigit = substr($coa->kode_akun ?? '', 0, 1);
+                            $isRevenue = ($tipeUpper === 'REVENUE' || $tipeUpper === 'INCOME' || $firstDigit === '4');
+                        @endphp
+
+                        @if($isRevenue)
                             @php 
                                 $hasRevenue = true;
                                 $vals = $existingBudgets[$coa->id_coa] ?? [];
                             @endphp
                             <tr>
-                                <td style="padding-left: 24px;">{{ $coa->kode_akun }} - {{$coa->nama_akun }}</td>
+                                <td style="padding-left: 24px;">{{ $coa->kode_akun }} - {{ $coa->nama_akun }}</td>
                                 <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_1]" class="input-nominal in-m1" value="{{ number_format($vals['minggu_1'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
                                 <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_2]" class="input-nominal in-m2" value="{{ number_format($vals['minggu_2'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
                                 <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_3]" class="input-nominal in-m3" value="{{ number_format($vals['minggu_3'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
@@ -268,21 +292,27 @@
                         <td style="text-align: right; padding-right: 12px;" id="totInM3">Rp0</td>
                         <td style="text-align: right; padding-right: 12px;" id="totInM4">Rp0</td>
                     </tr>
-
+                
                     <!-- ================= PENGELUARAN UANG TUNAI (CASH-OUT) ================= -->
                     <tr class="category-header-row">
                         <td colspan="5">Pengeluaran Uang Tunai (Cash-Out)</td>
                     </tr>
-
+                
                     @php $hasExpense = false; @endphp
-                    @foreach($coas as$coa)
-                        @if(in_array(strtoupper($coa->tipe_akun), ['EXPENSE', 'LIABILITY']) \vert{}\vert{} in_array(substr($coa->kode_akun, 0, 1), ['2', '5', '6', '7', '8', '9']))
+                    @foreach($coas as $coa)
+                        @php
+                            $tipeUpper = strtoupper($coa->tipe_akun ?? '');
+                            $firstDigit = substr($coa->kode_akun ?? '', 0, 1);
+                            $isExpense = ($tipeUpper === 'EXPENSE' || $tipeUpper === 'LIABILITY' || in_array($firstDigit, ['2', '5', '6', '7', '8', '9']));
+                        @endphp
+    
+                        @if($isExpense)
                             @php 
                                 $hasExpense = true;
                                 $vals = $existingBudgets[$coa->id_coa] ?? [];
                             @endphp
                             <tr>
-                                <td style="padding-left: 24px;">{{ $coa->kode_akun }} - {{$coa->nama_akun }}</td>
+                                <td style="padding-left: 24px;">{{ $coa->kode_akun }} - {{ $coa->nama_akun }}</td>
                                 <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_1]" class="input-nominal out-m1" value="{{ number_format($vals['minggu_1'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
                                 <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_2]" class="input-nominal out-m2" value="{{ number_format($vals['minggu_2'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
                                 <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_3]" class="input-nominal out-m3" value="{{ number_format($vals['minggu_3'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
@@ -290,7 +320,7 @@
                             </tr>
                         @endif
                     @endforeach
-
+                        
                     @if(!$hasExpense)
                         <tr>
                             <td colspan="5" style="text-align: center; color: #9CA3AF; font-style: italic;">Tidak ada COA Pengeluaran (Expense) detail.</td>
@@ -305,7 +335,7 @@
                         <td style="text-align: right; padding-right: 12px;" id="totOutM3">Rp0</td>
                         <td style="text-align: right; padding-right: 12px;" id="totOutM4">Rp0</td>
                     </tr>
-
+                
                     <!-- SALDO AKHIR -->
                     <tr class="saldo-akhir-row">
                         <td>SALDO AKHIR (CASH-IN MINUS CASH-OUT)</td>
@@ -317,7 +347,7 @@
                 </tbody>
             </table>
         </div>
-
+    
         <!-- TOMBOL SIMPAN ANGGARAN -->
         <div class="btn-save-container">
             <button type="submit" class="btn-simpan-anggaran">Simpan Anggaran</button>
