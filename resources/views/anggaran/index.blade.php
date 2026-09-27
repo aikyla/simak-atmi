@@ -23,14 +23,13 @@
         align-items: center;
     }
 
-    /* TOMBOL IMPORT EXCEL*/
-    .btn-import-excel {
-        background-color: #21A366;
+    .btn-add-deskripsi {
+        background-color: #09354C;
         color: #FFFFFF;
         border: none;
-        padding: 10px 20px;
+        padding: 10px 18px;
         border-radius: 10px;
-        font-size: 14px;
+        font-size: 13.5px;
         font-weight: 700;
         cursor: pointer;
         display: inline-flex;
@@ -38,7 +37,21 @@
         gap: 8px;
         transition: opacity 0.2s;
     }
-    .btn-import-excel:hover { opacity: 0.9; }
+    .btn-add-deskripsi:hover { opacity: 0.9; }
+
+    .btn-import-excel {
+        background-color: #21A366;
+        color: #FFFFFF;
+        border: none;
+        padding: 10px 18px;
+        border-radius: 10px;
+        font-size: 13.5px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
 
     /* CARD CONTAINER UTAMA */
     .anggaran-card {
@@ -50,13 +63,7 @@
     }
 
     /* DROPDOWN PERIODE */
-    .periode-select-wrapper {
-        margin-bottom: 20px;
-        width: 240px;
-    }
-
     .periode-select {
-        width: 100%;
         background-color: #09354C;
         color: #FFFFFF;
         border: none;
@@ -83,7 +90,7 @@
     .anggaran-table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 13.5px;
+        font-size: 13px;
     }
 
     .anggaran-table th {
@@ -109,7 +116,6 @@
         color: #1F2937;
     }
 
-    /* INPUT FIELD */
     .input-nominal {
         width: 100%;
         padding: 6px 8px;
@@ -125,27 +131,20 @@
         background-color: #F9FAFB;
     }
 
-    /* KATEGORI HEADER & TOTAL ROWS */
     .category-header-row {
-        background-color: #F9FAFB;
+        background-color: #F3F4F6;
         font-weight: 800;
         color: #000000;
     }
 
     .total-row {
         font-weight: 800;
-        background-color: #FFFFFF;
+        background-color: #E5E7EB;
     }
 
     .saldo-akhir-row {
         font-weight: 800;
-        background-color: #FFFFFF;
-    }
-
-    /* TOMBOL SIMPAN */
-    .btn-save-container {
-        display: flex;
-        justify-content: flex-end;
+        background-color: #FEF3C7;
     }
 
     .btn-simpan-anggaran {
@@ -158,11 +157,19 @@
         font-weight: 800;
         cursor: pointer;
         box-shadow: 0 4px 10px rgba(251, 170, 25, 0.3);
-        transition: opacity 0.2s;
     }
-    .btn-simpan-anggaran:hover { opacity: 0.9; }
 
-    /* IMPORT EXCEL */
+    .alert-success {
+        background-color: #DEF7EC;
+        color: #03543F;
+        padding: 12px 16px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    /* MODAL */
     .modal-overlay {
         display: none;
         position: fixed;
@@ -179,52 +186,46 @@
         border-radius: 16px;
         padding: 30px;
         width: 100%;
-        max-width: 480px;
+        max-width: 500px;
         box-shadow: 0 10px 25px rgba(0,0,0,0.2);
     }
 </style>
 
-<!-- HEADER PAGE & TOMBOL IMPORT -->
+<!-- HEADER PAGE & TOMBOL DUA FITUR -->
 <div class="header-section">
     <h1 class="page-title">Input Anggaran</h1>
     <div class="btn-action-row">
-        <button class="btn-import-excel" onclick="openImportModal()">
-            <i class="fa-solid fa-file-excel"></i> Import Excel
+        <button type="button" class="btn-add-deskripsi" onclick="openDeskripsiModal()">
+            <i class="fa-solid fa-plus"></i> Tambah Pos Kegiatan
         </button>
     </div>
 </div>
 
-<!-- CARD CONTAINING FORM ANGGARAN -->
+@if(session('success'))
+    <div class="alert-success">
+        <i class="fa-solid fa-circle-check"></i> {{ session('success') }}
+    </div>
+@endif
+
 <div class="anggaran-card">
-    <!-- DROPDOWN PILIH PERIODE -->
-    <div class="periode-filter-container" style="display: flex; gap: 12px; margin-bottom: 20px; align-items: center; z-index: 10; position: relative;">
-        <!-- Dropdown Bulan -->
+    <div style="display: flex; gap: 12px; margin-bottom: 20px; align-items: center;">
         <div style="width: 180px;">
-            <select class="periode-select" id="selectBulan" onchange="filterPeriode()">
-                @php
-                    $bulanList = [
-                        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-                        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-                        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
-                    ];
-                @endphp
-                @foreach($bulanList as $num => $name)
-                    <option value="{{ $num }}" {{ (int)$bulan === $num ? 'selected' : '' }}>
-                        {{ $name }}
+            <select class="periode-select" style="width: 100%;" id="selectBulan" onchange="filterPeriode()">
+                @for($b = 1; $b <= 12; $b++)
+                    @php
+                        $namaBulan = [1=>'Januari',2=>'Februari',3=>'Maret',4=>'April',5=>'Mei',6=>'Juni',7=>'Juli',8=>'Agustus',9=>'September',10=>'Oktober',11=>'November',12=>'Desember'];
+                    @endphp
+                    <option value="{{ $b }}" {{ (int) $bulan === $b ? 'selected' : '' }}>
+                        {{ $namaBulan[$b] }}
                     </option>
-                @endforeach
+                @endfor
             </select>
         </div>
-        <!-- Dropdown Tahun -->
+
         <div style="width: 130px;">
-            <select class="periode-select" id="selectTahun" onchange="filterPeriode()">
-                @php
-                    $currentYr = (int)date('Y');
-                    $startYr = $currentYr - 3;
-                    $endYr = $currentYr + 5;
-                @endphp
-                @for($y = $startYr; $y <= $endYr; $y++)
-                    <option value="{{ $y }}" {{ (int)$tahun === $y ? 'selected' : '' }}>
+            <select class="periode-select" style="width: 100%;" id="selectTahun" onchange="filterPeriode()">
+                @for($y = (int)date('Y') - 3; $y <= (int)date('Y') + 5; $y++)
+                    <option value="{{ $y }}" {{ (int) $tahun === $y ? 'selected' : '' }}>
                         {{ $y }}
                     </option>
                 @endfor
@@ -232,7 +233,6 @@
         </div>
     </div>
 
-    <!-- TABEL ANGGARAN MINGGUAN -->
     <form action="{{ route('anggaran.store') }}" method="POST" id="formAnggaran">
         @csrf
         <input type="hidden" name="tahun" value="{{ $tahun }}">
@@ -242,212 +242,189 @@
             <table class="anggaran-table">
                 <thead>
                     <tr>
-                        <th style="min-width: 280px; text-align: center;">COA</th>
-                        <th style="width: 160px;">Minggu 1<span class="sub-header">Planing</span></th>
-                        <th style="width: 160px;">Minggu 2<span class="sub-header">Planing</span></th>
-                        <th style="width: 160px;">Minggu 3<span class="sub-header">Planing</span></th>
-                        <th style="width: 160px;">Minggu 4<span class="sub-header">Planing</span></th>
+                        <th style="width: 120px;">No. COA</th>
+                        <th style="min-width: 260px;">Deskripsi / Pos Kegiatan Operasional</th>
+                        <th style="width: 140px;">Minggu 1<span class="sub-header">Planing</span></th>
+                        <th style="width: 140px;">Minggu 2<span class="sub-header">Planing</span></th>
+                        <th style="width: 140px;">Minggu 3<span class="sub-header">Planing</span></th>
+                        <th style="width: 140px;">Minggu 4<span class="sub-header">Planing</span></th>
                     </tr>
                 </thead>
                 <tbody>
-                    <!-- ================= PENERIMAAN UANG TUNAI (CASH-IN) ================= -->
+                    <!-- PENERIMAAN UANG TUNAI (CASH-IN) -->
                     <tr class="category-header-row">
-                        <td colspan="5">Penerimaan Uang Tunai (Cash-In)</td>
+                        <td colspan="6">PENERIMAAN UANG TUNAI (CASH-IN)</td>
                     </tr>
-
-                    @php $hasRevenue = false; @endphp
-                    @foreach($coas as $coa)
+                    
+                    @forelse($cashInItems as $item)
                         @php
-                            $tipeUpper = strtoupper($coa->tipe_akun ?? '');
-                            $firstDigit = substr($coa->kode_akun ?? '', 0, 1);
-                            $isRevenue = ($tipeUpper === 'REVENUE' || $tipeUpper === 'INCOME' || $firstDigit === '4');
+                            $m1 = $existingBudgets[$item->id_deskripsi]['minggu_1'] ?? 0;
+                            $m2 = $existingBudgets[$item->id_deskripsi]['minggu_2'] ?? 0;
+                            $m3 = $existingBudgets[$item->id_deskripsi]['minggu_3'] ?? 0;
+                            $m4 = $existingBudgets[$item->id_deskripsi]['minggu_4'] ?? 0;
                         @endphp
-
-                        @if($isRevenue)
-                            @php 
-                                $hasRevenue = true;
-                                $vals = $existingBudgets[$coa->id_coa] ?? [];
-                            @endphp
-                            <tr>
-                                <td style="padding-left: 24px;">{{ $coa->kode_akun }} - {{ $coa->nama_akun }}</td>
-                                <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_1]" class="input-nominal in-m1" value="{{ number_format($vals['minggu_1'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                                <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_2]" class="input-nominal in-m2" value="{{ number_format($vals['minggu_2'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                                <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_3]" class="input-nominal in-m3" value="{{ number_format($vals['minggu_3'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                                <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_4]" class="input-nominal in-m4" value="{{ number_format($vals['minggu_4'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                            </tr>
-                        @endif
-                    @endforeach
-
-                    @if(!$hasRevenue)
                         <tr>
-                            <td colspan="5" style="text-align: center; color: #9CA3AF; font-style: italic;">Tidak ada COA Penerimaan (Revenue) detail.</td>
+                            <td style="text-align: center; font-weight: 700; color: #4B5563;">
+                                {{ $item->coa->kode_akun ?? '-' }}
+                            </td>
+                            <td style="padding-left: 12px;">
+                                <span style="font-weight: 700; color: #111827;">{{ $item->nama_deskripsi }}</span>
+                                @if($item->coa)
+                                    <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
+                                @endif
+                            </td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal in-m1" value="{{ number_format($m1, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal in-m2" value="{{ number_format($m2, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal in-m3" value="{{ number_format($m3, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal in-m4" value="{{ number_format($m4, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
                         </tr>
-                    @endif
+                    @empty
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: #9CA3AF; font-style: italic;">Belum ada pos penerimaan (Cash-In).</td>
+                        </tr>
+                    @endforelse
 
-                    <!-- REKAP TOTAL PENERIMAAN -->
                     <tr class="total-row">
-                        <td>TOTAL PENERIMAAN UANG TUNAI</td>
-                        <td style="text-align: right; padding-right: 12px;" id="totInM1">Rp0</td>
-                        <td style="text-align: right; padding-right: 12px;" id="totInM2">Rp0</td>
-                        <td style="text-align: right; padding-right: 12px;" id="totInM3">Rp0</td>
-                        <td style="text-align: right; padding-right: 12px;" id="totInM4">Rp0</td>
+                        <td colspan="2" style="text-align: right; padding-right: 16px;">TOTAL PENERIMAAN UANG TUNAI</td>
+                        <td style="text-align: right; padding-right: 10px;" id="totInM1">Rp0</td>
+                        <td style="text-align: right; padding-right: 10px;" id="totInM2">Rp0</td>
+                        <td style="text-align: right; padding-right: 10px;" id="totInM3">Rp0</td>
+                        <td style="text-align: right; padding-right: 10px;" id="totInM4">Rp0</td>
                     </tr>
-                
-                    <!-- ================= PENGELUARAN UANG TUNAI (CASH-OUT) ================= -->
+
+                    <!-- PENGELUARAN UANG TUNAI (CASH-OUT) -->
                     <tr class="category-header-row">
-                        <td colspan="5">Pengeluaran Uang Tunai (Cash-Out)</td>
+                        <td colspan="6">PENGELUARAN UANG TUNAI (CASH-OUT)</td>
                     </tr>
-                
-                    @php $hasExpense = false; @endphp
-                    @foreach($coas as $coa)
-                        @php
-                            $tipeUpper = strtoupper($coa->tipe_akun ?? '');
-                            $firstDigit = substr($coa->kode_akun ?? '', 0, 1);
-                            $isExpense = ($tipeUpper === 'EXPENSE' || $tipeUpper === 'LIABILITY' || in_array($firstDigit, ['2', '5', '6', '7', '8', '9']));
-                        @endphp
-    
-                        @if($isExpense)
-                            @php 
-                                $hasExpense = true;
-                                $vals = $existingBudgets[$coa->id_coa] ?? [];
-                            @endphp
-                            <tr>
-                                <td style="padding-left: 24px;">{{ $coa->kode_akun }} - {{ $coa->nama_akun }}</td>
-                                <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_1]" class="input-nominal out-m1" value="{{ number_format($vals['minggu_1'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                                <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_2]" class="input-nominal out-m2" value="{{ number_format($vals['minggu_2'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                                <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_3]" class="input-nominal out-m3" value="{{ number_format($vals['minggu_3'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                                <td><input type="text" name="anggaran[{{ $coa->id_coa }}][minggu_4]" class="input-nominal out-m4" value="{{ number_format($vals['minggu_4'] ?? 0, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                            </tr>
-                        @endif
-                    @endforeach
-                        
-                    @if(!$hasExpense)
-                        <tr>
-                            <td colspan="5" style="text-align: center; color: #9CA3AF; font-style: italic;">Tidak ada COA Pengeluaran (Expense) detail.</td>
-                        </tr>
-                    @endif
 
-                    <!-- REKAP TOTAL PENGELUARAN -->
+                    @forelse($cashOutItems as $item)
+                        @php
+                            $m1 = $existingBudgets[$item->id_deskripsi]['minggu_1'] ?? 0;
+                            $m2 = $existingBudgets[$item->id_deskripsi]['minggu_2'] ?? 0;
+                            $m3 = $existingBudgets[$item->id_deskripsi]['minggu_3'] ?? 0;
+                            $m4 = $existingBudgets[$item->id_deskripsi]['minggu_4'] ?? 0;
+                        @endphp
+                        <tr>
+                            <td style="text-align: center; font-weight: 700; color: #4B5563;">
+                                {{ $item->coa->kode_akun ?? '-' }}
+                            </td>
+                            <td style="padding-left: 12px;">
+                                <span style="font-weight: 700; color: #111827;">{{ $item->nama_deskripsi }}</span>
+                                @if($item->coa)
+                                    <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
+                                @endif
+                            </td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal out-m1" value="{{ number_format($m1, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal out-m2" value="{{ number_format($m2, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal out-m3" value="{{ number_format($m3, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal out-m4" value="{{ number_format($m4, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: #9CA3AF; font-style: italic;">Belum ada pos pengeluaran (Cash-Out).</td>
+                        </tr>
+                    @endforelse
+
                     <tr class="total-row">
-                        <td>TOTAL PENGELUARAN UANG TUNAI</td>
-                        <td style="text-align: right; padding-right: 12px;" id="totOutM1">Rp0</td>
-                        <td style="text-align: right; padding-right: 12px;" id="totOutM2">Rp0</td>
-                        <td style="text-align: right; padding-right: 12px;" id="totOutM3">Rp0</td>
-                        <td style="text-align: right; padding-right: 12px;" id="totOutM4">Rp0</td>
+                        <td colspan="2" style="text-align: right; padding-right: 16px;">TOTAL PENGELUARAN UANG TUNAI</td>
+                        <td style="text-align: right; padding-right: 10px;" id="totOutM1">Rp0</td>
+                        <td style="text-align: right; padding-right: 10px;" id="totOutM2">Rp0</td>
+                        <td style="text-align: right; padding-right: 10px;" id="totOutM3">Rp0</td>
+                        <td style="text-align: right; padding-right: 10px;" id="totOutM4">Rp0</td>
                     </tr>
-                
-                    <!-- SALDO AKHIR -->
+
                     <tr class="saldo-akhir-row">
-                        <td>SALDO AKHIR (CASH-IN MINUS CASH-OUT)</td>
-                        <td style="text-align: right; padding-right: 12px;" id="saldoM1">Rp0</td>
-                        <td style="text-align: right; padding-right: 12px;" id="saldoM2">Rp0</td>
-                        <td style="text-align: right; padding-right: 12px;" id="saldoM3">Rp0</td>
-                        <td style="text-align: right; padding-right: 12px;" id="saldoM4">Rp0</td>
+                        <td colspan="2" style="text-align: right; padding-right: 16px;">SALDO AKHIR (CASH-IN MINUS CASH-OUT)</td>
+                        <td style="text-align: right; padding-right: 10px;" id="saldoM1">Rp0</td>
+                        <td style="text-align: right; padding-right: 10px;" id="saldoM2">Rp0</td>
+                        <td style="text-align: right; padding-right: 10px;" id="saldoM3">Rp0</td>
+                        <td style="text-align: right; padding-right: 10px;" id="saldoM4">Rp0</td>
                     </tr>
                 </tbody>
             </table>
         </div>
-    
-        <!-- TOMBOL SIMPAN ANGGARAN -->
-        <div class="btn-save-container">
+
+        <div style="display: flex; justify-content: flex-end;">
             <button type="submit" class="btn-simpan-anggaran">Simpan Anggaran</button>
         </div>
     </form>
 </div>
 
-<!-- MODAL IMPORT EXCEL -->
-<div class="modal-overlay" id="importModal">
+<!-- MODAL TAMBAH DESKRIPSI -->
+<div class="modal-overlay" id="deskripsiModal">
     <div class="modal-box">
-        <h3 style="font-size: 18px; font-weight: 800; color: #111827; margin-bottom: 16px;">Import File Anggaran (RAB)</h3>
-        <p style="font-size: 13px; color: #6B7280; margin-bottom: 16px;">
-            Pilih file Excel proyeksi kas (`.xls` / `.xlsx`) sesuai dengan format bulanan Politeknik Industri ATMI.
-        </p>
-        <form action="{{ url('/anggaran/import') }}" method="POST" enctype="multipart/form-data">
+        <h3 style="font-size: 18px; font-weight: 800; color: #111827; margin-bottom: 16px;">Tambah Pos Kegiatan Baru</h3>
+        <form action="{{ route('anggaran.storeDeskripsi') }}" method="POST">
             @csrf
-            <div style="margin-bottom: 16px;">
-                <input type="file" name="file" class="input-nominal" style="text-align: left; width:100%;" accept=".xls,.xlsx" required>
+            <div style="margin-bottom: 14px;">
+                <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Nama Pos Deskripsi Kegiatan</label>
+                <input type="text" name="nama_deskripsi" class="input-nominal" style="text-align:left; width:100%; padding:8px;" placeholder="Contoh: Pengadaan Alat Praktik UPT" required>
             </div>
-            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px;">
-                <button type="button" style="background:#E5E7EB; border:none; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer;" onclick="closeModal('importModal')">Batal</button>
-                <button type="submit" class="btn-import-excel">Upload & Import</button>
+
+            <div style="margin-bottom: 14px;">
+                <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Pilih Akun Penampung (COA)</label>
+                <select name="id_coa" class="input-nominal" style="text-align:left; width:100%; padding:8px;" required>
+                    <option value="">-- Pilih COA Detail --</option>
+                    @foreach($coas as $c)
+                        <option value="{{ $c->id_coa }}">{{ $c->kode_akun }} - {{$c->nama_akun }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Kategori Aliran Kas</label>
+                <select name="kategori" class="input-nominal" style="text-align:left; width:100%; padding:8px;" required>
+                    <option value="CASH_IN">Cash-In (Penerimaan)</option>
+                    <option value="CASH_OUT">Cash-Out (Pengeluaran)</option>
+                </select>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                <button type="button" style="background:#E5E7EB; border:none; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer;" onclick="closeModal('deskripsiModal')">Batal</button>
+                <button type="submit" class="btn-add-deskripsi">Simpan Pos Baru</button>
             </div>
         </form>
     </div>
 </div>
 
 <script>
-    function openImportModal() {
-        document.getElementById('importModal').classList.add('active');
+    function openDeskripsiModal() { document.getElementById('deskripsiModal').classList.add('active'); }
+    function closeModal(modalId) { document.getElementById(modalId).classList.remove('active'); }
+    function filterPeriode() {
+        const bln = document.getElementById('selectBulan').value;
+        const thn = document.getElementById('selectTahun').value;
+        window.location.href = `{{ route('anggaran.index') }}?tahun=${thn}&bulan=${bln}`;
     }
-
-    function closeModal(modalId) {
-        document.getElementById(modalId).classList.remove('active');
-    }
-
-    function changePeriode(selectObj) {
-        const val = selectObj.value; // Contoh: 2026-09
-        const parts = val.split('-');
-        window.location.href = `{{ route('anggaran.index') }}?tahun=${parts[0]}&bulan=${parseInt(parts[1])}`;
-    }
-
-    function parseVal(str) {
-        if (!str) return 0;
-        return parseFloat(str.replace(/\./g, '').replace(',', '.')) || 0;
-    }
-
-    function formatRupiah(num) {
-        return 'Rp' + Math.round(num).toLocaleString('id-ID');
-    }
-
+    function parseVal(str) { return !str ? 0 : parseFloat(str.replace(/\./g, '').replace(',', '.')) || 0; }
+    function formatRupiah(num) { return 'Rp' + Math.round(num).toLocaleString('id-ID'); }
     function formatAndCalculate(inputObj) {
-        // Format input nominal dengan pemisah ribuan
         let raw = inputObj.value.replace(/\D/g, '');
         inputObj.value = raw ? parseInt(raw, 10).toLocaleString('id-ID') : '0';
-
         calculateTotals();
     }
-
     function sumClass(className) {
         let total = 0;
-        document.querySelectorAll('.' + className).forEach(el => {
-            total += parseVal(el.value);
-        });
+        document.querySelectorAll('.' + className).forEach(el => { total += parseVal(el.value); });
         return total;
     }
-
     function calculateTotals() {
-        // Cash-In Totals
-        const inM1 = sumClass('in-m1');
-        const inM2 = sumClass('in-m2');
-        const inM3 = sumClass('in-m3');
-        const inM4 = sumClass('in-m4');
-
+        const inM1 = sumClass('in-m1'), inM2 = sumClass('in-m2'), inM3 = sumClass('in-m3'), inM4 = sumClass('in-m4');
         document.getElementById('totInM1').innerText = formatRupiah(inM1);
         document.getElementById('totInM2').innerText = formatRupiah(inM2);
         document.getElementById('totInM3').innerText = formatRupiah(inM3);
         document.getElementById('totInM4').innerText = formatRupiah(inM4);
 
-        // Cash-Out Totals
-        const outM1 = sumClass('out-m1');
-        const outM2 = sumClass('out-m2');
-        const outM3 = sumClass('out-m3');
-        const outM4 = sumClass('out-m4');
-
+        const outM1 = sumClass('out-m1'), outM2 = sumClass('out-m2'), outM3 = sumClass('out-m3'), outM4 = sumClass('out-m4');
         document.getElementById('totOutM1').innerText = formatRupiah(outM1);
         document.getElementById('totOutM2').innerText = formatRupiah(outM2);
         document.getElementById('totOutM3').innerText = formatRupiah(outM3);
         document.getElementById('totOutM4').innerText = formatRupiah(outM4);
 
-        // Saldo Akhir
         document.getElementById('saldoM1').innerText = formatRupiah(inM1 - outM1);
         document.getElementById('saldoM2').innerText = formatRupiah(inM2 - outM2);
         document.getElementById('saldoM3').innerText = formatRupiah(inM3 - outM3);
         document.getElementById('saldoM4').innerText = formatRupiah(inM4 - outM4);
     }
-
-    // Jalankan kalkulasi pertama kali saat halaman dimuat
-    document.addEventListener('DOMContentLoaded', function() {
-        calculateTotals();
-    });
+    document.addEventListener('DOMContentLoaded', function() { calculateTotals(); });
 </script>
 @endsection

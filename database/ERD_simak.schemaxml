@@ -169,6 +169,30 @@
   PRIMARY KEY (`id_deskripsi`)
 ) ENGINE=InnoDB AUTO_INCREMENT=56 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci</sql_create_table>
 </table>
+<table name="cache" view="colnames">
+<left>74</left>
+<top>138</top>
+<width>118</width>
+<height>133</height>
+<sql_create_table>CREATE TABLE `cache` (
+  `key` varchar(255) NOT NULL,
+  `value` mediumtext NOT NULL,
+  `expiration` int(11) NOT NULL,
+  PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci</sql_create_table>
+</table>
+<table name="cache_locks" view="colnames">
+<left>57</left>
+<top>326</top>
+<width>149</width>
+<height>133</height>
+<sql_create_table>CREATE TABLE `cache_locks` (
+  `key` varchar(255) NOT NULL,
+  `owner` varchar(255) NOT NULL,
+  `expiration` int(11) NOT NULL,
+  PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci</sql_create_table>
+</table>
 </tables>
 </canvas>
 </schemadesigner>

@@ -82,7 +82,7 @@ class CoaController extends Controller
     /**
      * Mengubah data COA
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, int $id)
     {
         $coa = ChartOfAccount::findOrFail($id);
 
@@ -121,7 +121,7 @@ class CoaController extends Controller
     /**
      * Menghapus COA
      */
-    public function destroy($id)
+    public function destroy(int $id)
     {
         $coa = ChartOfAccount::findOrFail($id);
 

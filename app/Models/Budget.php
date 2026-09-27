@@ -9,20 +9,29 @@ class Budget extends Model
 {
     use HasFactory;
 
-    protected $table = 'budget'; 
+    protected $table = 'budgets'; 
+    
     protected $primaryKey = 'id_budget';
 
     protected $fillable = [
-        'coa_id',
-        'periode_bul',
-        'periode_tah',
-        'minggu_ke',
-        'jumlah_plan',
+        'id_deskripsi',
+        'tahun',
+        'bulan',
+        'minggu_1',
+        'minggu_2',
+        'minggu_3',
+        'minggu_4',
+        'total_anggaran',
         'created_by',
     ];
 
-    public function coa()
+    public function deskripsi()
     {
-        return $this->belongsTo(ChartOfAccount::class, 'coa_id', 'id_coa');
+        return $this->belongsTo(MasterDeskripsi::class, 'id_deskripsi', 'id_deskripsi');
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by', 'id_user');
     }
 }
