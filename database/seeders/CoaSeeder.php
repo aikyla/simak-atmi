@@ -16,15 +16,13 @@ class CoaSeeder extends Seeder
             return;
         }
 
-        // Reset database
-        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        DB::table('coa')->truncate();
-        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
         $handle = fopen($fileCsv, 'r');
 
-        // Tracker Indentasi Level => ID Akun
         $levelTracker = [];
+
+        $jumlahBaru = 0;
+        $jumlahDiperbarui = 0;
 
         while (($row = fgetcsv($handle, 1000, ';')) !== FALSE) {
             $kodeAkun = null;
@@ -37,7 +35,7 @@ class CoaSeeder extends Seeder
 
                 if (preg_match('/^\d+(\.\d+)+/', $cleanVal)) {
                     $kodeAkun = str_replace(',00', '', $cleanVal);
-                    $currentLevel = $idx; // Indentasi kolom dari Excel
+                    $currentLevel = $idx; 
                 } elseif ($kodeAkun && !$namaAkun) {
                     $namaAkun = $cleanVal;
                 }
@@ -53,7 +51,6 @@ class CoaSeeder extends Seeder
                 }
             }
 
-            // Tipe Akun & Saldo Normal dari digit pertama
             $firstDigit = substr($kodeAkun, 0, 1);
 
             $typeMap = [
@@ -70,17 +67,33 @@ class CoaSeeder extends Seeder
             
             [$tipeAkun, $normalBalance] = $typeMap[$firstDigit] ?? ['ASSET', 'DEBIT'];
 
-            $insertedId = DB::table('coa')->insertGetId([
-                'kode_akun'      => $kodeAkun,
-                'nama_akun'      => $namaAkun,
-                'id_ortu'        => $idOrtu,
-                'tipe_akun'      => $tipeAkun,
-                'normal_balance' => $normalBalance,
-                'created_at'     => now(),
-                'updated_at'     => now(),
-            ]);
+            $idCoa = DB::table('coa')->where('kode_akun', $kodeAkun)->value('id_coa');
 
-            $levelTracker[$currentLevel] = $insertedId;
+            if ($idCoa) {
+                DB::table('coa')->where('id_coa', $idCoa)->update([
+                    'nama_akun'      => $namaAkun,
+                    'id_ortu'        => $idOrtu,
+                    'tipe_akun'      => $tipeAkun,
+                    'normal_balance' => $normalBalance,
+                    'updated_at'     => now(),
+                ]);
+
+                $jumlahDiperbarui++;
+            } else {
+                $idCoa = DB::table('coa')->insertGetId([
+                    'kode_akun'      => $kodeAkun,
+                    'nama_akun'      => $namaAkun,
+                    'id_ortu'        => $idOrtu,
+                    'tipe_akun'      => $tipeAkun,
+                    'normal_balance' => $normalBalance,
+                    'created_at'     => now(),
+                    'updated_at'     => now(),
+                ]);
+
+                $jumlahBaru++;
+            }
+
+            $levelTracker[$currentLevel] = $idCoa;
 
             foreach ($levelTracker as $lvl => $id) {
                 if ($lvl > $currentLevel) {
@@ -90,6 +103,7 @@ class CoaSeeder extends Seeder
         }
 
         fclose($handle);
-        $this->command->info("Data COA & Hirarki Induk/Anak (id_ortu) berhasil dipetakan 100% presisi!");
+
+        $this->command->info("COA berhasil dipetakan 100% presisi! {$jumlahBaru} akun baru, {$jumlahDiperbarui} akun diperbarui (id_coa tetap).");
     }
 }

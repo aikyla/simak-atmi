@@ -10,14 +10,11 @@ class MasterDeskripsiSeeder extends Seeder
 {
     public function run(): void
     {
-        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        DB::table('master_deskripsi')->truncate();
-        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+
 
         $defaultCoaRevenue = ChartOfAccount::where('kode_akun', 'like', '4%')->whereNotNull('id_ortu')->value('id_coa');
         $defaultCoaExpense = ChartOfAccount::where('kode_akun', 'like', '5%')->whereNotNull('id_ortu')->value('id_coa');
 
-        // 1. DAFTAR PENERIMAAN (CASH-IN) DARI EXCEL RAB
         $cashInItems = [
             'Tuition Mahasiswa',
             'DPP Cama Thn. 2026/2027',
@@ -32,7 +29,6 @@ class MasterDeskripsiSeeder extends Seeder
             'Lain - lain',
         ];
 
-        // 2. DAFTAR PENGELUARAN (CASH-OUT) UTAMA DARI EXCEL RAB
         $cashOutItems = [
             'Pembayaran Hutang Dagang yang sudah jatuh tempo',
             'Pembayaran Gaji Karyawan',
@@ -80,28 +76,50 @@ class MasterDeskripsiSeeder extends Seeder
             'Lain-Lain Pengeluaran Operasional',
         ];
 
-        $urutan = 1;
+        $daftarPos = [];
 
         foreach ($cashInItems as $item) {
-            DB::table('master_deskripsi')->insert([
-                'id_coa'         => $defaultCoaRevenue,
-                'nama_deskripsi' => $item,
-                'kategori'       => 'CASH_IN',
-                'urutan'         => $urutan++,
-                'created_at'     => now(),
-                'updated_at'     => now(),
-            ]);
+            $daftarPos[] = ['nama' => $item, 'kategori' => 'CASH_IN', 'id_coa' => $defaultCoaRevenue];
         }
 
         foreach ($cashOutItems as $item) {
-            DB::table('master_deskripsi')->insert([
-                'id_coa'         => $defaultCoaExpense,
-                'nama_deskripsi' => $item,
-                'kategori'       => 'CASH_OUT',
-                'urutan'         => $urutan++,
-                'created_at'     => now(),
-                'updated_at'     => now(),
-            ]);
+            $daftarPos[] = ['nama' => $item, 'kategori' => 'CASH_OUT', 'id_coa' => $defaultCoaExpense];
         }
+
+        $urutan = (int) (DB::table('master_deskripsi')->max('urutan') ?? 0);
+        $jumlahBaru = 0;
+        $jumlahDiperbarui = 0;
+
+        foreach ($daftarPos as $pos) {
+            $ada = DB::table('master_deskripsi')
+                ->where('nama_deskripsi', $pos['nama'])
+                ->where('kategori', $pos['kategori'])
+                ->first();
+
+            if ($ada) {
+
+                DB::table('master_deskripsi')
+                    ->where('id_deskripsi', $ada->id_deskripsi)
+                    ->update([
+                        'id_coa'     => $pos['id_coa'],
+                        'updated_at' => now(),
+                    ]);
+
+                $jumlahDiperbarui++;
+            } else {
+                DB::table('master_deskripsi')->insert([
+                    'id_coa'         => $pos['id_coa'],
+                    'nama_deskripsi' => $pos['nama'],
+                    'kategori'       => $pos['kategori'],
+                    'urutan'         => ++$urutan,
+                    'created_at'     => now(),
+                    'updated_at'     => now(),
+                ]);
+
+                $jumlahBaru++;
+            }
+        }
+
+        $this->command->info("Master deskripsi tersinkron! {$jumlahBaru} pos baru, {$jumlahDiperbarui} pos diperbarui, id_deskripsi tetap.");
     }
 }

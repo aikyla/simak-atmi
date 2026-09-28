@@ -169,6 +169,56 @@
         font-weight: 600;
     }
 
+    .alert-error {
+        background-color: #FEE2E2;
+        color: #991B1B;
+        padding: 12px 16px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    /* TOMBOL AKSI DI BARIS TABEL */
+    .btn-row-edit,
+    .btn-row-delete,
+    .btn-row-up,
+    .btn-row-down {
+        border: none;
+        width: 30px;
+        height: 30px;
+        border-radius: 6px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        margin-right: 4px;
+        transition: opacity 0.2s;
+    }
+    .btn-row-edit {
+        background-color: rgba(97, 168, 255, 0.21);
+        color: #4649FF;
+    }
+    .btn-row-up,
+    .btn-row-down {
+        background-color: #F3F4F6;
+        color: #09354C;
+    }
+    .btn-row-delete {
+        background-color: rgba(251, 25, 25, 0.12);
+        color: #FB1919;
+    }
+    .btn-row-edit:hover,
+    .btn-row-delete:hover,
+    .btn-row-up:hover,
+    .btn-row-down:hover { opacity: 0.75; }
+    .btn-row-up:disabled,
+    .btn-row-down:disabled {
+        opacity: 0.25;
+        cursor: not-allowed;
+    }
+
     /* MODAL */
     .modal-overlay {
         display: none;
@@ -189,13 +239,66 @@
         max-width: 500px;
         box-shadow: 0 10px 25px rgba(0,0,0,0.2);
     }
+
+    .delete-modal-box {
+        background: #FFFFFF;
+        border-radius: 16px;
+        padding: 32px 28px;
+        width: 100%;
+        max-width: 440px;
+        text-align: center;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+
+    .delete-modal-text {
+        font-size: 16px;
+        font-weight: 700;
+        color: #000000;
+        margin-bottom: 8px;
+    }
+
+    .delete-modal-hint {
+        font-size: 13px;
+        color: #6B7280;
+        margin-bottom: 24px;
+    }
+
+    .delete-modal-actions {
+        display: flex;
+        justify-content: center;
+        gap: 16px;
+    }
+
+    .btn-modal-cancel {
+        background: #FFFFFF;
+        border: 1.5px solid #FB1919;
+        color: #FB1919;
+        padding: 10px 32px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        width: 120px;
+    }
+
+    .btn-modal-delete {
+        background-color: #FB1919;
+        border: 1.5px solid #FB1919;
+        color: #FFFFFF;
+        padding: 10px 32px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        width: 120px;
+    }
 </style>
 
 <!-- HEADER PAGE & TOMBOL DUA FITUR -->
 <div class="header-section">
     <h1 class="page-title">Input Anggaran</h1>
     <div class="btn-action-row">
-        <button type="button" class="btn-add-deskripsi" onclick="openDeskripsiModal()">
+        <button type="button" class="btn-add-deskripsi" onclick="openDeskripsiModal('add')">
             <i class="fa-solid fa-plus"></i> Tambah Pos Kegiatan
         </button>
     </div>
@@ -204,6 +307,25 @@
 @if(session('success'))
     <div class="alert-success">
         <i class="fa-solid fa-circle-check"></i> {{ session('success') }}
+    </div>
+@endif
+
+@if(session('error'))
+    <div class="alert-error">
+        <i class="fa-solid fa-circle-exclamation"></i> {{ session('error') }}
+    </div>
+@endif
+
+@if(isset($errors) && $errors->any())
+    <div class="alert-error">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <strong>Gagal menyimpan, anggaran tidak tersimpan:</strong>
+        <ul style="margin: 6px 0 0 18px; font-weight: 500;">
+            @foreach($errors->all() as $pesan)
+                <li>{{ $pesan }}</li>
+            @endforeach
+        </ul>
+        <div style="font-size: 12px; margin-top: 6px; font-weight: 500;">Angka yang sudah Anda isi tidak hilang, kolom di bawah sudah dikembalikan. Perbaiki lalu klik Simpan lagi.</div>
     </div>
 @endif
 
@@ -233,6 +355,14 @@
         </div>
     </div>
 
+    <form action="{{ route('anggaran.deskripsi.urutan') }}" method="POST" id="formUrutan" style="display: none;">
+        @csrf
+        <input type="hidden" name="id" id="urutanId">
+        <input type="hidden" name="arah" id="urutanArah">
+        <input type="hidden" name="tahun" value="{{ $tahun }}">
+        <input type="hidden" name="bulan" value="{{ $bulan }}">
+    </form>
+
     <form action="{{ route('anggaran.store') }}" method="POST" id="formAnggaran">
         @csrf
         <input type="hidden" name="tahun" value="{{ $tahun }}">
@@ -248,12 +378,13 @@
                         <th style="width: 140px;">Minggu 2<span class="sub-header">Planing</span></th>
                         <th style="width: 140px;">Minggu 3<span class="sub-header">Planing</span></th>
                         <th style="width: 140px;">Minggu 4<span class="sub-header">Planing</span></th>
+                        <th style="width: 150px;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     <!-- PENERIMAAN UANG TUNAI (CASH-IN) -->
                     <tr class="category-header-row">
-                        <td colspan="6">PENERIMAAN UANG TUNAI (CASH-IN)</td>
+                        <td colspan="7">PENERIMAAN UANG TUNAI (CASH-IN)</td>
                     </tr>
                     
                     @forelse($cashInItems as $item)
@@ -273,14 +404,33 @@
                                     <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
                                 @endif
                             </td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal in-m1" value="{{ number_format($m1, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal in-m2" value="{{ number_format($m2, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal in-m3" value="{{ number_format($m3, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal in-m4" value="{{ number_format($m4, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal in-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal in-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal in-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal in-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td style="text-align: center; white-space: nowrap;">
+                                <button type="button" class="btn-row-edit" title="Edit Pos" onclick="openDeskripsiModal('edit', this)"
+                                    data-id="{{ $item->id_deskripsi }}"
+                                    data-nama="{{ $item->nama_deskripsi }}"
+                                    data-coa="{{ $item->id_coa }}"
+                                    data-kategori="{{ $item->kategori }}">
+                                    <i class="fa-regular fa-pen-to-square"></i>
+                                </button>
+                                <button type="button" class="btn-row-up" title="Naikkan Urutan" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first) disabled @endif>
+                                    <i class="fa-solid fa-arrow-up"></i>
+                                </button>
+                                <button type="button" class="btn-row-down" title="Turunkan Urutan" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last) disabled @endif>
+                                    <i class="fa-solid fa-arrow-down"></i>
+                                </button>
+                                <button type="button" class="btn-row-delete" title="Hapus Pos" onclick="openDeleteDeskripsiModal('{{ route('anggaran.deskripsi.destroy', $item->id_deskripsi) }}', this.dataset.nama)"
+                                    data-nama="{{ $item->nama_deskripsi }}">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                </button>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" style="text-align: center; color: #9CA3AF; font-style: italic;">Belum ada pos penerimaan (Cash-In).</td>
+                            <td colspan="7" style="text-align: center; color: #9CA3AF; font-style: italic;">Belum ada pos penerimaan (Cash-In).</td>
                         </tr>
                     @endforelse
 
@@ -290,11 +440,12 @@
                         <td style="text-align: right; padding-right: 10px;" id="totInM2">Rp0</td>
                         <td style="text-align: right; padding-right: 10px;" id="totInM3">Rp0</td>
                         <td style="text-align: right; padding-right: 10px;" id="totInM4">Rp0</td>
+                        <td></td>
                     </tr>
 
                     <!-- PENGELUARAN UANG TUNAI (CASH-OUT) -->
                     <tr class="category-header-row">
-                        <td colspan="6">PENGELUARAN UANG TUNAI (CASH-OUT)</td>
+                        <td colspan="7">PENGELUARAN UANG TUNAI (CASH-OUT)</td>
                     </tr>
 
                     @forelse($cashOutItems as $item)
@@ -314,14 +465,33 @@
                                     <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
                                 @endif
                             </td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal out-m1" value="{{ number_format($m1, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal out-m2" value="{{ number_format($m2, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal out-m3" value="{{ number_format($m3, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal out-m4" value="{{ number_format($m4, 0, ',', '.') }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal out-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal out-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal out-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal out-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td style="text-align: center; white-space: nowrap;">
+                                <button type="button" class="btn-row-edit" title="Edit Pos" onclick="openDeskripsiModal('edit', this)"
+                                    data-id="{{ $item->id_deskripsi }}"
+                                    data-nama="{{ $item->nama_deskripsi }}"
+                                    data-coa="{{ $item->id_coa }}"
+                                    data-kategori="{{ $item->kategori }}">
+                                    <i class="fa-regular fa-pen-to-square"></i>
+                                </button>
+                                <button type="button" class="btn-row-up" title="Naikkan Urutan" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first) disabled @endif>
+                                    <i class="fa-solid fa-arrow-up"></i>
+                                </button>
+                                <button type="button" class="btn-row-down" title="Turunkan Urutan" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last) disabled @endif>
+                                    <i class="fa-solid fa-arrow-down"></i>
+                                </button>
+                                <button type="button" class="btn-row-delete" title="Hapus Pos" onclick="openDeleteDeskripsiModal('{{ route('anggaran.deskripsi.destroy', $item->id_deskripsi) }}', this.dataset.nama)"
+                                    data-nama="{{ $item->nama_deskripsi }}">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                </button>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" style="text-align: center; color: #9CA3AF; font-style: italic;">Belum ada pos pengeluaran (Cash-Out).</td>
+                            <td colspan="7" style="text-align: center; color: #9CA3AF; font-style: italic;">Belum ada pos pengeluaran (Cash-Out).</td>
                         </tr>
                     @endforelse
 
@@ -331,6 +501,7 @@
                         <td style="text-align: right; padding-right: 10px;" id="totOutM2">Rp0</td>
                         <td style="text-align: right; padding-right: 10px;" id="totOutM3">Rp0</td>
                         <td style="text-align: right; padding-right: 10px;" id="totOutM4">Rp0</td>
+                        <td></td>
                     </tr>
 
                     <tr class="saldo-akhir-row">
@@ -339,6 +510,7 @@
                         <td style="text-align: right; padding-right: 10px;" id="saldoM2">Rp0</td>
                         <td style="text-align: right; padding-right: 10px;" id="saldoM3">Rp0</td>
                         <td style="text-align: right; padding-right: 10px;" id="saldoM4">Rp0</td>
+                        <td></td>
                     </tr>
                 </tbody>
             </table>
@@ -350,30 +522,34 @@
     </form>
 </div>
 
-<!-- MODAL TAMBAH DESKRIPSI -->
+<!-- MODAL TAMBAH / EDIT DESKRIPSI -->
 <div class="modal-overlay" id="deskripsiModal">
     <div class="modal-box">
-        <h3 style="font-size: 18px; font-weight: 800; color: #111827; margin-bottom: 16px;">Tambah Pos Kegiatan Baru</h3>
-        <form action="{{ route('anggaran.storeDeskripsi') }}" method="POST">
+        <h3 style="font-size: 18px; font-weight: 800; color: #111827; margin-bottom: 16px;" id="deskripsiModalTitle">Tambah Pos Kegiatan Baru</h3>
+        <form action="{{ route('anggaran.storeDeskripsi') }}" method="POST" id="formDeskripsi">
             @csrf
+            <input type="hidden" name="_method" id="deskripsiMethod" value="POST">
+            <input type="hidden" name="tahun" value="{{ $tahun }}">
+            <input type="hidden" name="bulan" value="{{ $bulan }}">
+
             <div style="margin-bottom: 14px;">
                 <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Nama Pos Deskripsi Kegiatan</label>
-                <input type="text" name="nama_deskripsi" class="input-nominal" style="text-align:left; width:100%; padding:8px;" placeholder="Contoh: Pengadaan Alat Praktik UPT" required>
+                <input type="text" name="nama_deskripsi" id="inputNamaDeskripsi" class="input-nominal" style="text-align:left; width:100%; padding:8px;" placeholder="Contoh: Pengadaan Alat Praktik UPT" required>
             </div>
 
             <div style="margin-bottom: 14px;">
                 <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Pilih Akun Penampung (COA)</label>
-                <select name="id_coa" class="input-nominal" style="text-align:left; width:100%; padding:8px;" required>
+                <select name="id_coa" id="inputIdCoa" class="input-nominal" style="text-align:left; width:100%; padding:8px;" required>
                     <option value="">-- Pilih COA Detail --</option>
                     @foreach($coas as $c)
-                        <option value="{{ $c->id_coa }}">{{ $c->kode_akun }} - {{$c->nama_akun }}</option>
+                        <option value="{{ $c->id_coa }}">{{ $c->kode_akun }} - {{ $c->nama_akun }}</option>
                     @endforeach
                 </select>
             </div>
 
             <div style="margin-bottom: 20px;">
                 <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Kategori Aliran Kas</label>
-                <select name="kategori" class="input-nominal" style="text-align:left; width:100%; padding:8px;" required>
+                <select name="kategori" id="inputKategori" class="input-nominal" style="text-align:left; width:100%; padding:8px;" required>
                     <option value="CASH_IN">Cash-In (Penerimaan)</option>
                     <option value="CASH_OUT">Cash-Out (Pengeluaran)</option>
                 </select>
@@ -381,15 +557,75 @@
 
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
                 <button type="button" style="background:#E5E7EB; border:none; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer;" onclick="closeModal('deskripsiModal')">Batal</button>
-                <button type="submit" class="btn-add-deskripsi">Simpan Pos Baru</button>
+                <button type="submit" class="btn-add-deskripsi">Simpan Pos</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL KONFIRMASI HAPUS -->
+<div class="modal-overlay" id="deleteDeskripsiModal">
+    <div class="delete-modal-box">
+        <div class="delete-modal-text">Anda yakin akan menghapus pos ini?</div>
+        <div class="delete-modal-hint">
+            <strong id="deleteDeskripsiNama"></strong><br>
+            Seluruh data anggaran pada pos ini untuk semua periode ikut terhapus.
+        </div>
+        <form id="formDeleteDeskripsi" method="POST" action="">
+            @csrf
+            @method('DELETE')
+            <input type="hidden" name="tahun" value="{{ $tahun }}">
+            <input type="hidden" name="bulan" value="{{ $bulan }}">
+            <div class="delete-modal-actions">
+                <button type="button" class="btn-modal-cancel" onclick="closeModal('deleteDeskripsiModal')">Batal</button>
+                <button type="submit" class="btn-modal-delete">Hapus</button>
             </div>
         </form>
     </div>
 </div>
 
 <script>
-    function openDeskripsiModal() { document.getElementById('deskripsiModal').classList.add('active'); }
     function closeModal(modalId) { document.getElementById(modalId).classList.remove('active'); }
+
+    function openDeskripsiModal(mode, el = null) {
+        const form = document.getElementById('formDeskripsi');
+        const methodInput = document.getElementById('deskripsiMethod');
+        const title = document.getElementById('deskripsiModalTitle');
+        const inputNama = document.getElementById('inputNamaDeskripsi');
+        const inputCoa = document.getElementById('inputIdCoa');
+        const inputKategori = document.getElementById('inputKategori');
+
+        if (mode === 'edit' && el) {
+            title.innerText = 'Edit Pos Kegiatan';
+            form.action = `/anggaran/deskripsi/${el.dataset.id}`;
+            methodInput.value = 'PUT';
+            inputNama.value = el.dataset.nama;
+            inputCoa.value = el.dataset.coa || '';
+            inputKategori.value = el.dataset.kategori;
+        } else {
+            title.innerText = 'Tambah Pos Kegiatan Baru';
+            form.action = '{{ route('anggaran.storeDeskripsi') }}';
+            methodInput.value = 'POST';
+            inputNama.value = '';
+            inputCoa.value = '';
+            inputKategori.value = 'CASH_IN';
+        }
+
+        document.getElementById('deskripsiModal').classList.add('active');
+    }
+
+    function openDeleteDeskripsiModal(actionUrl, nama) {
+        document.getElementById('formDeleteDeskripsi').action = actionUrl;
+        document.getElementById('deleteDeskripsiNama').innerText = nama;
+        document.getElementById('deleteDeskripsiModal').classList.add('active');
+    }
+
+    function submitUrutan(id, arah) {
+        document.getElementById('urutanId').value = id;
+        document.getElementById('urutanArah').value = arah;
+        document.getElementById('formUrutan').submit();
+    }
+
     function filterPeriode() {
         const bln = document.getElementById('selectBulan').value;
         const thn = document.getElementById('selectTahun').value;
@@ -397,6 +633,7 @@
     }
     function parseVal(str) { return !str ? 0 : parseFloat(str.replace(/\./g, '').replace(',', '.')) || 0; }
     function formatRupiah(num) { return 'Rp' + Math.round(num).toLocaleString('id-ID'); }
+    function formatNominal(num) { return Math.round(num) > 0 ? Math.round(num).toLocaleString('id-ID') : '0'; }
     function formatAndCalculate(inputObj) {
         let raw = inputObj.value.replace(/\D/g, '');
         inputObj.value = raw ? parseInt(raw, 10).toLocaleString('id-ID') : '0';
@@ -425,6 +662,23 @@
         document.getElementById('saldoM3').innerText = formatRupiah(inM3 - outM3);
         document.getElementById('saldoM4').innerText = formatRupiah(inM4 - outM4);
     }
-    document.addEventListener('DOMContentLoaded', function() { calculateTotals(); });
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('input[name^="anggaran["]').forEach(el => {
+            el.value = formatNominal(parseVal(el.value));
+        });
+        calculateTotals();
+    });
+
+    document.getElementById('formAnggaran').addEventListener('submit', function(e) {
+        const btn = this.querySelector('.btn-simpan-anggaran');
+        btn.disabled = true;
+        btn.innerText = 'Menyimpan...';
+    });
+
+    window.addEventListener('click', function(e) {
+        if (e.target.classList.contains('modal-overlay')) {
+            e.target.classList.remove('active');
+        }
+    });
 </script>
 @endsection

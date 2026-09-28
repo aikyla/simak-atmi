@@ -53,6 +53,20 @@ class AnggaranController extends Controller
 
     public function store(Request $request)
     {
+        $anggaran = [];
+
+        foreach ((array) $request->input('anggaran', []) as $idDeskripsi => $weeks) {
+            foreach ((array) $weeks as $minggu => $nilai) {
+                $anggaran[$idDeskripsi][$minggu] = $this->toNominal($nilai);
+            }
+        }
+
+        $request->merge([
+            'tahun'    => (int) $request->input('tahun'),
+            'bulan'    => (int) $request->input('bulan'),
+            'anggaran' => $anggaran,
+        ]);
+
         $request->validate([
             'tahun' => 'required|numeric|digits:4',
             'bulan' => 'required|numeric|min:1|max:12',
@@ -70,17 +84,25 @@ class AnggaranController extends Controller
 
         $idValid = MasterDeskripsi::pluck('id_deskripsi')->flip();
 
-        DB::transaction(function () use ($request, $tahun, $bulan, $userId, $idValid) {
+        $jumlahTersimpan = 0;
+        $jumlahDiperbarui = 0;
+
+        DB::transaction(function () use ($request, $tahun, $bulan, $userId, $idValid, &$jumlahTersimpan, &$jumlahDiperbarui) {
             foreach ($request->anggaran as $idDeskripsi => $weeks) {
                 if (! isset($idValid[$idDeskripsi])) {
                     continue;
                 }
 
-                $m1 = $this->toNominal($weeks['minggu_1'] ?? 0);
-                $m2 = $this->toNominal($weeks['minggu_2'] ?? 0);
-                $m3 = $this->toNominal($weeks['minggu_3'] ?? 0);
-                $m4 = $this->toNominal($weeks['minggu_4'] ?? 0);
-                $total = $m1 + $m2 + $m3 + $m4;
+                $sudahAda = Budget::where('id_deskripsi', $idDeskripsi)
+                    ->where('tahun', $tahun)
+                    ->where('bulan', $bulan)
+                    ->exists();
+
+                $m1 = round((float) ($weeks['minggu_1'] ?? 0), 2);
+                $m2 = round((float) ($weeks['minggu_2'] ?? 0), 2);
+                $m3 = round((float) ($weeks['minggu_3'] ?? 0), 2);
+                $m4 = round((float) ($weeks['minggu_4'] ?? 0), 2);
+                $total = round($m1 + $m2 + $m3 + $m4, 2);
 
                 Budget::updateOrCreate(
                     [
@@ -97,26 +119,39 @@ class AnggaranController extends Controller
                         'created_by'     => $userId,
                     ]
                 );
+
+                $sudahAda ? $jumlahDiperbarui++ : $jumlahTersimpan++;
             }
         });
 
+        $pesan = 'Rencana Anggaran Biaya (RAB) berhasil disimpan!';
+
+        
+
         return redirect()
             ->route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan])
-            ->with('success', 'Rencana Anggaran Biaya (RAB) berhasil disimpan!');
+            ->with('success', $pesan);
     }
 
     private function toNominal($value)
     {
-        if ($value === null || $value === '') {
-            return 0;
+        if ($value === null || $value === '' || is_array($value)) {
+            return 0.0;
         }
 
-        $value = preg_replace('/[^0-9,.-]/', '', (string) $value);
+        $value = preg_replace('/[^0-9,.]/', '', (string) $value);
+
+        if ($value === '' || $value === '.') {
+            return 0.0;
+        }
 
         if (str_contains($value, ',')) {
             $parts = explode(',', $value);
-            $last = array_pop($parts);
-            $value = implode('', $parts) . '.' . $last;
+            $desimal = array_pop($parts);
+            $value = str_replace('.', '', implode('', $parts)) . '.' . $desimal;
+        } elseif (preg_match('/^(\d+)\.(\d{1,2})$/', $value)) {
+        } else {
+            $value = str_replace('.', '', $value);
         }
 
         return round((float) $value, 2);
@@ -131,12 +166,122 @@ class AnggaranController extends Controller
         ]);
 
         MasterDeskripsi::create([
-            'nama_deskripsi' => $request->nama_deskripsi,
+            'nama_deskripsi' => trim($request->nama_deskripsi),
             'id_coa'         => $request->id_coa,
             'kategori'       => $request->kategori,
-            'urutan'         => MasterDeskripsi::max('urutan') + 1,
+            'urutan'         => (int) MasterDeskripsi::max('urutan') + 1,
         ]);
 
-        return redirect()->back()->with('success', 'Pos Deskripsi Kegiatan baru berhasil ditambahkan!');
+        $this->reindexUrutan();
+
+        return $this->redirectToAnggaran($request)
+            ->with('success', 'Pos Deskripsi Kegiatan baru berhasil ditambahkan!');
+    }
+
+    public function updateDeskripsi(Request $request, int $id)
+    {
+        $deskripsi = MasterDeskripsi::findOrFail($id);
+
+        $request->validate([
+            'nama_deskripsi' => 'required|string|max:255',
+            'id_coa'         => 'required|exists:coa,id_coa',
+            'kategori'       => 'required|in:CASH_IN,CASH_OUT',
+        ]);
+
+        $deskripsi->update([
+            'nama_deskripsi' => trim($request->nama_deskripsi),
+            'id_coa'         => $request->id_coa,
+            'kategori'       => $request->kategori,
+        ]);
+
+        $this->reindexUrutan();
+
+        return $this->redirectToAnggaran($request)
+            ->with('success', 'Pos Deskripsi Kegiatan berhasil diperbarui!');
+    }
+
+    public function updateUrutan(Request $request)
+    {
+        $request->validate([
+            'id'   => 'required|exists:master_deskripsi,id_deskripsi',
+            'arah' => 'required|in:up,down',
+        ]);
+
+        $item = MasterDeskripsi::findOrFail($request->id);
+
+        $semua = MasterDeskripsi::orderBy('urutan')->orderBy('id_deskripsi')->pluck('id_deskripsi')->all();
+        $sekelompok = MasterDeskripsi::where('kategori', $item->kategori)
+            ->orderBy('urutan')
+            ->orderBy('id_deskripsi')
+            ->pluck('id_deskripsi')
+            ->all();
+
+        $posisi = array_search($item->id_deskripsi, $sekelompok);
+        $target = $request->arah === 'up' ? $posisi - 1 : $posisi + 1;
+
+        if ($target < 0 || $target >= count($sekelompok)) {
+            return $this->redirectToAnggaran($request)->with(
+                'error',
+                $request->arah === 'up'
+                    ? 'Pos ini sudah berada di urutan teratas.'
+                    : 'Pos ini sudah berada di urutan terbawah.'
+            );
+        }
+
+        $tukarDengan = $sekelompok[$target];
+        $posisiAsal = array_search($item->id_deskripsi, $semua);
+        $posisiTukar = array_search($tukarDengan, $semua);
+
+        [$semua[$posisiAsal], $semua[$posisiTukar]] = [$semua[$posisiTukar], $semua[$posisiAsal]];
+
+        DB::transaction(function () use ($semua) {
+            foreach ($semua as $urutan => $id) {
+                MasterDeskripsi::where('id_deskripsi', $id)->update(['urutan' => $urutan + 1]);
+            }
+        });
+
+        return $this->redirectToAnggaran($request)->with('success', 'Urutan pos deskripsi berhasil diperbarui!');
+    }
+
+
+    public function destroyDeskripsi(Request $request, int $id)
+    {
+        $deskripsi = MasterDeskripsi::findOrFail($id);
+
+        $jumlahAnggaran = Budget::where('id_deskripsi', $deskripsi->id_deskripsi)->count();
+
+        DB::transaction(function () use ($deskripsi) {
+            $deskripsi->delete();
+        });
+
+        $this->reindexUrutan();
+
+        $pesan = 'Pos "' . $deskripsi->nama_deskripsi . '" berhasil dihapus';
+
+        if ($jumlahAnggaran > 0) {
+            $pesan .= ' beserta ' . $jumlahAnggaran . ' data anggaran terkait';
+        }
+
+        return $this->redirectToAnggaran($request)->with('success', $pesan . '.');
+    }
+
+
+    private function reindexUrutan(): void
+    {
+        $ids = MasterDeskripsi::orderBy('urutan')->orderBy('id_deskripsi')->pluck('id_deskripsi')->all();
+
+        foreach ($ids as $urutan => $id) {
+            MasterDeskripsi::where('id_deskripsi', $id)->where('urutan', '!=', $urutan + 1)
+                ->update(['urutan' => $urutan + 1]);
+        }
+    }
+
+    private function redirectToAnggaran(Request $request)
+    {
+        $tahun = $request->filled('tahun') ? (int) $request->tahun : (int) date('Y');
+        $bulan = $request->filled('bulan') ? (int) $request->bulan : (int) date('n');
+        $bulan = max(1, min(12, $bulan));
+
+        return redirect()->route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan]);
     }
 }

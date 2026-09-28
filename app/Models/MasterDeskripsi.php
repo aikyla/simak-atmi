@@ -19,6 +19,13 @@ class MasterDeskripsi extends Model
         'urutan',
     ];
 
+    protected static function booted(): void
+    {
+        static::deleting(function ($deskripsi) {
+            Budget::where('id_deskripsi', $deskripsi->id_deskripsi)->delete();
+        });
+    }
+
     public function coa()
     {
         return $this->belongsTo(ChartOfAccount::class, 'id_coa', 'id_coa');

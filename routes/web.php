@@ -23,6 +23,10 @@ Route::middleware(['auth'])->group(function () {
     // Modul Input & Rekap Anggaran (RAB)
     Route::get('/anggaran', [AnggaranController::class, 'index'])->name('anggaran.index');
     Route::post('/anggaran', [AnggaranController::class, 'store'])->name('anggaran.store');
+    Route::post('/anggaran/deskripsi', [AnggaranController::class, 'storeDeskripsi'])->name('anggaran.storeDeskripsi');
+    Route::put('/anggaran/deskripsi/urutan', [AnggaranController::class, 'updateUrutan'])->name('anggaran.deskripsi.urutan');
+    Route::put('/anggaran/deskripsi/{id}', [AnggaranController::class, 'updateDeskripsi'])->name('anggaran.deskripsi.update');
+    Route::delete('/anggaran/deskripsi/{id}', [AnggaranController::class, 'destroyDeskripsi'])->name('anggaran.deskripsi.destroy');
 
     // Modul Operasional Finance
     Route::get('/transaksi', function () {
@@ -54,8 +58,4 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/log-activity', function () {
         return view('activity-log.index');
     })->name('log-activity.index');
-
-    Route::get('/anggaran', [AnggaranController::class, 'index'])->name('anggaran.index');
-    Route::post('/anggaran', [AnggaranController::class, 'store'])->name('anggaran.store');
-    Route::post('/anggaran/deskripsi', [AnggaranController::class, 'storeDeskripsi'])->name('anggaran.storeDeskripsi');
 });

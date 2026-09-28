@@ -10,9 +10,9 @@ return new class extends Migration
     {
         Schema::create('budgets', function (Blueprint $table) {
             $table->id('id_budget');
-            
-            $table->unsignedInteger('id_coa'); 
-            
+
+            $table->unsignedBigInteger('id_deskripsi');
+
             $table->string('tahun', 4);
             $table->tinyInteger('bulan'); // 1-12
             $table->decimal('minggu_1', 15, 2)->default(0);
@@ -20,9 +20,10 @@ return new class extends Migration
             $table->decimal('minggu_3', 15, 2)->default(0);
             $table->decimal('minggu_4', 15, 2)->default(0);
             $table->decimal('total_anggaran', 15, 2)->default(0);
+            $table->unsignedBigInteger('created_by')->nullable();
             $table->timestamps();
 
-            $table->foreign('id_coa')->references('id_coa')->on('coa')->onDelete('cascade');
+
         });
     }
 
