@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AnggaranController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BukuKasController;
 use App\Http\Controllers\CoaController;
 use App\Http\Controllers\TransaksiController;
 use Illuminate\Support\Facades\Route;
@@ -35,9 +36,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/transaksi/bulk', [TransaksiController::class, 'storeBulk'])->name('transaksi.bulk');
     Route::post('/transaksi/import', [TransaksiController::class, 'import'])->name('transaksi.import');
 
-    Route::get('/buku-kas', function () {
-        return view('buku-kas.index');
-    })->name('buku-kas.index');
+    Route::get('/buku-kas', [BukuKasController::class, 'index'])->name('buku-kas.index');
+    Route::get('/buku-kas/cetak', [BukuKasController::class, 'print'])->name('buku-kas.print');
+    Route::get('/buku-kas/ekspor', [BukuKasController::class, 'export'])->name('buku-kas.export');
 
     // Modul Laporan Keuangan
     Route::get('/laporan/laba-rugi', function () {
