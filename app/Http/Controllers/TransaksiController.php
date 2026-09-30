@@ -326,7 +326,7 @@ class TransaksiController extends Controller
                 $sourceIsDebit = $row['type'] === 'income';
                 $transaksi = Transaksi::create([
                     'tgl_transaksi' => $row['transaction_date'],
-                    'sumber_dana' => $row['fund_type'] === 'cash' ? 'KAS' : 'BANK',
+                    'sumber_dana' => $row['fund_type'] === 'cash' ? 'kas' : 'bank',
                     'id_sumber_coa' => $row['source_coa_id'],
                     'id_deskripsi' => $row['id_deskripsi'],
                     'deskripsi' => trim($row['description']),

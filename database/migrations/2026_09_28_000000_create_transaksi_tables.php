@@ -32,22 +32,24 @@ return new class extends Migration
             Schema::create('transaksi', function (Blueprint $table) {
                 $table->id('id_transaksi');
                 $table->date('tgl_transaksi');
-                $table->enum('sumber_dana', ['KAS', 'BANK']);
+                $table->enum('sumber_dana', ['kas', 'bank']);
                 $table->unsignedBigInteger('id_sumber_coa');
                 $table->unsignedBigInteger('id_deskripsi')->nullable();
                 $table->text('deskripsi');
                 $table->unsignedBigInteger('created_by');
                 $table->timestamps();
                 $table->foreign('id_sumber_coa')->references('id_coa')->on('coa')->restrictOnDelete();
-                $table->foreign('id_deskripsi')->references('id_deskripsi')->on('master_deskripsi')->nullOnDelete();
+                $table->foreign('id_deskripsi')->references('id_deskripsi')->on('master_deskripsi')->restrictOnDelete();
                 $table->foreign('created_by')->references('id_user')->on('users')->restrictOnDelete();
                 $table->index(['tgl_transaksi', 'sumber_dana']);
             });
             $this->recordOwnedObject('transaksi');
         } elseif (! Schema::hasColumn('transaksi', 'id_deskripsi')) {
+            $this->normalizeInvalidUpdatedAtDefault();
+
             Schema::table('transaksi', function (Blueprint $table) {
                 $table->unsignedBigInteger('id_deskripsi')->nullable();
-                $table->foreign('id_deskripsi')->references('id_deskripsi')->on('master_deskripsi')->nullOnDelete();
+                $table->foreign('id_deskripsi')->references('id_deskripsi')->on('master_deskripsi')->restrictOnDelete();
             });
             $this->recordOwnedObject('column:transaksi.id_deskripsi');
         }
@@ -119,6 +121,25 @@ return new class extends Migration
             'migration_name' => '2026_09_28_000000_create_transaksi_tables',
             'object_name' => $objectName,
         ]);
+    }
+
+    private function normalizeInvalidUpdatedAtDefault(): void
+    {
+        if (! Schema::hasColumn('transaksi', 'updated_at')) {
+            return;
+        }
+
+        $column = DB::selectOne(
+            'SELECT COLUMN_DEFAULT FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+            ['transaksi', 'updated_at']
+        );
+
+        if (trim((string) $column?->COLUMN_DEFAULT, "'") !== '0000-00-00 00:00:00') {
+            return;
+        }
+
+        DB::statement('ALTER TABLE transaksi MODIFY updated_at TIMESTAMP NULL DEFAULT NULL');
     }
 
     private function assertExistingTablesAreCompatible(): void

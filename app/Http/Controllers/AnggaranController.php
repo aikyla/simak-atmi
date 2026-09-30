@@ -102,8 +102,6 @@ class AnggaranController extends Controller
                 $m2 = round((float) ($weeks['minggu_2'] ?? 0), 2);
                 $m3 = round((float) ($weeks['minggu_3'] ?? 0), 2);
                 $m4 = round((float) ($weeks['minggu_4'] ?? 0), 2);
-                $total = round($m1 + $m2 + $m3 + $m4, 2);
-
                 Budget::updateOrCreate(
                     [
                         'id_deskripsi' => $idDeskripsi,
@@ -115,7 +113,6 @@ class AnggaranController extends Controller
                         'minggu_2'       => $m2,
                         'minggu_3'       => $m3,
                         'minggu_4'       => $m4,
-                        'total_anggaran' => $total,
                         'created_by'     => $userId,
                     ]
                 );
@@ -247,22 +244,28 @@ class AnggaranController extends Controller
     public function destroyDeskripsi(Request $request, int $id)
     {
         $deskripsi = MasterDeskripsi::findOrFail($id);
+        $deleted = DB::transaction(function () use ($deskripsi) {
+            $deskripsi->newQuery()
+                ->whereKey($deskripsi->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $jumlahAnggaran = Budget::where('id_deskripsi', $deskripsi->id_deskripsi)->count();
+            if ($deskripsi->budgets()->exists() || $deskripsi->transaksi()->exists()) {
+                return false;
+            }
 
-        DB::transaction(function () use ($deskripsi) {
-            $deskripsi->delete();
+            return $deskripsi->delete();
         });
+
+        if (! $deleted) {
+            return $this->redirectToAnggaran($request)
+                ->with('error', 'Pos RAB tidak dapat dihapus karena sudah digunakan oleh anggaran atau transaksi.');
+        }
 
         $this->reindexUrutan();
 
-        $pesan = 'Pos "' . $deskripsi->nama_deskripsi . '" berhasil dihapus';
-
-        if ($jumlahAnggaran > 0) {
-            $pesan .= ' beserta ' . $jumlahAnggaran . ' data anggaran terkait';
-        }
-
-        return $this->redirectToAnggaran($request)->with('success', $pesan . '.');
+        return $this->redirectToAnggaran($request)
+            ->with('success', 'Pos "' . $deskripsi->nama_deskripsi . '" berhasil dihapus.');
     }
 
 
