@@ -22,7 +22,7 @@ class MasterDeskripsi extends Model
     protected static function booted(): void
     {
         static::deleting(function ($deskripsi) {
-            Budget::where('id_deskripsi', $deskripsi->id_deskripsi)->delete();
+            return ! $deskripsi->budgets()->exists() && ! $deskripsi->transaksi()->exists();
         });
     }
 
@@ -34,5 +34,10 @@ class MasterDeskripsi extends Model
     public function budgets()
     {
         return $this->hasMany(Budget::class, 'id_deskripsi', 'id_deskripsi');
+    }
+
+    public function transaksi()
+    {
+        return $this->hasMany(Transaksi::class, 'id_deskripsi', 'id_deskripsi');
     }
 }

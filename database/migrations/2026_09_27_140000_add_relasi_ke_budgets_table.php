@@ -23,7 +23,7 @@ return new class extends Migration
                 $table->foreign('id_deskripsi')
                     ->references('id_deskripsi')
                     ->on('master_deskripsi')
-                    ->onDelete('cascade');
+                    ->onDelete('restrict');
             });
         }
 

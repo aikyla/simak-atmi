@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Budget;
 use App\Models\ChartOfAccount;
+use App\Models\DetailTransaksi;
 use App\Models\MasterDeskripsi;
+use App\Models\Transaksi;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
@@ -35,6 +38,7 @@ class TransaksiTest extends TestCase
         Schema::dropIfExists('activity_logs');
         Schema::dropIfExists('detail_transaksi');
         Schema::dropIfExists('transaksi');
+        Schema::dropIfExists('budgets');
         Schema::dropIfExists('simak_migration_objects');
         Schema::dropIfExists('master_deskripsi');
         Schema::dropIfExists('coa');
@@ -63,6 +67,19 @@ class TransaksiTest extends TestCase
             $table->string('nama_deskripsi');
             $table->enum('kategori', ['CASH_IN', 'CASH_OUT']);
             $table->integer('urutan')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('budgets', function (Blueprint $table) {
+            $table->id('id_budget');
+            $table->unsignedBigInteger('id_deskripsi');
+            $table->string('tahun', 4);
+            $table->tinyInteger('bulan');
+            $table->decimal('minggu_1', 15, 2)->default(0);
+            $table->decimal('minggu_2', 15, 2)->default(0);
+            $table->decimal('minggu_3', 15, 2)->default(0);
+            $table->decimal('minggu_4', 15, 2)->default(0);
+            $table->decimal('total_anggaran', 15, 2)->default(0);
+            $table->unsignedBigInteger('created_by')->nullable();
             $table->timestamps();
         });
 
@@ -126,11 +143,16 @@ class TransaksiTest extends TestCase
 
         $response->assertRedirect(route('transaksi.index'));
         $this->assertDatabaseHas('transaksi', [
-            'sumber_dana' => 'KAS',
+            'sumber_dana' => 'kas',
             'id_sumber_coa' => $this->cashAccount->id_coa,
             'created_by' => $this->user->id_user,
             'id_deskripsi' => $this->incomeBudget->id_deskripsi,
         ]);
+        $transaction = Transaksi::firstOrFail();
+        $sourceDetail = DetailTransaksi::where('id_transaksi', $transaction->id_transaksi)
+            ->where('id_coa', $transaction->id_sumber_coa)
+            ->first();
+        $this->assertNotNull($sourceDetail);
         $this->assertDatabaseHas('detail_transaksi', [
             'id_coa' => $this->cashAccount->id_coa,
             'debit' => 1250,
@@ -144,6 +166,38 @@ class TransaksiTest extends TestCase
         $this->assertDatabaseHas('activity_logs', [
             'id_user' => $this->user->id_user,
             'tipe_aktivitas' => 'create',
+        ]);
+    }
+
+    public function test_budget_total_is_derived_from_weekly_amounts(): void
+    {
+        $budget = Budget::create([
+            'id_deskripsi' => $this->incomeBudget->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 100.25,
+            'minggu_2' => 200.25,
+            'minggu_3' => 300.25,
+            'minggu_4' => 400.25,
+        ]);
+
+        $this->assertEquals(1001.00, (float) $budget->fresh()->total_anggaran);
+    }
+
+    public function test_budget_item_with_transaction_history_cannot_be_deleted(): void
+    {
+        Transaksi::create([
+            'tgl_transaksi' => '2026-09-28',
+            'sumber_dana' => 'kas',
+            'id_sumber_coa' => $this->cashAccount->id_coa,
+            'id_deskripsi' => $this->incomeBudget->id_deskripsi,
+            'deskripsi' => 'Penerimaan yang telah dicatat',
+            'created_by' => $this->user->id_user,
+        ]);
+
+        $this->assertFalse($this->incomeBudget->delete());
+        $this->assertDatabaseHas('master_deskripsi', [
+            'id_deskripsi' => $this->incomeBudget->id_deskripsi,
         ]);
     }
 
@@ -196,7 +250,7 @@ class TransaksiTest extends TestCase
         $this->assertDatabaseCount('detail_transaksi', 4);
         $this->assertDatabaseCount('activity_logs', 2);
         $this->assertDatabaseHas('transaksi', [
-            'sumber_dana' => 'BANK',
+            'sumber_dana' => 'bank',
             'id_sumber_coa' => $this->bankAccount->id_coa,
         ]);
 
