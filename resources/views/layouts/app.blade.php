@@ -24,6 +24,7 @@
             width: 100%; 
             min-height: 100vh; 
             background-color: #EFEFEF; 
+            overflow: hidden;
         }
 
         /* TOPBAR */
@@ -159,8 +160,9 @@
         .app-body {
             display: flex;
             padding-top: 65px; 
-            min-height: 100vh;
-            width: 100%;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
         }
 
         /*  SIDEBAR STICKY */
@@ -220,7 +222,9 @@
             padding: 28px 32px;
             transition: all 0.3s ease;
             min-width: 0;
-            width: 100%;
+            height: calc(100vh - 65px);
+            overflow-y: auto;
+            overflow-x: auto;
         }
 
         /* STATE COLLAPSED */
