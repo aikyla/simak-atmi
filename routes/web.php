@@ -1,9 +1,10 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AnggaranController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CoaController;
-use App\Http\Controllers\AnggaranController;
+use App\Http\Controllers\TransaksiController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', [AuthController::class, 'showLoginForm'])->name('login');
 Route::get('/login', [AuthController::class, 'showLoginForm']);
@@ -29,9 +30,10 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/anggaran/deskripsi/{id}', [AnggaranController::class, 'destroyDeskripsi'])->name('anggaran.deskripsi.destroy');
 
     // Modul Operasional Finance
-    Route::get('/transaksi', function () {
-        return view('transaksi.index');
-    })->name('transaksi.index');
+    Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
+    Route::post('/transaksi', [TransaksiController::class, 'store'])->name('transaksi.store');
+    Route::post('/transaksi/bulk', [TransaksiController::class, 'storeBulk'])->name('transaksi.bulk');
+    Route::post('/transaksi/import', [TransaksiController::class, 'import'])->name('transaksi.import');
 
     Route::get('/buku-kas', function () {
         return view('buku-kas.index');

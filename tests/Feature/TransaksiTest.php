@@ -1,0 +1,263 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ChartOfAccount;
+use App\Models\MasterDeskripsi;
+use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Schema;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Tests\TestCase;
+
+class TransaksiTest extends TestCase
+{
+    private User $user;
+
+    private ChartOfAccount $cashAccount;
+
+    private ChartOfAccount $bankAccount;
+
+    private array $bankAccounts;
+
+    private ChartOfAccount $revenueAccount;
+
+    private ChartOfAccount $expenseAccount;
+
+    private MasterDeskripsi $incomeBudget;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Schema::dropIfExists('activity_logs');
+        Schema::dropIfExists('detail_transaksi');
+        Schema::dropIfExists('transaksi');
+        Schema::dropIfExists('simak_migration_objects');
+        Schema::dropIfExists('master_deskripsi');
+        Schema::dropIfExists('coa');
+        Schema::dropIfExists('users');
+
+        Schema::create('users', function (Blueprint $table) {
+            $table->id('id_user');
+            $table->string('nama');
+            $table->string('username')->unique();
+            $table->string('sandi');
+            $table->string('peran');
+            $table->timestamps();
+        });
+        Schema::create('coa', function (Blueprint $table) {
+            $table->id('id_coa');
+            $table->string('kode_akun')->unique();
+            $table->string('nama_akun');
+            $table->unsignedBigInteger('id_ortu')->nullable();
+            $table->string('tipe_akun');
+            $table->string('normal_balance');
+            $table->timestamps();
+        });
+        Schema::create('master_deskripsi', function (Blueprint $table) {
+            $table->id('id_deskripsi');
+            $table->unsignedBigInteger('id_coa')->nullable();
+            $table->string('nama_deskripsi');
+            $table->enum('kategori', ['CASH_IN', 'CASH_OUT']);
+            $table->integer('urutan')->default(0);
+            $table->timestamps();
+        });
+
+        $migration = require database_path('migrations/2026_09_28_000000_create_transaksi_tables.php');
+        $migration->up();
+
+        $this->user = User::create([
+            'nama' => 'Test User',
+            'username' => 'finance-test',
+            'sandi' => 'test',
+            'peran' => 'Admin',
+        ]);
+        $this->actingAs($this->user);
+
+        $cashParent = $this->createAccount('1.110.200', 'KAS POLITEKNIK');
+        $bankParent = $this->createAccount('1.120.200', 'BANK POLITEKNIK');
+        $revenueParent = $this->createAccount('4.100.000', 'PENDAPATAN');
+        $expenseParent = $this->createAccount('5.100.000', 'BEBAN');
+
+        $this->cashAccount = $this->createAccount('1.110.210', 'Kas Besar Politeknik', $cashParent->id_coa);
+        $this->createAccount('1.110.220', 'Advance Kas Besar Politeknik', $cashParent->id_coa);
+        $bankAccountDefinitions = [
+            ['1.120.210', 'BCA Beasiswa (8731323232)'],
+            ['1.120.220', 'Bank Niaga IDR (9250100266001)'],
+            ['1.120.230', 'BCA IDR (8730012111)'],
+            ['1.120.240', 'BCA Virtual Account (0946514777)'],
+            ['1.120.250', 'BNI (5778577872)'],
+            ['1.120.260', 'Deposito Politeknik (BCA)'],
+            ['1.120.270', 'Bank Mandiri (156-00-2389724-4)'],
+        ];
+        $this->bankAccounts = array_map(
+            fn ($account) => $this->createAccount($account[0], $account[1], $bankParent->id_coa),
+            $bankAccountDefinitions
+        );
+        $this->bankAccount = $this->bankAccounts[0];
+        $this->revenueAccount = $this->createAccount('4.100.010', 'Pendapatan Kuliah', $revenueParent->id_coa);
+        $this->expenseAccount = $this->createAccount('5.100.010', 'Beban Gaji', $expenseParent->id_coa);
+        $this->incomeBudget = MasterDeskripsi::create([
+            'id_coa' => $this->revenueAccount->id_coa,
+            'nama_deskripsi' => 'Penerimaan Kuliah',
+            'kategori' => 'CASH_IN',
+            'urutan' => 1,
+        ]);
+    }
+
+    public function test_single_transaction_creates_balanced_journal_and_activity_log(): void
+    {
+        $response = $this->post(route('transaksi.store'), [
+            'input_mode' => 'single',
+            'transactions' => [[
+                'transaction_date' => '2026-09-28',
+                'fund_type' => 'cash',
+                'source_coa_id' => $this->cashAccount->id_coa,
+                'type' => 'income',
+                'counterpart_coa_id' => $this->revenueAccount->id_coa,
+                'description' => 'Penerimaan kuliah',
+                'id_deskripsi' => $this->incomeBudget->id_deskripsi,
+                'amount' => 'Rp 1.250',
+            ]],
+        ]);
+
+        $response->assertRedirect(route('transaksi.index'));
+        $this->assertDatabaseHas('transaksi', [
+            'sumber_dana' => 'KAS',
+            'id_sumber_coa' => $this->cashAccount->id_coa,
+            'created_by' => $this->user->id_user,
+            'id_deskripsi' => $this->incomeBudget->id_deskripsi,
+        ]);
+        $this->assertDatabaseHas('detail_transaksi', [
+            'id_coa' => $this->cashAccount->id_coa,
+            'debit' => 1250,
+            'kredit' => 0,
+        ]);
+        $this->assertDatabaseHas('detail_transaksi', [
+            'id_coa' => $this->revenueAccount->id_coa,
+            'debit' => 0,
+            'kredit' => 1250,
+        ]);
+        $this->assertDatabaseHas('activity_logs', [
+            'id_user' => $this->user->id_user,
+            'tipe_aktivitas' => 'create',
+        ]);
+    }
+
+    public function test_input_page_shows_cash_and_bank_accounts_from_the_coa(): void
+    {
+        $this->get(route('transaksi.index'))
+            ->assertOk()
+            ->assertSee('Single Input')
+            ->assertSee('Buku Bank')
+            ->assertSee('1.120.210 - BCA Beasiswa (8731323232)')
+            ->assertSee('1.120.270 - Bank Mandiri (156-00-2389724-4)')
+            ->assertSee('1.110.210 - Kas Besar Politeknik')
+            ->assertSee('1.110.220 - Advance Kas Besar Politeknik')
+            ->assertSee('Kode & Nama COA', false)
+            ->assertSee('Pendapatan Kuliah')
+            ->assertSee('Sumber Kas / Rekening Bank')
+            ->assertDontSee('Tanggal Transaksi Default')
+            ->assertDontSee('COA Sumber')
+            ->assertDontSee('1.120.110 - BCA Yayasan')
+            ->assertDontSee('KAS YKA');
+    }
+
+    public function test_bulk_transaction_saves_all_rows_and_rejects_mismatched_source_category(): void
+    {
+        $rows = [
+            [
+                'transaction_date' => '2026-09-28',
+                'fund_type' => 'cash',
+                'source_coa_id' => $this->cashAccount->id_coa,
+                'type' => 'income',
+                'counterpart_coa_id' => $this->revenueAccount->id_coa,
+                'description' => 'Kas masuk',
+                'amount' => '10000',
+            ],
+            [
+                'transaction_date' => '2026-09-28',
+                'fund_type' => 'bank',
+                'source_coa_id' => $this->bankAccount->id_coa,
+                'type' => 'expense',
+                'counterpart_coa_id' => $this->expenseAccount->id_coa,
+                'description' => 'Pembayaran beban',
+                'amount' => '2500',
+            ],
+        ];
+
+        $this->post(route('transaksi.bulk'), ['transactions' => $rows])
+            ->assertRedirect(route('transaksi.index'));
+
+        $this->assertDatabaseCount('transaksi', 2);
+        $this->assertDatabaseCount('detail_transaksi', 4);
+        $this->assertDatabaseCount('activity_logs', 2);
+        $this->assertDatabaseHas('transaksi', [
+            'sumber_dana' => 'BANK',
+            'id_sumber_coa' => $this->bankAccount->id_coa,
+        ]);
+
+        $rows[0]['fund_type'] = 'bank';
+        $rows[0]['source_coa_id'] = $this->cashAccount->id_coa;
+        $this->from(route('transaksi.index'))
+            ->post(route('transaksi.bulk'), ['transactions' => [$rows[0]]])
+            ->assertSessionHasErrors('transactions.0.source_coa_id');
+
+        $this->assertDatabaseCount('transaksi', 2);
+    }
+
+    public function test_excel_import_creates_transaction_from_template_columns(): void
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([
+            ['tanggal', 'sumber', 'jenis', 'kode coa sumber', 'kode coa lawan', 'deskripsi', 'nominal', 'pos rab'],
+            ['2026-09-28', 'kas', 'uang masuk', '1.110.210', '4.100.010', 'Import Excel', 'Rp 3.500', 'Penerimaan Kuliah'],
+        ]);
+
+        $path = tempnam(sys_get_temp_dir(), 'transaksi-test-');
+        (new Xlsx($spreadsheet))->save($path);
+        $spreadsheet->disconnectWorksheets();
+
+        try {
+            $file = new UploadedFile(
+                $path,
+                'transaksi.xlsx',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                null,
+                true
+            );
+
+            $this->post(route('transaksi.import'), ['file' => $file])
+                ->assertRedirect(route('transaksi.index'));
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+
+        $this->assertDatabaseCount('transaksi', 1);
+        $this->assertDatabaseCount('detail_transaksi', 2);
+        $this->assertDatabaseHas('transaksi', [
+            'id_deskripsi' => $this->incomeBudget->id_deskripsi,
+        ]);
+        $this->assertDatabaseHas('detail_transaksi', [
+            'id_coa' => $this->cashAccount->id_coa,
+            'debit' => 3500,
+        ]);
+    }
+
+    private function createAccount(string $code, string $name, ?int $parentId = null): ChartOfAccount
+    {
+        return ChartOfAccount::create([
+            'kode_akun' => $code,
+            'nama_akun' => $name,
+            'id_ortu' => $parentId,
+            'tipe_akun' => str_starts_with($code, '4') ? 'REVENUE' : 'ASSET',
+            'normal_balance' => str_starts_with($code, '4') ? 'CREDIT' : 'DEBIT',
+        ]);
+    }
+}

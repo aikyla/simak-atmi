@@ -1,0 +1,387 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\ActivityLog;
+use App\Models\ChartOfAccount;
+use App\Models\DetailTransaksi;
+use App\Models\MasterDeskripsi;
+use App\Models\Transaksi;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Reader\Exception as SpreadsheetReaderException;
+use PhpOffice\PhpSpreadsheet\Shared\Date as SpreadsheetDate;
+
+class TransaksiController extends Controller
+{
+    private const BANK_SOURCE_PARENT_CODE = '1.120.200';
+
+    public function index()
+    {
+        $cashSourceAccounts = $this->cashSourceAccounts();
+        $bankAccounts = $this->bankSourceAccounts();
+
+        $counterpartAccounts = ChartOfAccount::query()
+            ->whereNotNull('id_ortu')
+            ->whereDoesntHave('children')
+            ->orderBy('kode_akun')
+            ->get(['id_coa', 'kode_akun', 'nama_akun']);
+
+        $budgetItems = MasterDeskripsi::query()
+            ->orderBy('urutan')
+            ->orderBy('nama_deskripsi')
+            ->get(['id_deskripsi', 'nama_deskripsi', 'kategori']);
+
+        return view('transaksi.index', compact(
+            'cashSourceAccounts',
+            'bankAccounts',
+            'counterpartAccounts',
+            'budgetItems'
+        ));
+    }
+
+    public function store(Request $request)
+    {
+        $rows = $this->validatedRows($request);
+        $this->saveRows($rows, $request);
+
+        return redirect()->route('transaksi.index')->with('success', 'Transaksi berhasil disimpan.');
+    }
+
+    public function storeBulk(Request $request)
+    {
+        $rows = $this->validatedRows($request);
+        $this->saveRows($rows, $request);
+
+        return redirect()->route('transaksi.index')->with('success', count($rows).' transaksi berhasil disimpan.');
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xls,xlsx,csv', 'max:5120'],
+        ]);
+
+        if (strtolower($request->file('file')->getClientOriginalExtension()) === 'xlsx' && ! class_exists(\ZipArchive::class)) {
+            throw ValidationException::withMessages([
+                'file' => 'Fitur membaca .xlsx memerlukan ekstensi PHP zip. Aktifkan ekstensi tersebut lalu coba kembali.',
+            ]);
+        }
+
+        try {
+            $reader = IOFactory::createReaderForFile($request->file('file')->getRealPath());
+            $reader->setReadDataOnly(true);
+            $worksheetsInfo = $reader->listWorksheetInfo($request->file('file')->getRealPath());
+            $worksheetInfo = $worksheetsInfo[0] ?? null;
+            if (
+                count($worksheetsInfo) !== 1
+                ||
+                ! $worksheetInfo
+                || $worksheetInfo['totalRows'] > 101
+                || $worksheetInfo['totalColumns'] > 8
+            ) {
+                throw ValidationException::withMessages([
+                    'file' => 'File hanya boleh berisi maksimal 100 baris transaksi dan 8 kolom.',
+                ]);
+            }
+            $spreadsheet = $reader->load($request->file('file')->getRealPath());
+            $sheetRows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+        } catch (ValidationException $exception) {
+            throw $exception;
+        } catch (SpreadsheetReaderException $exception) {
+            throw ValidationException::withMessages([
+                'file' => 'File Excel tidak dapat dibaca. Pastikan file tidak rusak dan memakai format .xls atau .xlsx.',
+            ]);
+        }
+
+        if (count($sheetRows) < 2) {
+            throw ValidationException::withMessages(['file' => 'File harus berisi judul kolom dan minimal satu baris transaksi.']);
+        }
+
+        $requiredHeaders = [
+            'tanggal',
+            'sumber',
+            'jenis',
+            'kode coa lawan',
+            'deskripsi',
+            'nominal',
+        ];
+        $headers = array_map(fn ($value) => mb_strtolower(trim((string) $value)), $sheetRows[0]);
+        $headerPositions = [];
+        foreach ($requiredHeaders as $header) {
+            $position = array_search($header, $headers, true);
+            if ($position === false) {
+                throw ValidationException::withMessages([
+                    'file' => 'Kolom wajib tidak lengkap. Gunakan kolom: '.implode(', ', $requiredHeaders).', pos rab (opsional).',
+                ]);
+            }
+            $headerPositions[$header] = $position;
+        }
+        $sourcePosition = array_search('kode coa sumber', $headers, true);
+        if ($sourcePosition === false) {
+            $sourcePosition = array_search('kode rekening bank', $headers, true);
+        }
+        if ($sourcePosition === false) {
+            throw ValidationException::withMessages([
+                'file' => 'Kolom kode coa sumber wajib tersedia dan berisi akun kas atau rekening bank sesuai sumber dana.',
+            ]);
+        }
+        $budgetPosition = array_search('pos rab', $headers, true);
+
+        $accountsByCode = ChartOfAccount::query()->get(['id_coa', 'kode_akun'])->keyBy('kode_akun');
+        $rows = [];
+        foreach (array_slice($sheetRows, 1) as $index => $line) {
+            if (count(array_filter($line, fn ($value) => trim((string) $value) !== '')) === 0) {
+                continue;
+            }
+
+            $rowNumber = $index + 2;
+            $fund = mb_strtolower(trim((string) ($line[$headerPositions['sumber']] ?? '')));
+            $type = mb_strtolower(trim((string) ($line[$headerPositions['jenis']] ?? '')));
+            $fundType = in_array($fund, ['kas', 'cash', 'buku kas'], true) ? 'cash'
+                : (in_array($fund, ['bank', 'buku bank'], true) ? 'bank' : '');
+            $transactionType = in_array($type, ['masuk', 'uang masuk', 'income'], true) ? 'income'
+                : (in_array($type, ['keluar', 'uang keluar', 'expense'], true) ? 'expense' : '');
+            $sourceCode = trim((string) ($line[$sourcePosition] ?? ''));
+            $counterpartCode = trim((string) ($line[$headerPositions['kode coa lawan']] ?? ''));
+            $dateValue = $line[$headerPositions['tanggal']] ?? '';
+            if (is_numeric($dateValue)) {
+                $dateSerial = (float) $dateValue;
+                $dateValue = $dateSerial > 0 && $dateSerial < 2958466
+                    ? SpreadsheetDate::excelToDateTimeObject($dateSerial)->format('Y-m-d')
+                    : '';
+            }
+
+            $rows[] = [
+                'transaction_date' => (string) $dateValue,
+                'fund_type' => $fundType,
+                'source_coa_id' => $accountsByCode->get($sourceCode)?->id_coa,
+                'type' => $transactionType,
+                'counterpart_coa_id' => $accountsByCode->get($counterpartCode)?->id_coa,
+                'description' => trim((string) ($line[$headerPositions['deskripsi']] ?? '')),
+                'amount' => $line[$headerPositions['nominal']] ?? '',
+                'id_deskripsi' => $budgetPosition === false ? null : ($line[$budgetPosition] ?? null),
+                '_row_number' => $rowNumber,
+            ];
+        }
+
+        if ($rows === []) {
+            throw ValidationException::withMessages(['file' => 'Tidak ada baris transaksi yang dapat diimpor.']);
+        }
+
+        foreach ($rows as &$row) {
+            $lineNumber = $row['_row_number'];
+            foreach (['fund_type', 'type', 'counterpart_coa_id'] as $field) {
+                if (empty($row[$field])) {
+                    throw ValidationException::withMessages([
+                        'file' => "Data sumber, jenis, atau kode COA pada baris {$lineNumber} tidak dikenali.",
+                    ]);
+                }
+            }
+
+            $row['amount'] = $this->normalizeAmountInput($row['amount']);
+            if ($row['id_deskripsi'] !== null && $row['id_deskripsi'] !== '' && ! is_numeric($row['id_deskripsi'])) {
+                $budget = MasterDeskripsi::where('nama_deskripsi', trim((string) $row['id_deskripsi']))
+                    ->where('kategori', $row['type'] === 'income' ? 'CASH_IN' : 'CASH_OUT')
+                    ->first();
+                if (! $budget) {
+                    throw ValidationException::withMessages([
+                        'file' => "Pos RAB pada baris {$lineNumber} tidak ditemukan. Isi dengan nama pos yang tersedia atau kosongkan.",
+                    ]);
+                }
+                $row['id_deskripsi'] = $budget->id_deskripsi;
+            }
+            if ($row['id_deskripsi'] === '') {
+                $row['id_deskripsi'] = null;
+            }
+            if (is_numeric($row['id_deskripsi']) && (float) $row['id_deskripsi'] === (float) (int) $row['id_deskripsi']) {
+                $row['id_deskripsi'] = (int) $row['id_deskripsi'];
+            }
+            unset($row['_row_number']);
+        }
+        unset($row);
+
+        $rows = $this->validateAndNormalizeRows($rows);
+        $this->saveRows($rows, $request);
+
+        return redirect()->route('transaksi.index')->with('success', count($rows).' transaksi berhasil diimpor.');
+    }
+
+    private function validatedRows(Request $request): array
+    {
+        $rows = $request->input('transactions', []);
+        if (! is_array($rows)) {
+            $rows = [];
+        }
+
+        foreach ($rows as &$row) {
+            if (isset($row['amount']) && is_string($row['amount'])) {
+                $row['amount'] = $this->normalizeAmountInput($row['amount']);
+            }
+        }
+        unset($row);
+
+        return $this->validateAndNormalizeRows($rows);
+    }
+
+    private function normalizeAmountInput(mixed $value): mixed
+    {
+        if (is_int($value)) {
+            return (string) $value;
+        }
+
+        if (is_float($value)) {
+            return floor($value) === $value ? sprintf('%.0f', $value) : (string) $value;
+        }
+
+        if (! is_string($value)) {
+            return $value;
+        }
+
+        $amount = preg_replace('/\s+/', '', trim(str_ireplace('rp', '', $value)));
+        if (preg_match('/^\d+$/', $amount)) {
+            return $amount;
+        }
+        if (preg_match('/^\d{1,3}(?:\.\d{3})+$/', $amount)) {
+            return str_replace('.', '', $amount);
+        }
+
+        return $amount;
+    }
+
+    private function validateAndNormalizeRows(array $rows): array
+    {
+        $cashSourceAccounts = $this->cashSourceAccounts()->pluck('id_coa')->map(fn ($id) => (string) $id);
+        $bankAccounts = $this->bankSourceAccounts()
+            ->pluck('id_coa')
+            ->map(fn ($id) => (string) $id);
+        $counterpartAccounts = $this->counterpartAccounts();
+
+        $validator = Validator::make(['transactions' => $rows], [
+            'transactions' => ['required', 'array', 'min:1', 'max:100'],
+            'transactions.*.transaction_date' => ['required', 'date'],
+            'transactions.*.fund_type' => ['required', 'in:cash,bank'],
+            'transactions.*.source_coa_id' => ['required', 'integer'],
+            'transactions.*.type' => ['required', 'in:income,expense'],
+            'transactions.*.counterpart_coa_id' => ['required', 'integer', 'in:'.implode(',', $counterpartAccounts->keys()->all())],
+            'transactions.*.description' => ['required', 'string', 'max:2000'],
+            'transactions.*.amount' => ['required', 'regex:/^\d+$/', 'numeric', 'min:1', 'max:9999999999999'],
+            'transactions.*.id_deskripsi' => ['nullable', 'integer', 'exists:master_deskripsi,id_deskripsi'],
+        ], [
+            'transactions.max' => 'Maksimal 100 transaksi dapat disimpan sekaligus.',
+            'transactions.*.source_coa_id.required' => 'Pilih akun sumber kas atau rekening bank.',
+            'transactions.*.counterpart_coa_id.in' => 'Pilih COA lawan berupa akun detail.',
+            'transactions.*.amount.regex' => 'Nominal harus berupa angka rupiah yang valid.',
+            'transactions.*.amount.min' => 'Nominal harus lebih besar dari nol.',
+        ]);
+
+        $validator->after(function ($validator) use ($rows, $cashSourceAccounts, $bankAccounts) {
+            foreach ($rows as $index => $row) {
+                $sourceValue = $row['source_coa_id'] ?? null;
+                $sourceId = is_scalar($sourceValue) ? (string) $sourceValue : '';
+                $validSources = ($row['fund_type'] ?? null) === 'bank' ? $bankAccounts : $cashSourceAccounts;
+                if ($sourceId !== '' && ! $validSources->contains($sourceId)) {
+                    $validator->errors()->add("transactions.{$index}.source_coa_id", 'Akun sumber tidak sesuai dengan kategori kas/bank yang dipilih.');
+                }
+
+                $budgetId = $row['id_deskripsi'] ?? null;
+                if ($budgetId && isset($row['type'])) {
+                    $budget = MasterDeskripsi::find($budgetId);
+                    $expectedCategory = $row['type'] === 'income' ? 'CASH_IN' : 'CASH_OUT';
+                    if ($budget && $budget->kategori !== $expectedCategory) {
+                        $validator->errors()->add("transactions.{$index}.id_deskripsi", 'Pos RAB harus sesuai dengan jenis uang masuk/keluar.');
+                    }
+                    if (
+                        $budget
+                        && $budget->id_coa
+                        && isset($row['counterpart_coa_id'])
+                        && (int) $budget->id_coa !== (int) $row['counterpart_coa_id']
+                    ) {
+                        $validator->errors()->add("transactions.{$index}.id_deskripsi", 'COA transaksi tidak sesuai dengan COA pada pos RAB yang dipilih.');
+                    }
+                }
+            }
+        });
+
+        $validated = $validator->validate()['transactions'];
+
+        return array_values(array_map(function ($row) {
+            unset($row['_row_number']);
+            $row['amount'] = (int) $row['amount'];
+            $row['id_deskripsi'] = ($row['id_deskripsi'] ?? null) ?: null;
+
+            return $row;
+        }, $validated));
+    }
+
+    private function saveRows(array $rows, Request $request): void
+    {
+        DB::transaction(function () use ($rows, $request) {
+            foreach ($rows as $row) {
+                $amount = $row['amount'];
+                $sourceIsDebit = $row['type'] === 'income';
+                $transaksi = Transaksi::create([
+                    'tgl_transaksi' => $row['transaction_date'],
+                    'sumber_dana' => $row['fund_type'] === 'cash' ? 'KAS' : 'BANK',
+                    'id_sumber_coa' => $row['source_coa_id'],
+                    'id_deskripsi' => $row['id_deskripsi'],
+                    'deskripsi' => trim($row['description']),
+                    'created_by' => Auth::id(),
+                ]);
+
+                DetailTransaksi::create([
+                    'id_transaksi' => $transaksi->id_transaksi,
+                    'id_coa' => $row['source_coa_id'],
+                    'debit' => $sourceIsDebit ? $amount : 0,
+                    'kredit' => $sourceIsDebit ? 0 : $amount,
+                ]);
+                DetailTransaksi::create([
+                    'id_transaksi' => $transaksi->id_transaksi,
+                    'id_coa' => $row['counterpart_coa_id'],
+                    'debit' => $sourceIsDebit ? 0 : $amount,
+                    'kredit' => $sourceIsDebit ? $amount : 0,
+                ]);
+
+                ActivityLog::create([
+                    'id_user' => Auth::id(),
+                    'tipe_aktivitas' => 'create',
+                    'deskripsi' => "Membuat transaksi #{$transaksi->id_transaksi}: {$transaksi->deskripsi}",
+                    'ip_address' => $request->ip(),
+                ]);
+            }
+        });
+    }
+
+    private function counterpartAccounts()
+    {
+        return ChartOfAccount::query()
+            ->whereNotNull('id_ortu')
+            ->whereDoesntHave('children')
+            ->pluck('id_coa')
+            ->flip();
+    }
+
+    private function cashSourceAccounts()
+    {
+        return ChartOfAccount::query()
+            ->whereNotNull('id_ortu')
+            ->whereHas('parent', fn ($query) => $query->whereIn('kode_akun', ['1.110.100', '1.110.200']))
+            ->whereDoesntHave('children')
+            ->orderBy('kode_akun')
+            ->get(['id_coa', 'kode_akun', 'nama_akun']);
+    }
+
+    private function bankSourceAccounts()
+    {
+        return ChartOfAccount::query()
+            ->whereNotNull('id_ortu')
+            ->whereHas('parent', fn ($query) => $query->where('kode_akun', self::BANK_SOURCE_PARENT_CODE))
+            ->whereDoesntHave('children')
+            ->orderBy('kode_akun')
+            ->get(['id_coa', 'kode_akun', 'nama_akun']);
+    }
+}

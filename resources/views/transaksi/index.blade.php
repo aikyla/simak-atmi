@@ -4,358 +4,149 @@
 
 @section('content')
 <style>
-    /* PAGE HEADER CONTAINER */
-    .header-section {
-        margin-bottom: 24px;
-    }
-
-    .page-title {
-        font-size: 32px;
-        font-weight: 800;
-        color: #000000;
-        margin-bottom: 12px; 
-    }
-
-    /* CONTAINER TOMBOL*/
-    .btn-action-row {
-        display: flex;
-        justify-content: flex-end; 
-        gap: 16px;
-        align-items: center;
-        flex-wrap: wrap;
-    }
-
-    /* TAB SWITCHER */
-    .tab-switcher {
-        display: flex;
-        background: #E5E7EB;
-        padding: 4px;
-        border-radius: 12px;
-        gap: 4px;
-    }
-
-    .tab-btn {
-        padding: 8px 18px;
-        border: none;
-        background: transparent;
-        border-radius: 8px;
-        font-size: 13.5px;
-        font-weight: 700;
-        color: #4B5563;
-        cursor: pointer;
-        transition: all 0.2s;
-    }
-
-    .tab-btn.active {
-        background: #09354C;
-        color: #FFFFFF;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
-    }
-
-    /* TOMBOL IMPORT EXCEL */
-    .btn-import-excel {
-        background-color: #21A366;
-        color: #FFFFFF;
-        border: none;
-        padding: 10px 20px;
-        border-radius: 10px;
-        font-size: 14px;
-        font-weight: 700;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        transition: opacity 0.2s;
-    }
-    .btn-import-excel:hover { opacity: 0.9; }
-
-    /* CARD CONTAINER UTAMA */
-    .transaksi-card {
-        background: #FFFFFF;
-        border: 1px solid #D1D5DB;
-        border-radius: 16px;
-        padding: 36px;
-        box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.12);
-        max-width: 850px;
-        margin: 0 auto;
-    }
-
-    .transaksi-card-full {
-        background: #FFFFFF;
-        border: 1px solid #D1D5DB;
-        border-radius: 16px;
-        padding: 28px;
-        box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.12);
-        width: 100%;
-    }
-
-    .form-group-transaksi {
-        margin-bottom: 22px;
-    }
-
-    .form-label-transaksi {
-        display: block;
-        font-size: 15px;
-        font-weight: 700;
-        color: #000000;
-        margin-bottom: 10px;
-    }
-
-    .input-gray {
-        width: 100%;
-        padding: 12px 16px;
-        background-color: #EFEFEF;
-        border: 1px solid #E5E7EB;
-        border-radius: 10px;
-        font-size: 14px;
-        color: #1F2937;
-        outline: none;
-        transition: border-color 0.2s;
-    }
-
-    select.input-gray {
-        padding-right: 40px;
+    .header-section { margin-bottom: 24px; }
+    .page-title { font-size: 32px; font-weight: 800; color: #000; margin-bottom: 12px; }
+    .btn-action-row { display: flex; justify-content: flex-end; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .tab-switcher { display: flex; background: #E5E7EB; padding: 4px; border-radius: 12px; gap: 4px; }
+    .tab-btn { padding: 8px 18px; border: 0; background: transparent; border-radius: 8px; font-size: 13.5px; font-weight: 700; color: #4B5563; cursor: pointer; }
+    .tab-btn.active { background: #09354C; color: #FFF; box-shadow: 0 2px 6px rgba(0,0,0,.1); }
+    .btn-import-excel { background: #21A366; color: #FFF; border: 0; padding: 10px 20px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+    .btn-import-excel:hover { opacity: .9; }
+    .transaksi-card, .transaksi-card-full { background: #FFF; border: 1px solid #D1D5DB; border-radius: 16px; box-shadow: 2px 4px 10px 2px rgba(0,0,0,.12); }
+    .transaksi-card { max-width: 850px; margin: 0 auto; padding: 36px; }
+    .transaksi-card-full { width: 100%; padding: 28px; }
+    .form-group-transaksi { margin-bottom: 22px; }
+    .form-label-transaksi { display: block; font-size: 15px; font-weight: 700; color: #000; margin-bottom: 10px; }
+    .input-gray { width: 100%; padding: 12px 16px; background: #EFEFEF; border: 1px solid #E5E7EB; border-radius: 10px; font-size: 14px; color: #1F2937; outline: none; }
+    .input-gray:focus, .input-table-cell:focus { border-color: #09354C; background: #FFF; }
+    select.input-gray { padding-right: 42px; cursor: pointer; }
+    .input-icon-wrapper select.input-gray { height: 44px; }
+    .custom-select-arrow {
         appearance: none;
         -webkit-appearance: none;
-        -moz-appearance: none;
-        background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23374151'%3e%3cpath d='M7 10l5 5 5-5z'/%3e%3c/svg%3e");
+        padding-right: 48px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234B5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E");
         background-repeat: no-repeat;
-        background-position: right 14px center;
-        background-size: 20px;
-        cursor: pointer;
+        background-position: right 16px center;
+        background-size: 20px 20px;
     }
-
-    .input-gray:focus {
-        border-color: #09354C;
-        background-color: #FFFFFF;
-    }
-
-    .radio-group {
-        display: flex;
-        gap: 32px;
-        align-items: center;
-    }
-
-    .radio-option {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        cursor: pointer;
-        font-size: 14px;
-        font-weight: 600;
-        color: #000000;
-    }
-
-    .radio-option input[type="radio"] {
-        width: 18px;
-        height: 18px;
-        accent-color: #09354C;
-        cursor: pointer;
-    }
-
-    .input-icon-wrapper {
-        position: relative;
-    }
-
-    .input-icon-wrapper i.icon-inside {
-        position: absolute;
-        right: 16px;
-        top: 50%;
-        transform: translateY(-50%);
-        color: #4B5563;
-        font-size: 16px;
-        pointer-events: none;
-    }
-
-    #rekeningContainer {
-        display: none;
-    }
-
-    .btn-simpan-transaksi {
-        width: 100%;
-        background-color: #FBAA19;
-        color: #FFFFFF;
-        border: none;
-        padding: 14px;
-        border-radius: 25px;
-        font-size: 16px;
-        font-weight: 800;
-        cursor: pointer;
-        margin-top: 10px;
-        box-shadow: 0 4px 10px rgba(251, 170, 25, 0.3);
-        transition: opacity 0.2s;
-    }
-    .btn-simpan-transaksi:hover { opacity: 0.9; }
-
-    /* STYLING TABEL BULK INPUT */
-    .bulk-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 13px;
-        margin-bottom: 20px;
-    }
-
-    .bulk-table th {
-        border: 1.5px solid #000000;
-        padding: 10px;
-        text-align: center;
-        font-weight: 700;
-        background: #FFFFFF;
-        color: #000000;
-    }
-
-    .bulk-table td {
-        border: 1.5px solid #000000;
-        padding: 6px;
-        background: #FFFFFF;
-    }
-
-    .input-table-cell {
-        width: 100%;
-        padding: 8px;
-        border: 1px solid #D1D5DB;
-        border-radius: 6px;
-        font-size: 12.5px;
-        outline: none;
-    }
-
-    .btn-add-row {
-        background-color: #074768;
-        color: #FFFFFF;
-        border: none;
-        padding: 10px 18px;
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 700;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-    }
-
-    .btn-remove-row {
-        background-color: rgba(255, 107, 107, 0.21);
-        color: #F10000;
-        border: none;
-        width: 28px;
-        height: 28px;
-        border-radius: 6px;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 14px;
-    }
-
-    /* MODAL OVERLAY */
-    .modal-overlay {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.4);
-        z-index: 3000;
-        align-items: center;
-        justify-content: center;
-    }
+    .radio-group { display: flex; gap: 32px; align-items: center; }
+    .radio-option { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; font-weight: 600; }
+    .radio-option input { width: 18px; height: 18px; accent-color: #09354C; }
+    .input-icon-wrapper { position: relative; }
+    .input-icon-wrapper .icon-inside { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: #4B5563; pointer-events: none; }
+    .btn-simpan-transaksi { width: 100%; background: #FBAA19; color: #FFF; border: 0; padding: 14px; border-radius: 25px; font-size: 16px; font-weight: 800; cursor: pointer; margin-top: 10px; box-shadow: 0 4px 10px rgba(251,170,25,.3); }
+    .btn-simpan-transaksi:hover { opacity: .9; }
+    .bulk-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; min-width: 1250px; }
+    .bulk-table th { border: 1.5px solid #000; padding: 10px; text-align: center; font-weight: 700; background: #FFF; }
+    .bulk-table td { border: 1.5px solid #000; padding: 6px; background: #FFF; }
+    .input-table-cell { width: 100%; min-width: 105px; padding: 8px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 12.5px; outline: none; }
+    .search-cell { position: relative; }
+    .search-cell input { padding-right: 28px; }
+    .search-cell i { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #4B5563; pointer-events: none; }
+    .btn-add-row { background: #074768; color: #FFF; border: 0; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-remove-row { background: rgba(255,107,107,.21); color: #F10000; border: 0; width: 28px; height: 28px; border-radius: 6px; cursor: pointer; }
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 3000; align-items: center; justify-content: center; padding: 16px; }
     .modal-overlay.active { display: flex; }
-
-    .modal-box {
-        background: #FFFFFF;
-        border-radius: 16px;
-        padding: 30px;
-        width: 100%;
-        max-width: 480px;
-        box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    .modal-box { background: #FFF; border-radius: 16px; padding: 30px; width: 100%; max-width: 520px; box-shadow: 0 10px 25px rgba(0,0,0,.2); }
+    .form-alert { margin-bottom: 18px; padding: 12px 16px; border-radius: 8px; color: #991B1B; background: #FEE2E2; border: 1px solid #FECACA; }
+    .success-alert { color: #166534; background: #DCFCE7; border-color: #BBF7D0; }
+    .field-error { color: #B91C1C; font-size: 12px; margin-top: 5px; }
+    .helper-text { color: #6B7280; font-size: 12px; margin-top: 5px; }
+    @media (max-width: 760px) {
+        .transaksi-card { padding: 22px; }
+        .transaksi-card-full { padding: 18px; }
+        .btn-action-row { justify-content: flex-start; }
+        .page-title { font-size: 27px; }
     }
 </style>
 
-<!-- HEADER PAGE -->
 <div class="header-section">
     <h1 class="page-title">Input Transaksi</h1>
     <div class="btn-action-row">
-        <!-- TAB TOGGLE -->
         <div class="tab-switcher">
-            <button class="tab-btn active" id="tabSingleBtn" onclick="switchTab('single')">Single Input</button>
-            <button class="tab-btn" id="tabBulkBtn" onclick="switchTab('bulk')">Bulk Input (Tabel)</button>
+            <button type="button" class="tab-btn active" id="tabSingleBtn" onclick="switchTab('single')">Single Input</button>
+            <button type="button" class="tab-btn" id="tabBulkBtn" onclick="switchTab('bulk')">Bulk Input (Tabel)</button>
         </div>
-
-        <!-- TOMBOL IMPORT EXCEL -->
-        <button class="btn-import-excel" onclick="openImportModal()">
+        <button type="button" class="btn-import-excel" onclick="openImportModal()">
             <i class="fa-solid fa-file-excel"></i> Import Excel
         </button>
     </div>
 </div>
 
-<!-- SINGLE INPUT FORM -->
+@if(session('success'))
+    <div class="form-alert success-alert" role="status">{{ session('success') }}</div>
+@endif
+@if($errors->any())
+    <div class="form-alert" role="alert">
+        <strong>Transaksi belum disimpan.</strong>
+        <ul style="margin: 6px 0 0 20px;">
+            @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
+        </ul>
+    </div>
+@endif
+
 <div id="viewSingleInput">
     <div class="transaksi-card">
-        <form action="#" method="POST">
-            <!-- ANGGAL TRANSAKSI -->
+        <form action="{{ route('transaksi.store') }}" method="POST">
+            @csrf
+            <input type="hidden" name="input_mode" value="single">
             <div class="form-group-transaksi">
-                <label class="form-label-transaksi">Tanggal transaksi</label>
-                <input type="date" class="input-gray" name="tanggal_transaksi" value="{{ date('Y-m-d') }}" required>
+                <label class="form-label-transaksi" for="singleDate">Tanggal transaksi</label>
+                <input type="date" class="input-gray" id="singleDate" name="transactions[0][transaction_date]" value="{{ old('transactions.0.transaction_date', date('Y-m-d')) }}" required>
             </div>
 
-            <!-- KATEGORI SUMBER DANA -->
             <div class="form-group-transaksi">
-                <label class="form-label-transaksi">Kategori Sumber Dana</label>
+                <span class="form-label-transaksi">Kategori Sumber Dana</span>
                 <div class="radio-group">
-                    <label class="radio-option">
-                        <input type="radio" name="kategori_sumber_dana" value="buku_kas" checked onchange="toggleRekeningBank(false)">
-                        Buku Kas
-                    </label>
-                    <label class="radio-option">
-                        <input type="radio" name="kategori_sumber_dana" value="buku_bank" onchange="toggleRekeningBank(true)">
-                        Buku Bank
-                    </label>
+                    <label class="radio-option"><input type="radio" name="transactions[0][fund_type]" value="cash" @checked(old('transactions.0.fund_type', 'cash') === 'cash')> Buku Kas</label>
+                    <label class="radio-option"><input type="radio" name="transactions[0][fund_type]" value="bank" @checked(old('transactions.0.fund_type') === 'bank')> Buku Bank</label>
                 </div>
             </div>
 
-            <!-- PILIH REKENING / KAS -->
-            <div class="form-group-transaksi" id="rekeningContainer">
-                <label class="form-label-transaksi">Pilih Rekening / Kas:</label>
-                <select class="input-gray" name="rekening_id">
-                    <option value="" disabled selected>Cari rekening</option>
-                    <option value="1">BCA Yayasan (8730357878)</option>
-                    <option value="2">BCA Yayasan 2 (0947547333)</option>
-                    <option value="3">BCA Rawamangun (0946535111)</option>
+            <div class="form-group-transaksi">
+                <label class="form-label-transaksi" for="singleSourceAccount">Sumber Kas / Rekening Bank</label>
+                <select class="input-gray custom-select-arrow" id="singleSourceAccount" name="transactions[0][source_coa_id]" data-old-value="{{ old('transactions.0.source_coa_id') }}" required>
+                    <option value="">Pilih akun sumber</option>
                 </select>
+                @error('transactions.0.source_coa_id')<div class="field-error">{{ $message }}</div>@enderror
             </div>
 
-            <!-- JENIS TRANSAKSI -->
             <div class="form-group-transaksi">
-                <label class="form-label-transaksi">Jenis Transaksi</label>
+                <span class="form-label-transaksi">Jenis Transaksi</span>
                 <div class="radio-group">
-                    <label class="radio-option">
-                        <input type="radio" name="jenis_transaksi" value="uang_keluar">
-                        Uang Keluar
-                    </label>
-                    <label class="radio-option">
-                        <input type="radio" name="jenis_transaksi" value="uang_masuk" checked>
-                        Uang Masuk
-                    </label>
+                    <label class="radio-option"><input type="radio" name="transactions[0][type]" value="expense" @checked(old('transactions.0.type') === 'expense')> Uang Keluar</label>
+                    <label class="radio-option"><input type="radio" name="transactions[0][type]" value="income" @checked(old('transactions.0.type', 'income') === 'income')> Uang Masuk</label>
                 </div>
             </div>
 
-            <!-- KODE & NAMA COA -->
             <div class="form-group-transaksi">
-                <label class="form-label-transaksi">Kode & Nama COA</label>
+                <label class="form-label-transaksi" for="singleCounterpartSearch">Kode & Nama COA</label>
                 <div class="input-icon-wrapper">
-                    <input type="text" class="input-gray" name="coa_search" placeholder="Cari Chart of Accounts (Kode / Nama)" required style="padding-right: 42px;">
+                    <input type="text" class="input-gray" id="singleCounterpartSearch" list="singleCounterpartOptions" placeholder="Pilih / cari kode atau nama COA" autocomplete="off" required style="padding-right:42px;">
+                    <datalist id="singleCounterpartOptions"></datalist>
+                    <input type="hidden" id="singleCounterpartId" name="transactions[0][counterpart_coa_id]" value="{{ old('transactions.0.counterpart_coa_id') }}">
                     <i class="fa-solid fa-magnifying-glass icon-inside"></i>
                 </div>
+                @error('transactions.0.counterpart_coa_id')<div class="field-error">{{ $message }}</div>@enderror
             </div>
 
-            <!-- DESKRIPSI -->
             <div class="form-group-transaksi">
-                <label class="form-label-transaksi">Deskripsi</label>
-                <textarea class="input-gray" name="deskripsi" rows="3" placeholder="Masukkan deskripsi" required></textarea>
+                <label class="form-label-transaksi" for="singleDescription">Deskripsi</label>
+                <textarea class="input-gray" id="singleDescription" name="transactions[0][description]" rows="3" placeholder="Masukkan deskripsi" required>{{ old('transactions.0.description') }}</textarea>
             </div>
 
-            <!-- NOMINAL TRANSAKSI -->
             <div class="form-group-transaksi">
-                <label class="form-label-transaksi">Nominal Transaksi</label>
-                <input type="text" class="input-gray" id="nominalInput" name="nominal" placeholder="Rp 0" onkeyup="formatRupiah(this)" required>
+                <label class="form-label-transaksi" for="singleBudgetItem">Pos RAB (opsional)</label>
+                <select class="input-gray custom-select-arrow" id="singleBudgetItem" name="transactions[0][id_deskripsi]" data-old-value="{{ old('transactions.0.id_deskripsi') }}">
+                    <option value="">Tidak dikaitkan ke pos RAB</option>
+                </select>
+                <div class="helper-text">Pilih pos agar transaksi dapat masuk ke laporan realisasi RAB.</div>
+            </div>
+
+            <div class="form-group-transaksi">
+                <label class="form-label-transaksi" for="singleAmount">Nominal Transaksi</label>
+                <input type="text" class="input-gray" id="singleAmount" name="transactions[0][amount]" value="{{ old('transactions.0.amount') }}" placeholder="Rp 0" inputmode="numeric" required>
             </div>
 
             <button type="submit" class="btn-simpan-transaksi">Simpan Transaksi</button>
@@ -363,193 +154,273 @@
     </div>
 </div>
 
-<!-- BULK INPUT FORM -->
-<div id="viewBulkInput" style="display: none;">
+<div id="viewBulkInput" style="display:none;">
     <div class="transaksi-card-full">
-        <!-- GLOBAL FILTER -->
-        <div style="display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; background: #F9FAFB; padding: 16px; border-radius: 12px; border: 1px solid #E5E7EB;">
-            <div style="flex: 1; min-width: 200px;">
-                <label style="font-size: 13px; font-weight: 700; display: block; margin-bottom: 6px;">Tanggal Transaksi Default</label>
-                <input type="date" class="input-gray" id="bulkDefaultDate" value="{{ date('Y-m-d') }}">
+        <form action="{{ route('transaksi.bulk') }}" method="POST" id="bulkForm">
+            @csrf
+            <input type="hidden" name="input_mode" value="bulk">
+            <div style="overflow-x:auto;">
+                <table class="bulk-table">
+                    <thead>
+                        <tr>
+                            <th style="width:50px;">No</th>
+                            <th style="width:140px;">Tanggal</th>
+                            <th style="width:120px;">Sumber</th>
+                            <th style="width:230px;">Sumber Kas / Rekening Bank</th>
+                            <th style="width:130px;">Jenis</th>
+                            <th style="width:240px;">Kode & Nama COA</th>
+                            <th>Deskripsi</th>
+                            <th style="width:200px;">Pos RAB (opsional)</th>
+                            <th style="width:150px;">Nominal (Rp)</th>
+                            <th style="width:50px;">#</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bulkTableBody"></tbody>
+                </table>
             </div>
-            <div style="flex: 1; min-width: 200px;">
-                <label style="font-size: 13px; font-weight: 700; display: block; margin-bottom: 6px;">Sumber Dana Default</label>
-                <select class="input-gray" id="bulkDefaultSumber">
-                    <option value="Kas">Buku Kas</option>
-                    <option value="BCA Yayasan (8730357878)">BCA Yayasan (8730357878)</option>
-                    <option value="BCA Yayasan 2 (0947547333)">BCA Yayasan 2 (0947547333)</option>
-                </select>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+                <button type="button" class="btn-add-row" onclick="addNewRow()"><i class="fa-solid fa-plus"></i> Tambah Baris Transaksi</button>
+                <button type="submit" class="btn-simpan-transaksi" style="width:auto; padding:12px 36px; margin:0;">Simpan Semua Transaksi</button>
             </div>
-        </div>
-
-        <!-- TABEL BULK TRANSAKSI -->
-        <div style="overflow-x: auto;">
-            <table class="bulk-table" id="bulkTable">
-                <thead>
-                    <tr>
-                        <th style="width: 50px;">No</th>
-                        <th style="width: 140px;">Tanggal</th>
-                        <th style="width: 180px;">Sumber Dana</th>
-                        <th style="width: 130px;">Jenis</th>
-                        <th style="min-width: 220px;">Akun COA</th>
-                        <th>Deskripsi</th>
-                        <th style="width: 160px;">Nominal (Rp)</th>
-                        <th style="width: 50px;">#</th>
-                    </tr>
-                </thead>
-                <tbody id="bulkTableBody">
-                    <tr>
-                        <td style="text-align: center; font-weight: 700;">1</td>
-                        <td><input type="date" class="input-table-cell" value="{{ date('Y-m-d') }}"></td>
-                        <td>
-                            <select class="input-table-cell">
-                                <option value="Kas">Buku Kas</option>
-                                <option value="Bank BCA 1">BCA Yayasan (8730357878)</option>
-                                <option value="Bank BCA 2">BCA Yayasan 2 (0947547333)</option>
-                            </select>
-                        </td>
-                        <td>
-                            <select class="input-table-cell">
-                                <option value="Masuk">Uang Masuk</option>
-                                <option value="Keluar">Uang Keluar</option>
-                            </select>
-                        </td>
-                        <td>
-                            <select class="input-table-cell">
-                                <option value="1.110.110">1.110.110 - Kas besar YKA</option>
-                                <option value="1.120.110">1.120.110 - BCA Yayasan</option>
-                                <option value="5.100.000">5.100.000 - Beban Gaji</option>
-                            </select>
-                        </td>
-                        <td><input type="text" class="input-table-cell" placeholder="Keterangan transaksi"></td>
-                        <td><input type="text" class="input-table-cell" placeholder="0" onkeyup="formatRupiah(this)"></td>
-                        <td style="text-align: center;">
-                            <button class="btn-remove-row" onclick="removeRow(this)"><i class="fa-solid fa-xmark"></i></button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
-            <button class="btn-add-row" onclick="addNewRow()">
-                <i class="fa-solid fa-plus"></i> Tambah Baris Transaksi
-            </button>
-
-            <button class="btn-simpan-transaksi" style="width: auto; padding: 12px 36px; margin: 0;">
-                Simpan Semua Transaksi
-            </button>
-        </div>
+        </form>
     </div>
 </div>
 
-<!-- MODAL IMPORT EXCEL -->
-<div class="modal-overlay" id="importModal">
+<template id="bulkRowTemplate">
+    <tr>
+        <td data-row-number style="text-align:center; font-weight:700;"></td>
+        <td><input type="date" class="input-table-cell" data-field="transaction_date" required></td>
+        <td>
+            <select class="input-table-cell" data-field="fund_type">
+                <option value="cash">Buku Kas</option>
+                <option value="bank">Buku Bank</option>
+            </select>
+        </td>
+        <td>
+                <select class="input-table-cell" data-field="source_coa_id" required>
+                    <option value="">Pilih akun sumber</option>
+                </select>
+        </td>
+        <td>
+            <select class="input-table-cell" data-field="type">
+                <option value="income">Uang Masuk</option>
+                <option value="expense">Uang Keluar</option>
+            </select>
+        </td>
+        <td>
+            <div class="search-cell">
+                <input type="text" class="input-table-cell" data-search="counterpart" placeholder="Pilih / cari kode atau nama COA" autocomplete="off" required>
+                <datalist></datalist>
+                <input type="hidden" data-field="counterpart_coa_id">
+                <i class="fa-solid fa-magnifying-glass"></i>
+            </div>
+        </td>
+        <td><input type="text" class="input-table-cell" data-field="description" placeholder="Keterangan transaksi" maxlength="2000" required></td>
+        <td><select class="input-table-cell" data-field="id_deskripsi"><option value="">Tidak dikaitkan</option></select></td>
+        <td><input type="text" class="input-table-cell" data-field="amount" placeholder="0" inputmode="numeric" required></td>
+        <td style="text-align:center;"><button type="button" class="btn-remove-row" data-remove-row aria-label="Hapus baris"><i class="fa-solid fa-xmark"></i></button></td>
+    </tr>
+</template>
+
+<div class="modal-overlay" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
     <div class="modal-box">
-        <h3 style="font-size: 18px; font-weight: 800; color: #111827; margin-bottom: 16px;">Import Excel Transaksi</h3>
-        <p style="font-size: 13px; color: #6B7280; margin-bottom: 16px;">
-            Pilih file template Excel (`.xls` / `.xlsx`) berisi daftar transaksi kas/bank.
-        </p>
-        <div style="margin-bottom: 16px;">
-            <input type="file" class="input-gray" accept=".xls,.xlsx">
-        </div>
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px;">
-            <button type="button" style="background:#E5E7EB; border:none; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer;" onclick="closeModal('importModal')">Batal</button>
-            <button type="button" class="btn-import-excel" onclick="closeModal('importModal')">Upload & Import</button>
-        </div>
+        <h2 id="importModalTitle" style="font-size:18px; font-weight:800; color:#111827; margin-bottom:16px;">Import Excel Transaksi</h2>
+        <p style="font-size:13px; color:#6B7280; margin-bottom:10px;">Unggah .xls, .xlsx, atau .csv. Baris pertama harus berisi judul kolom:</p>
+        <p style="font-size:12px; color:#374151; margin-bottom:16px;">tanggal, sumber, kode coa sumber (akun kas/rekening bank sesuai sumber), jenis, kode coa lawan, deskripsi, nominal, pos rab (opsional)</p>
+        <form action="{{ route('transaksi.import') }}" method="POST" enctype="multipart/form-data">
+            @csrf
+            <input type="hidden" name="input_mode" value="import">
+            <input type="file" class="input-gray" name="file" accept=".xls,.xlsx,.csv" required>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:24px;">
+                <button type="button" style="background:#E5E7EB; border:0; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer;" onclick="closeModal('importModal')">Batal</button>
+                <button type="submit" class="btn-import-excel">Validasi & Import</button>
+            </div>
+        </form>
     </div>
 </div>
 
 <script>
-    // TAB SWITCHER FUNCTION
+    const transactionAccounts = {
+        cashSource: @json($cashSourceAccounts->map(fn ($account) => ['id' => $account->id_coa, 'label' => $account->kode_akun.' - '.$account->nama_akun])->values()),
+        bank: @json($bankAccounts->map(fn ($account) => ['id' => $account->id_coa, 'label' => $account->kode_akun.' - '.$account->nama_akun])->values()),
+        counterpart: @json($counterpartAccounts->map(fn ($account) => ['id' => $account->id_coa, 'label' => $account->kode_akun.' - '.$account->nama_akun])->values()),
+        budget: @json($budgetItems->map(fn ($item) => ['id' => $item->id_deskripsi, 'label' => $item->nama_deskripsi, 'category' => $item->kategori])->values())
+    };
+
+    function setDatalist(list, accounts) {
+        list.replaceChildren();
+        accounts.forEach(account => {
+            const option = document.createElement('option');
+            option.value = account.label;
+            list.append(option);
+        });
+    }
+
+    function bindAccountSearch(input, hidden, list, getAccounts) {
+        const sync = () => {
+            const match = getAccounts().find(account => account.label === input.value);
+            hidden.value = match ? match.id : '';
+        };
+        input.addEventListener('input', () => { hidden.value = ''; });
+        input.addEventListener('change', sync);
+        input.addEventListener('blur', sync);
+        setDatalist(list, getAccounts());
+    }
+
+    function updateBudgetOptions(select, type) {
+        const selected = select.value;
+        select.replaceChildren(new Option('Tidak dikaitkan', ''));
+        const category = type === 'income' ? 'CASH_IN' : 'CASH_OUT';
+        transactionAccounts.budget.filter(item => item.category === category).forEach(item => {
+            select.add(new Option(item.label, item.id));
+        });
+        if ([...select.options].some(option => option.value === selected)) select.value = selected;
+    }
+
+    const singleSourceAccount = document.getElementById('singleSourceAccount');
+    const singleBudget = document.getElementById('singleBudgetItem');
+    const singleTypeInputs = document.querySelectorAll('input[name="transactions[0][type]"]');
+    const fundInputs = document.querySelectorAll('input[name="transactions[0][fund_type]"]');
+
+    function sourceAccountsFor(fundType) {
+        return fundType === 'bank' ? transactionAccounts.bank : transactionAccounts.cashSource;
+    }
+
+    function updateSourceSelect(select, fundType, selectedId = '') {
+        select.replaceChildren(new Option('Pilih akun sumber', ''));
+        sourceAccountsFor(fundType).forEach(account => {
+            select.add(new Option(account.label, account.id));
+        });
+        if (selectedId && [...select.options].some(option => option.value === String(selectedId))) {
+            select.value = String(selectedId);
+        }
+    }
+
+    const oldSingleSourceAccount = singleSourceAccount.dataset.oldValue;
+    updateSourceSelect(
+        singleSourceAccount,
+        document.querySelector('input[name="transactions[0][fund_type]"]:checked').value,
+        oldSingleSourceAccount
+    );
+    fundInputs.forEach(input => input.addEventListener('change', () => {
+        updateSourceSelect(singleSourceAccount, input.value);
+    }));
+    bindAccountSearch(
+        document.getElementById('singleCounterpartSearch'),
+        document.getElementById('singleCounterpartId'),
+        document.getElementById('singleCounterpartOptions'),
+        () => transactionAccounts.counterpart
+    );
+    singleTypeInputs.forEach(input => input.addEventListener('change', () => updateBudgetOptions(singleBudget, input.value)));
+    updateBudgetOptions(singleBudget, document.querySelector('input[name="transactions[0][type]"]:checked').value);
+    const oldSingleBudget = singleBudget.dataset.oldValue;
+    if (oldSingleBudget) singleBudget.value = oldSingleBudget;
+
+    function restoreAccountSearch(input, hidden, accounts) {
+        const match = accounts.find(account => String(account.id) === hidden.value);
+        if (match) input.value = match.label;
+    }
+    restoreAccountSearch(
+        document.getElementById('singleCounterpartSearch'),
+        document.getElementById('singleCounterpartId'),
+        transactionAccounts.counterpart
+    );
+
+    function formatAmount(input) {
+        const digits = input.value.replace(/\D/g, '');
+        input.value = digits ? 'Rp ' + Number(digits).toLocaleString('id-ID') : '';
+    }
+
+    document.getElementById('singleAmount').addEventListener('input', event => formatAmount(event.target));
+
     function switchTab(type) {
-        if (type === 'single') {
-            document.getElementById('viewSingleInput').style.display = 'block';
-            document.getElementById('viewBulkInput').style.display = 'none';
-            document.getElementById('tabSingleBtn').classList.add('active');
-            document.getElementById('tabBulkBtn').classList.remove('active');
-        } else {
-            document.getElementById('viewSingleInput').style.display = 'none';
-            document.getElementById('viewBulkInput').style.display = 'block';
-            document.getElementById('tabSingleBtn').classList.remove('active');
-            document.getElementById('tabBulkBtn').classList.add('active');
-        }
+        const single = type === 'single';
+        document.getElementById('viewSingleInput').style.display = single ? 'block' : 'none';
+        document.getElementById('viewBulkInput').style.display = single ? 'none' : 'block';
+        document.getElementById('tabSingleBtn').classList.toggle('active', single);
+        document.getElementById('tabBulkBtn').classList.toggle('active', !single);
     }
 
-    // TOGGLE REKENING BANK 
-    function toggleRekeningBank(isBank) {
-        const container = document.getElementById('rekeningContainer');
-        container.style.display = isBank ? 'block' : 'none';
+    function initializeBulkRow(row, index, values = {}) {
+        row.querySelector('[data-row-number]').textContent = index + 1;
+        const fields = row.querySelectorAll('[data-field]');
+        fields.forEach(field => { field.name = `transactions[${index}][${field.dataset.field}]`; });
+
+        const sourceSelect = row.querySelector('[data-field="source_coa_id"]');
+
+        const counterpartInput = row.querySelector('[data-search="counterpart"]');
+        const counterpartHidden = row.querySelector('[data-field="counterpart_coa_id"]');
+        const counterpartList = row.querySelector('td:nth-child(6) datalist');
+        counterpartList.id = `bulkCounterpartList${index}`;
+        counterpartInput.setAttribute('list', counterpartList.id);
+
+        const fundSelect = row.querySelector('[data-field="fund_type"]');
+        const typeSelect = row.querySelector('[data-field="type"]');
+        const budgetSelect = row.querySelector('[data-field="id_deskripsi"]');
+        fundSelect.value = values.fund_type || 'cash';
+        typeSelect.value = values.type || 'income';
+        row.querySelector('[data-field="transaction_date"]').value = values.transaction_date || '';
+        row.querySelector('[data-field="description"]').value = values.description || '';
+        row.querySelector('[data-field="amount"]').value = values.amount || '';
+        counterpartHidden.value = values.counterpart_coa_id || '';
+        bindAccountSearch(counterpartInput, counterpartHidden, counterpartList, () => transactionAccounts.counterpart);
+        updateSourceSelect(sourceSelect, fundSelect.value, values.source_coa_id);
+        fundSelect.addEventListener('change', () => updateSourceSelect(sourceSelect, fundSelect.value));
+        typeSelect.addEventListener('change', () => updateBudgetOptions(budgetSelect, typeSelect.value));
+        updateBudgetOptions(budgetSelect, typeSelect.value);
+        budgetSelect.value = values.id_deskripsi || '';
+        restoreAccountSearch(counterpartInput, counterpartHidden, transactionAccounts.counterpart);
+        row.querySelector('[data-field="amount"]').addEventListener('input', event => formatAmount(event.target));
+        row.querySelector('[data-remove-row]').addEventListener('click', () => {
+            if (document.querySelectorAll('#bulkTableBody tr').length > 1) {
+                row.remove();
+                renumberBulkRows();
+            }
+        });
     }
 
-    // FORMATTER RUPIAH
-    function formatRupiah(input) {
-        let value = input.value.replace(/[^0-9]/g, '');
-        if (value) {
-            input.value = 'Rp ' + parseInt(value, 10).toLocaleString('id-ID');
-        } else {
-            input.value = '';
-        }
-    }
-
-    // TAMBAH BARIS TABEL 
-    function addNewRow() {
-        const tbody = document.getElementById('bulkTableBody');
-        const rowCount = tbody.rows.length + 1;
-        const defaultDate = document.getElementById('bulkDefaultDate').value;
-
-        const newRow = `
-            <tr>
-                <td style="text-align: center; font-weight: 700;">${rowCount}</td>
-                <td><input type="date" class="input-table-cell" value="${defaultDate}"></td>
-                <td>
-                    <select class="input-table-cell">
-                        <option value="Kas">Buku Kas</option>
-                        <option value="Bank BCA 1">BCA Yayasan (8730357878)</option>
-                        <option value="Bank BCA 2">BCA Yayasan 2 (0947547333)</option>
-                    </select>
-                </td>
-                <td>
-                    <select class="input-table-cell">
-                        <option value="Masuk">Uang Masuk</option>
-                        <option value="Keluar">Uang Keluar</option>
-                    </select>
-                </td>
-                <td>
-                    <select class="input-table-cell">
-                        <option value="1.110.110">1.110.110 - Kas besar YKA</option>
-                        <option value="1.120.110">1.120.110 - BCA Yayasan</option>
-                        <option value="5.100.000">5.100.000 - Beban Gaji</option>
-                    </select>
-                </td>
-                <td><input type="text" class="input-table-cell" placeholder="Keterangan transaksi"></td>
-                <td><input type="text" class="input-table-cell" placeholder="0" onkeyup="formatRupiah(this)"></td>
-                <td style="text-align: center;">
-                    <button class="btn-remove-row" onclick="removeRow(this)"><i class="fa-solid fa-xmark"></i></button>
-                </td>
-            </tr>
-        `;
-        tbody.insertAdjacentHTML('beforeend', newRow);
-    }
-
-    // HAPUS BARIS TABEL 
-    function removeRow(btn) {
-        const row = btn.closest('tr');
-        const tbody = document.getElementById('bulkTableBody');
-        if (tbody.rows.length > 1) {
-            row.remove();
-            Array.from(tbody.rows).forEach((r, idx) => {
-                r.cells[0].innerText = idx + 1;
+    function renumberBulkRows() {
+        document.querySelectorAll('#bulkTableBody tr').forEach((row, index) => {
+            row.querySelector('[data-row-number]').textContent = index + 1;
+            row.querySelectorAll('[data-field]').forEach(field => {
+                field.name = `transactions[${index}][${field.dataset.field}]`;
             });
+        });
+    }
+
+    function addNewRow() {
+        const template = document.getElementById('bulkRowTemplate');
+        const row = template.content.firstElementChild.cloneNode(true);
+        const body = document.getElementById('bulkTableBody');
+        initializeBulkRow(row, body.rows.length);
+        body.append(row);
+    }
+
+    document.getElementById('bulkForm').addEventListener('submit', event => {
+        const rows = document.querySelectorAll('#bulkTableBody tr');
+        if (rows.length === 0) {
+            event.preventDefault();
+            alert('Tambahkan minimal satu baris transaksi.');
         }
-    }
+    });
 
-    function openImportModal() {
-        document.getElementById('importModal').classList.add('active');
+    function openImportModal() { document.getElementById('importModal').classList.add('active'); }
+    function closeModal(modalId) { document.getElementById(modalId).classList.remove('active'); }
+    document.getElementById('importModal').addEventListener('click', event => {
+        if (event.target.id === 'importModal') closeModal('importModal');
+    });
+    const oldMode = @json(old('input_mode'));
+    const oldTransactions = oldMode === 'bulk' ? @json(old('transactions', [])) : [];
+    if (oldTransactions.length) {
+        oldTransactions.forEach((values, index) => {
+            const row = document.getElementById('bulkRowTemplate').content.firstElementChild.cloneNode(true);
+            initializeBulkRow(row, index, values);
+            document.getElementById('bulkTableBody').append(row);
+        });
+    } else {
+        addNewRow();
     }
-
-    function closeModal(modalId) {
-        document.getElementById(modalId).classList.remove('active');
-    }
+    if (oldMode === 'bulk') switchTab('bulk');
+    if (oldMode === 'import') openImportModal();
 </script>
 @endsection
