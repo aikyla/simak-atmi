@@ -16,6 +16,28 @@
         margin-bottom: 20px;
     }
 
+    .user-status-notice {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: fit-content;
+        max-width: 100%;
+        margin-bottom: 20px;
+        padding: 12px 16px;
+        border: 1px solid #A7F3D0;
+        border-radius: 10px;
+        background-color: #ECFDF5;
+        color: #065F46;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.5;
+    }
+
+    .user-status-notice i {
+        flex-shrink: 0;
+        color: #059669;
+    }
+
     /* FILTER BAR & TOMBOL TAMBAH PENGGUNA */
     .action-bar {
         display: flex;
@@ -316,118 +338,87 @@
 <!-- HEADER PAGE -->
 <div class="header-section">
     <h1 class="page-title">Kelola Pengguna</h1>
-
-    <!-- ACTION BAR -->
-    <div class="action-bar">
-        <div class="search-box">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" class="search-input" placeholder="Cari pengguna">
+    @if (session('status'))
+        <div role="status" class="user-status-notice">
+            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+            <span>{{ session('status') }}</span>
         </div>
+    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger" role="alert">
+            <ul class="mb-0">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+        </div>
+    @endif
 
-        <button class="btn-tambah-pengguna" onclick="openUserModal('add')">
+    <div class="action-bar">
+        <form class="search-box" action="{{ route('users.index') }}" method="GET">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" name="search" class="search-input" value="{{ $search }}" placeholder="Cari pengguna">
+        </form>
+        <button type="button" class="btn-tambah-pengguna" onclick="openUserModal('add')">
             <i class="fa-solid fa-circle-plus"></i> Tambah Pengguna
         </button>
     </div>
 </div>
 
-<!-- GRID USER CARDS -->
 <div class="users-grid">
-    <!-- Card 1 -->
-    <div class="user-card-item">
-        <i class="fa-solid fa-circle-user user-avatar-icon"></i>
-        <div class="user-card-name">Jane Doe</div>
-        <span class="user-card-role">Staff Finance</span>
-        <div class="card-actions-row">
-            <button class="btn-action-wrapper" onclick="openUserModal('edit', 'Jane Doe', 'janedoe', 'Staff Finance')">
-                <div class="btn-card-edit"><i class="fa-regular fa-pen-to-square"></i></div>
-                <span class="action-label">Edit</span>
-            </button>
-            <button class="btn-action-wrapper" onclick="openDeleteModal()">
-                <div class="btn-card-delete"><i class="fa-regular fa-trash-can"></i></div>
-                <span class="action-label">Hapus</span>
-            </button>
+    @forelse ($users as $user)
+        <div class="user-card-item">
+            <i class="fa-solid fa-circle-user user-avatar-icon" aria-hidden="true"></i>
+            <div class="user-card-name">{{ $user->nama }}</div>
+            <span class="user-card-role">{{ $user->peran }}</span>
+            <div class="card-actions-row">
+                <button type="button" class="btn-action-wrapper" aria-label="Edit {{ $user->nama }}"
+                    data-name="{{ $user->nama }}" data-username="{{ $user->username }}" data-role="{{ $user->peran }}"
+                    data-update-url="{{ route('users.update', $user) }}" onclick="openUserModal('edit', this)">
+                    <span class="btn-card-edit"><i class="fa-regular fa-pen-to-square"></i></span>
+                    <span class="action-label">Edit</span>
+                </button>
+                @if (! $user->is(auth()->user()))
+                    <button type="button" class="btn-action-wrapper" aria-label="Hapus {{ $user->nama }}"
+                        data-delete-url="{{ route('users.destroy', $user) }}" onclick="openDeleteModal(this)">
+                        <span class="btn-card-delete"><i class="fa-regular fa-trash-can"></i></span>
+                        <span class="action-label">Hapus</span>
+                    </button>
+                @endif
+            </div>
         </div>
-    </div>
-
-    <!-- Card 2 -->
-    <div class="user-card-item">
-        <i class="fa-solid fa-circle-user user-avatar-icon"></i>
-        <div class="user-card-name">John Doe</div>
-        <span class="user-card-role">Staff Finance</span>
-        <div class="card-actions-row">
-            <button class="btn-action-wrapper" onclick="openUserModal('edit', 'John Doe', 'johndoe', 'Staff Finance')">
-                <div class="btn-card-edit"><i class="fa-regular fa-pen-to-square"></i></div>
-                <span class="action-label">Edit</span>
-            </button>
-            <button class="btn-action-wrapper" onclick="openDeleteModal()">
-                <div class="btn-card-delete"><i class="fa-regular fa-trash-can"></i></div>
-                <span class="action-label">Hapus</span>
-            </button>
-        </div>
-    </div>
-
-    <!-- Card 3 -->
-    <div class="user-card-item">
-        <i class="fa-solid fa-circle-user user-avatar-icon"></i>
-        <div class="user-card-name">Jane Doe</div>
-        <span class="user-card-role">Staff Finance</span>
-        <div class="card-actions-row">
-            <button class="btn-action-wrapper" onclick="openUserModal('edit', 'Jane Doe', 'janedoe2', 'Staff Finance')">
-                <div class="btn-card-edit"><i class="fa-regular fa-pen-to-square"></i></div>
-                <span class="action-label">Edit</span>
-            </button>
-            <button class="btn-action-wrapper" onclick="openDeleteModal()">
-                <div class="btn-card-delete"><i class="fa-regular fa-trash-can"></i></div>
-                <span class="action-label">Hapus</span>
-            </button>
-        </div>
-    </div>
-
-    <!-- Card 4 -->
-    <div class="user-card-item">
-        <i class="fa-solid fa-circle-user user-avatar-icon"></i>
-        <div class="user-card-name">John Doe</div>
-        <span class="user-card-role">Staff Finance</span>
-        <div class="card-actions-row">
-            <button class="btn-action-wrapper" onclick="openUserModal('edit', 'John Doe', 'johndoe2', 'Staff Finance')">
-                <div class="btn-card-edit"><i class="fa-regular fa-pen-to-square"></i></div>
-                <span class="action-label">Edit</span>
-            </button>
-            <button class="btn-action-wrapper" onclick="openDeleteModal()">
-                <div class="btn-card-delete"><i class="fa-regular fa-trash-can"></i></div>
-                <span class="action-label">Hapus</span>
-            </button>
-        </div>
-    </div>
+    @empty
+        <p>Tidak ada pengguna yang ditemukan.</p>
+    @endforelse
 </div>
 
-<!-- MODAL FORM TAMBAH / EDIT PENGGUNA -->
-<div class="modal-overlay" id="userFormModal">
-    <div class="modal-box-user">
+<div class="mt-4">{{ $users->links() }}</div>
+
+<div class="modal-overlay" id="userFormModal" aria-hidden="true">
+    <div class="modal-box-user" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
         <h3 class="modal-user-title" id="userModalTitle">Tambah Pengguna</h3>
-        <form action="#" method="POST">
+        <form id="userForm" action="{{ route('users.store') }}" method="POST">
+            @csrf
+            <input type="hidden" name="_form" value="user">
+            <input type="hidden" name="_method" id="userFormMethod" value="PUT" disabled>
+            <input type="hidden" name="_user_id" id="userFormId" value="{{ old('_user_id') }}">
             <div class="form-group-modal">
-                <label>Nama Pengguna</label>
-                <input type="text" class="input-modal-gray" id="inputNama" placeholder="Masukkan nama pengguna" required>
+                <label for="inputNama">Nama Pengguna</label>
+                <input type="text" class="input-modal-gray" id="inputNama" name="nama" value="{{ old('nama') }}" placeholder="Masukkan nama pengguna" maxlength="255" required>
             </div>
             <div class="form-group-modal">
-                <label>Username</label>
-                <input type="text" class="input-modal-gray" id="inputUsername" placeholder="Username" required>
+                <label for="inputUsername">Username</label>
+                <input type="text" class="input-modal-gray" id="inputUsername" name="username" value="{{ old('username') }}" placeholder="Username" maxlength="255" required>
             </div>
             <div class="form-group-modal">
-                <label>Password</label>
-                <input type="password" class="input-modal-gray" placeholder="Password" required>
+                <label for="inputPassword">Password <span id="passwordHint"></span></label>
+                <input type="password" class="input-modal-gray" id="inputPassword" name="sandi" placeholder="Minimal 8 karakter" minlength="8" maxlength="255" autocomplete="new-password">
             </div>
             <div class="form-group-modal">
-                <label>Peran</label>
-                <select class="input-modal-gray" id="selectPeran" required>
-                    <option value="" disabled selected>Pilih Peran Pengguna</option>
-                    <option value="Staff Finance">Staff Finance</option>
-                    <option value="Admin">Admin</option>
-                    <option value="Kepula/Manager">Kepala / Manager Finance</option>
+                <label for="selectPeran">Peran</label>
+                <select class="input-modal-gray" id="selectPeran" name="peran" required>
+                    <option value="" disabled {{ old('peran') ? '' : 'selected' }}>Pilih Peran Pengguna</option>
+                    <option value="Admin" {{ old('peran') === 'Admin' ? 'selected' : '' }}>Admin</option>
+                    <option value="Staff Finance" {{ old('peran') === 'Staff Finance' ? 'selected' : '' }}>Staff Finance</option>
+                    <option value="Kepala Bagian" {{ old('peran') === 'Kepala Bagian' ? 'selected' : '' }}>Kepala Bagian</option>
                 </select>
             </div>
-
             <div class="modal-footer-actions">
                 <button type="button" class="btn-modal-cancel" onclick="closeModal('userFormModal')">Batal</button>
                 <button type="submit" class="btn-modal-submit" id="btnModalSubmit">Tambah</button>
@@ -436,47 +427,74 @@
     </div>
 </div>
 
-<!-- MODAL WARNING HAPUS (#FB1919) -->
-<div class="modal-overlay" id="deleteUserModal">
-    <div class="delete-modal-box">
-        <div class="delete-modal-text">
-            Anda yakin akan menghapus pengguna ini?
-        </div>
-        <div class="delete-modal-actions">
-            <button type="button" class="btn-modal-delete-cancel" onclick="closeModal('deleteUserModal')">Batal</button>
-            <button type="button" class="btn-modal-delete-confirm" onclick="closeModal('deleteUserModal')">Hapus</button>
-        </div>
+<div class="modal-overlay" id="deleteUserModal" aria-hidden="true">
+    <div class="delete-modal-box" role="dialog" aria-modal="true" aria-labelledby="deleteUserText">
+        <form id="deleteUserForm" method="POST">
+            @csrf
+            @method('DELETE')
+            <div class="delete-modal-text" id="deleteUserText">Anda yakin akan menghapus pengguna ini?</div>
+            <div class="delete-modal-actions">
+                <button type="button" class="btn-modal-delete-cancel" onclick="closeModal('deleteUserModal')">Batal</button>
+                <button type="submit" class="btn-modal-delete-confirm">Hapus</button>
+            </div>
+        </form>
     </div>
 </div>
 
 <script>
-    function openUserModal(mode, nama = '', username = '', peran = '') {
-        const title = document.getElementById('userModalTitle');
-        const submitBtn = document.getElementById('btnModalSubmit');
+    function openUserModal(mode, trigger = null) {
+        const form = document.getElementById('userForm');
+        const editing = mode === 'edit';
+        const method = document.getElementById('userFormMethod');
+        const password = document.getElementById('inputPassword');
 
-        if (mode === 'edit') {
-            title.innerText = 'Edit Pengguna';
-            submitBtn.innerText = 'Simpan';
-            document.getElementById('inputNama').value = nama;
-            document.getElementById('inputUsername').value = username;
-            document.getElementById('selectPeran').value = peran;
+        document.getElementById('userModalTitle').innerText = editing ? 'Edit Pengguna' : 'Tambah Pengguna';
+        document.getElementById('btnModalSubmit').innerText = editing ? 'Simpan' : 'Tambah';
+        document.getElementById('passwordHint').innerText = editing ? '(kosongkan jika tidak diubah)' : '';
+        form.action = editing ? trigger.dataset.updateUrl : @json(route('users.store'));
+        method.disabled = !editing;
+        document.getElementById('userFormId').value = editing ? trigger.dataset.updateUrl.split('/').pop() : '';
+        password.required = !editing;
+
+        if (editing) {
+            document.getElementById('inputNama').value = trigger.dataset.name;
+            document.getElementById('inputUsername').value = trigger.dataset.username;
+            document.getElementById('selectPeran').value = trigger.dataset.role;
+            password.value = '';
         } else {
-            title.innerText = 'Tambah Pengguna';
-            submitBtn.innerText = 'Tambah';
-            document.getElementById('inputNama').value = '';
-            document.getElementById('inputUsername').value = '';
-            document.getElementById('selectPeran').value = '';
+            form.reset();
+            document.getElementById('userFormId').value = '';
+            method.disabled = true;
         }
 
         document.getElementById('userFormModal').classList.add('active');
+        document.getElementById('userFormModal').setAttribute('aria-hidden', 'false');
     }
 
-    function openDeleteModal() {
+    function openDeleteModal(trigger) {
+        document.getElementById('deleteUserForm').action = trigger.dataset.deleteUrl;
         document.getElementById('deleteUserModal').classList.add('active');
+        document.getElementById('deleteUserModal').setAttribute('aria-hidden', 'false');
     }
 
     function closeModal(modalId) {
-        document.getElementById(modalId).classList.remove('active');
+        const modal = document.getElementById(modalId);
+        modal.classList.remove('active');
+        modal.setAttribute('aria-hidden', 'true');
     }
+
+    @if ($errors->any() && old('_form') === 'user')
+        document.getElementById('userFormModal').classList.add('active');
+        document.getElementById('userFormModal').setAttribute('aria-hidden', 'false');
+        @if (old('_method') === 'PUT')
+            document.getElementById('userFormMethod').disabled = false;
+            document.getElementById('userForm').action = @json(route('users.update', old('_user_id')));
+            document.getElementById('userModalTitle').innerText = 'Edit Pengguna';
+            document.getElementById('btnModalSubmit').innerText = 'Simpan';
+            document.getElementById('passwordHint').innerText = '(kosongkan jika tidak diubah)';
+        @else
+            document.getElementById('userFormMethod').disabled = true;
+        @endif
+    @endif
 </script>
 @endsection
