@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BukuKasController;
 use App\Http\Controllers\CoaController;
 use App\Http\Controllers\TransaksiController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [AuthController::class, 'showLoginForm'])->name('login');
@@ -54,9 +55,12 @@ Route::middleware(['auth'])->group(function () {
     })->name('laporan.rab');
 
     // Management System
-    Route::get('/users', function () {
-        return view('users.index');
-    })->name('users.index');
+    Route::middleware('role:Admin')->group(function () {
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::post('/users', [UserController::class, 'store'])->name('users.store');
+        Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+    });
 
     Route::get('/log-activity', function () {
         return view('activity-log.index');

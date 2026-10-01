@@ -286,14 +286,15 @@
                     <span class="role-badge" style="font-size:12px; padding:4px 12px; background:#C4C4C4; color:#FFFFFF; font-weight:600;">Staff Finance</span>
                 </div>
 
-                <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
+                @if (auth()->check() && auth()->user()->peran === 'Admin')
+                    <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
 
-                <!-- LINK KELOLA PROFIL -->
-                <a href="{{ url('/users') }}" class="user-card-menu-link">
-                    Kelola Pengguna
-                </a>
+                    <a href="{{ route('users.index') }}" class="user-card-menu-link">
+                        Kelola Pengguna
+                    </a>
 
-                <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
+                    <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
+                @endif
 
                 <!-- RIWAYAT AKTIVITAS -->
                 <a href="{{ url('/log-activity') }}" class="user-card-menu-link">
