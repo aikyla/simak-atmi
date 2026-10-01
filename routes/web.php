@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\AnggaranController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BukuKasController;
@@ -14,16 +15,12 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware(['auth'])->group(function () {
-
-    // Dashboard
     Route::get('/dashboard', function () {
         return view('dashboard');
     })->name('dashboard');
 
-    // Modul Master Data COA
     Route::resource('/coa', CoaController::class)->except(['create', 'show', 'edit']);
 
-    // Modul Input & Rekap Anggaran (RAB)
     Route::get('/anggaran', [AnggaranController::class, 'index'])->name('anggaran.index');
     Route::post('/anggaran', [AnggaranController::class, 'store'])->name('anggaran.store');
     Route::post('/anggaran/deskripsi', [AnggaranController::class, 'storeDeskripsi'])->name('anggaran.storeDeskripsi');
@@ -31,7 +28,6 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/anggaran/deskripsi/{id}', [AnggaranController::class, 'updateDeskripsi'])->name('anggaran.deskripsi.update');
     Route::delete('/anggaran/deskripsi/{id}', [AnggaranController::class, 'destroyDeskripsi'])->name('anggaran.deskripsi.destroy');
 
-    // Modul Operasional Finance
     Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
     Route::post('/transaksi', [TransaksiController::class, 'store'])->name('transaksi.store');
     Route::post('/transaksi/bulk', [TransaksiController::class, 'storeBulk'])->name('transaksi.bulk');
@@ -41,7 +37,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/buku-kas/cetak', [BukuKasController::class, 'print'])->name('buku-kas.print');
     Route::get('/buku-kas/ekspor', [BukuKasController::class, 'export'])->name('buku-kas.export');
 
-    // Modul Laporan Keuangan
     Route::get('/laporan/laba-rugi', function () {
         return view('laporan.laba-rugi');
     })->name('laporan.laba-rugi');
@@ -54,7 +49,6 @@ Route::middleware(['auth'])->group(function () {
         return view('laporan.rab');
     })->name('laporan.rab');
 
-    // Management System
     Route::middleware('role:Admin')->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
@@ -62,7 +56,5 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
     });
 
-    Route::get('/log-activity', function () {
-        return view('activity-log.index');
-    })->name('log-activity.index');
+    Route::get('/log-activity', [ActivityLogController::class, 'index'])->name('activity-log.index');
 });
