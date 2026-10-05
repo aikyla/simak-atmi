@@ -4,6 +4,7 @@ use App\Http\Controllers\AnggaranController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CoaController;
 use App\Http\Controllers\LabaRugiController;
+use App\Http\Controllers\NeracaController;
 use App\Http\Controllers\TransaksiController;
 use Illuminate\Support\Facades\Route;
 
@@ -44,9 +45,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/laporan/laba-rugi', [LabaRugiController::class, 'index'])->name('laporan.laba-rugi');
     Route::get('/laporan/laba-rugi/export/excel', [LabaRugiController::class, 'exportExcel'])->name('laporan.laba-rugi.export');
 
-    Route::get('/laporan/neraca', function () {
-        return view('laporan.neraca');
-    })->name('laporan.neraca');
+    Route::get('/laporan/neraca', [NeracaController::class, 'index'])->name('laporan.neraca');
+    Route::get('/laporan/neraca/export/excel', [NeracaController::class, 'exportExcel'])->name('laporan.neraca.export');
 
     Route::get('/laporan/rab', function () {
         return view('laporan.rab');
