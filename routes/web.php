@@ -3,6 +3,7 @@
 use App\Http\Controllers\AnggaranController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CoaController;
+use App\Http\Controllers\LabaRugiController;
 use App\Http\Controllers\TransaksiController;
 use Illuminate\Support\Facades\Route;
 
@@ -40,9 +41,8 @@ Route::middleware(['auth'])->group(function () {
     })->name('buku-kas.index');
 
     // Modul Laporan Keuangan
-    Route::get('/laporan/laba-rugi', function () {
-        return view('laporan.laba-rugi');
-    })->name('laporan.laba-rugi');
+    Route::get('/laporan/laba-rugi', [LabaRugiController::class, 'index'])->name('laporan.laba-rugi');
+    Route::get('/laporan/laba-rugi/export/excel', [LabaRugiController::class, 'exportExcel'])->name('laporan.laba-rugi.export');
 
     Route::get('/laporan/neraca', function () {
         return view('laporan.neraca');
