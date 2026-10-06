@@ -5,6 +5,7 @@ use App\Http\Controllers\AnggaranController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BukuKasController;
 use App\Http\Controllers\CoaController;
+use App\Http\Controllers\LabaRugiController;
 use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -37,9 +38,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/buku-kas/cetak', [BukuKasController::class, 'print'])->name('buku-kas.print');
     Route::get('/buku-kas/ekspor', [BukuKasController::class, 'export'])->name('buku-kas.export');
 
-    Route::get('/laporan/laba-rugi', function () {
-        return view('laporan.laba-rugi');
-    })->name('laporan.laba-rugi');
+    // Modul Laporan Keuangan
+    Route::get('/laporan/laba-rugi', [LabaRugiController::class, 'index'])->name('laporan.laba-rugi');
+    Route::get('/laporan/laba-rugi/export/excel', [LabaRugiController::class, 'exportExcel'])->name('laporan.laba-rugi.export');
 
     Route::get('/laporan/neraca', function () {
         return view('laporan.neraca');
@@ -49,12 +50,11 @@ Route::middleware(['auth'])->group(function () {
         return view('laporan.rab');
     })->name('laporan.rab');
 
-    Route::middleware('role:Admin')->group(function () {
-        Route::get('/users', [UserController::class, 'index'])->name('users.index');
-        Route::post('/users', [UserController::class, 'store'])->name('users.store');
-        Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
-        Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
-    });
+    Route::get('/users', [UserController::class, 'index'])->name('users.index');
+    Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+    Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+   
 
     Route::get('/log-activity', [ActivityLogController::class, 'index'])->name('activity-log.index');
 });
