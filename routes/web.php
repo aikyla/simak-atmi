@@ -3,6 +3,7 @@
 use App\Http\Controllers\AnggaranController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CoaController;
+use App\Http\Controllers\LaporanRabController;
 use App\Http\Controllers\TransaksiController;
 use Illuminate\Support\Facades\Route;
 
@@ -48,9 +49,9 @@ Route::middleware(['auth'])->group(function () {
         return view('laporan.neraca');
     })->name('laporan.neraca');
 
-    Route::get('/laporan/rab', function () {
-        return view('laporan.rab');
-    })->name('laporan.rab');
+    Route::get('/laporan/rab', [LaporanRabController::class, 'index'])->name('laporan.rab');
+    Route::get('/laporan/rab/export', [LaporanRabController::class, 'export'])->name('laporan.rab.export');
+    Route::get('/laporan/rab/detail', [LaporanRabController::class, 'detail'])->name('laporan.rab.detail');
 
     // Management System
     Route::get('/users', function () {

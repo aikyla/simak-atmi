@@ -1,0 +1,250 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Budget;
+use App\Models\ChartOfAccount;
+use App\Models\DetailTransaksi;
+use App\Models\MasterDeskripsi;
+use App\Models\Transaksi;
+use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use Tests\TestCase;
+
+class LaporanRabTest extends TestCase
+{
+    private User $user;
+
+    private ChartOfAccount $cashAccount;
+
+    private ChartOfAccount $incomeAccount;
+
+    private ChartOfAccount $expenseAccount;
+
+    private MasterDeskripsi $incomeItem;
+
+    private MasterDeskripsi $expenseItem;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Schema::dropIfExists('activity_logs');
+        Schema::dropIfExists('detail_transaksi');
+        Schema::dropIfExists('transaksi');
+        Schema::dropIfExists('budgets');
+        Schema::dropIfExists('simak_migration_objects');
+        Schema::dropIfExists('master_deskripsi');
+        Schema::dropIfExists('coa');
+        Schema::dropIfExists('users');
+
+        Schema::create('users', function (Blueprint $table) {
+            $table->id('id_user');
+            $table->string('nama');
+            $table->string('username')->unique();
+            $table->string('sandi');
+            $table->string('peran');
+            $table->timestamps();
+        });
+        Schema::create('coa', function (Blueprint $table) {
+            $table->id('id_coa');
+            $table->string('kode_akun')->unique();
+            $table->string('nama_akun');
+            $table->unsignedBigInteger('id_ortu')->nullable();
+            $table->string('tipe_akun');
+            $table->string('normal_balance');
+            $table->timestamps();
+        });
+        Schema::create('master_deskripsi', function (Blueprint $table) {
+            $table->id('id_deskripsi');
+            $table->unsignedBigInteger('id_coa')->nullable();
+            $table->string('nama_deskripsi');
+            $table->enum('kategori', ['CASH_IN', 'CASH_OUT']);
+            $table->integer('urutan')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('budgets', function (Blueprint $table) {
+            $table->id('id_budget');
+            $table->unsignedBigInteger('id_deskripsi');
+            $table->string('tahun', 4);
+            $table->tinyInteger('bulan');
+            $table->decimal('minggu_1', 15, 2)->default(0);
+            $table->decimal('minggu_2', 15, 2)->default(0);
+            $table->decimal('minggu_3', 15, 2)->default(0);
+            $table->decimal('minggu_4', 15, 2)->default(0);
+            $table->decimal('total_anggaran', 15, 2)->default(0);
+            $table->unsignedBigInteger('created_by')->nullable();
+            $table->timestamps();
+        });
+        $migration = require database_path('migrations/2026_09_28_000000_create_transaksi_tables.php');
+        $migration->up();
+
+        $this->user = User::create([
+            'nama' => 'Finance Test',
+            'username' => 'finance-rab-test',
+            'sandi' => 'test',
+            'peran' => 'Admin',
+        ]);
+        $this->actingAs($this->user);
+
+        $this->cashAccount = $this->createAccount('1.110.210', 'Kas Utama');
+        $this->incomeAccount = $this->createAccount('4.100.010', 'Pendapatan Kuliah');
+        $this->expenseAccount = $this->createAccount('5.100.010', 'Beban Operasional');
+        $this->incomeItem = MasterDeskripsi::create([
+            'id_coa' => $this->incomeAccount->id_coa,
+            'nama_deskripsi' => 'Penerimaan Kuliah',
+            'kategori' => 'CASH_IN',
+            'urutan' => 1,
+        ]);
+        $this->expenseItem = MasterDeskripsi::create([
+            'id_coa' => $this->expenseAccount->id_coa,
+            'nama_deskripsi' => 'Biaya Operasional',
+            'kategori' => 'CASH_OUT',
+            'urutan' => 2,
+        ]);
+    }
+
+    public function test_report_sums_plan_actuals_and_cumulative_balance_by_week(): void
+    {
+        Budget::create([
+            'id_deskripsi' => $this->incomeItem->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 100,
+            'minggu_2' => 200,
+            'minggu_3' => 300,
+            'minggu_4' => 400,
+        ]);
+        Budget::create([
+            'id_deskripsi' => $this->expenseItem->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 10,
+            'minggu_2' => 20,
+            'minggu_3' => 30,
+            'minggu_4' => 40,
+        ]);
+
+        $this->recordTransaction('2026-09-01', $this->incomeItem, 100, 'Penerimaan minggu satu');
+        $this->recordTransaction('2026-09-10', $this->incomeItem, 250, 'Penerimaan minggu dua');
+        $this->recordTransaction('2026-09-20', $this->incomeItem, 80, 'Penerimaan minggu tiga');
+        $this->recordTransaction('2026-09-30', $this->incomeItem, 60, 'Penerimaan minggu empat');
+        $this->recordTransaction('2026-09-09', $this->expenseItem, 40, 'Pengeluaran minggu satu');
+        $this->recordTransaction('2026-09-24', $this->expenseItem, 25, 'Pengeluaran minggu empat');
+        $this->recordTransaction('2026-10-01', $this->incomeItem, 999, 'Di luar periode');
+        $this->assertTrue(Transaksi::whereDate('tgl_transaksi', '2026-09-30')
+            ->where('deskripsi', 'Penerimaan minggu empat')
+            ->exists());
+
+        $this->get(route('laporan.rab.detail', [
+            'tahun' => 2026,
+            'bulan' => 9,
+            'id_deskripsi' => $this->incomeItem->id_deskripsi,
+            'minggu' => 4,
+        ]))
+            ->assertSee('Penerimaan minggu empat')
+            ->assertSee('Rp60');
+
+        $this->get(route('laporan.rab', ['tahun' => 2026, 'bulan' => 9]))
+            ->assertOk()
+            ->assertSee('Periode laporan:')
+            ->assertSee('September 2026')
+            ->assertSee('Penerimaan Kuliah')
+            ->assertSee('Biaya Operasional')
+            ->assertSee('Rp250')
+            ->assertSee('Rp425')
+            ->assertDontSee('Rp999');
+    }
+
+    public function test_actual_amount_links_to_the_filtered_transaction_details(): void
+    {
+        $this->recordTransaction('2026-09-24', $this->expenseItem, 2500, 'Pembayaran listrik');
+        $this->recordTransaction('2026-09-23', $this->expenseItem, 1000, 'Pembayaran sebelumnya');
+
+        $this->get(route('laporan.rab.detail', [
+            'tahun' => 2026,
+            'bulan' => 9,
+            'id_deskripsi' => $this->expenseItem->id_deskripsi,
+            'minggu' => 4,
+        ]))
+            ->assertOk()
+            ->assertSee('Rincian Realisasi RAB')
+            ->assertSee('Pembayaran listrik')
+            ->assertDontSee('Pembayaran sebelumnya')
+            ->assertSee('Rp2.500');
+    }
+
+    public function test_excel_export_contains_the_report_and_calculation_formulas(): void
+    {
+        Budget::create([
+            'id_deskripsi' => $this->incomeItem->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 100,
+            'minggu_2' => 200,
+            'minggu_3' => 300,
+            'minggu_4' => 400,
+        ]);
+        $this->recordTransaction('2026-09-01', $this->incomeItem, 100, 'Penerimaan kuliah');
+
+        $response = $this->get(route('laporan.rab.export', ['tahun' => 2026, 'bulan' => 9]));
+        $response->assertOk()
+            ->assertDownload('laporan-rab-2026-09.xlsx');
+
+        $path = tempnam(sys_get_temp_dir(), 'laporan-rab-');
+        file_put_contents($path, $response->streamedContent());
+
+        try {
+            $spreadsheet = IOFactory::load($path);
+            $sheet = $spreadsheet->getActiveSheet();
+            $this->assertSame('LAPORAN RENCANA ANGGARAN BIAYA', $sheet->getCell('A1')->getValue());
+            $this->assertSame('Periode laporan: September 2026', $sheet->getCell('A2')->getValue());
+            $this->assertSame('=SUM(B6:B6)', $sheet->getCell('B7')->getValue());
+            $this->assertSame('=B7-B10', $sheet->getCell('B11')->getValue());
+            $this->assertSame('=B11+D7-D10', $sheet->getCell('D11')->getValue());
+            $spreadsheet->disconnectWorksheets();
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+    }
+
+    private function createAccount(string $code, string $name): ChartOfAccount
+    {
+        return ChartOfAccount::create([
+            'kode_akun' => $code,
+            'nama_akun' => $name,
+            'tipe_akun' => str_starts_with($code, '4') ? 'REVENUE' : 'ASSET',
+            'normal_balance' => str_starts_with($code, '4') ? 'CREDIT' : 'DEBIT',
+        ]);
+    }
+
+    private function recordTransaction(string $date, MasterDeskripsi $item, int $amount, string $description): void
+    {
+        $isIncome = $item->kategori === 'CASH_IN';
+        $transaction = Transaksi::create([
+            'tgl_transaksi' => $date,
+            'sumber_dana' => 'kas',
+            'id_sumber_coa' => $this->cashAccount->id_coa,
+            'id_deskripsi' => $item->id_deskripsi,
+            'deskripsi' => $description,
+            'created_by' => $this->user->id_user,
+        ]);
+
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $this->cashAccount->id_coa,
+            'debit' => $isIncome ? $amount : 0,
+            'kredit' => $isIncome ? 0 : $amount,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $item->id_coa,
+            'debit' => $isIncome ? 0 : $amount,
+            'kredit' => $isIncome ? $amount : 0,
+        ]);
+    }
+}
