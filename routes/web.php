@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BukuKasController;
 use App\Http\Controllers\CoaController;
 use App\Http\Controllers\LabaRugiController;
+use App\Http\Controllers\LaporanRabController;
 use App\Http\Controllers\NeracaController;
 use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\UserController;
@@ -46,15 +47,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/laporan/neraca', [NeracaController::class, 'index'])->name('laporan.neraca');
     Route::get('/laporan/neraca/export/excel', [NeracaController::class, 'exportExcel'])->name('laporan.neraca.export');
 
-    Route::get('/laporan/rab', function () {
-        return view('laporan.rab');
-    })->name('laporan.rab');
+    Route::get('/laporan/rab', [LaporanRabController::class, 'index'])->name('laporan.rab');
+    Route::get('/laporan/rab/export', [LaporanRabController::class, 'export'])->name('laporan.rab.export');
+    Route::get('/laporan/rab/detail', [LaporanRabController::class, 'detail'])->name('laporan.rab.detail');
 
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
     Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
-   
 
     Route::get('/log-activity', [ActivityLogController::class, 'index'])->name('activity-log.index');
 });

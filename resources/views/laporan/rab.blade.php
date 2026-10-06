@@ -4,309 +4,196 @@
 
 @section('content')
 <style>
-    /* PAGE HEADER CONTAINER */
-    .header-section {
-        margin-bottom: 24px;
+    .header-section { margin-bottom: 24px; }
+    .page-title { font-size: 32px; font-weight: 800; color: #000; margin-bottom: 12px; }
+    .btn-action-row { display: flex; justify-content: flex-end; gap: 12px; align-items: center; }
+    .btn-action {
+        color: #FFF; border: 0; padding: 10px 20px; border-radius: 10px; font-size: 14px;
+        font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+        text-decoration: none; transition: opacity .2s;
     }
-
-    .page-title {
-        font-size: 32px;
-        font-weight: 800;
-        color: #000000;
-        margin-bottom: 12px;
-    }
-
-    /* CONTAINER TOMBOL CETAK & EKSPOR */
-    .btn-action-row {
-        display: flex;
-        justify-content: flex-end;
-        gap: 12px;
-        align-items: center;
-    }
-
-    .btn-cetak-pdf {
-        background-color: #A32121;
-        color: #FFFFFF;
-        border: none;
-        padding: 10px 20px;
-        border-radius: 10px;
-        font-size: 14px;
-        font-weight: 700;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        transition: opacity 0.2s;
-    }
-
-    .btn-ekspor-excel {
-        background-color: #007B42;
-        color: #FFFFFF;
-        border: none;
-        padding: 10px 20px;
-        border-radius: 10px;
-        font-size: 14px;
-        font-weight: 700;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        transition: opacity 0.2s;
-    }
-
-    .btn-cetak-pdf:hover, .btn-ekspor-excel:hover { opacity: 0.9; }
-
-    /* CARD CONTAINER UTAMA */
+    .btn-action:hover { opacity: .9; }
+    .btn-cetak-pdf { background: #A32121; }
+    .btn-ekspor-excel { background: #007B42; }
     .laporan-card {
-        background: #FFFFFF;
-        border: 1px solid #D1D5DB;
-        border-radius: 16px;
-        padding: 28px;
-        box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.12);
+        background: #FFF; border: 1px solid #D1D5DB; border-radius: 16px; padding: 28px;
+        box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, .12);
     }
-
-    /* FILTER BAR */
     .filter-bar {
-        display: flex;
-        gap: 16px;
-        margin-bottom: 24px;
-        align-items: center;
-        flex-wrap: wrap;
+        display: flex; gap: 12px; margin-bottom: 20px; align-items: end; flex-wrap: wrap;
     }
-
+    .filter-field { display: flex; flex-direction: column; gap: 6px; }
+    .filter-label { color: #374151; font-size: 12px; font-weight: 700; }
     .periode-select {
-        background-color: #074768;
-        color: #FFFFFF;
-        border: none;
-        padding: 10px 16px;
-        border-radius: 10px;
-        font-size: 13.5px;
-        font-weight: 700;
-        outline: none;
-        cursor: pointer;
-        width: 220px;
-        appearance: none;
-        background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3e%3cpath d='M7 10l5 5 5-5z'/%3e%3c/svg%3e");
-        background-repeat: no-repeat;
-        background-position: right 12px center;
-        background-size: 20px;
+        width: 190px; background: #074768; color: #FFF; border: 0; padding: 10px 38px 10px 16px;
+        border-radius: 10px; font-size: 13.5px; font-weight: 700; outline: none; cursor: pointer;
+        appearance: none; background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3e%3cpath d='M7 10l5 5 5-5z'/%3e%3c/svg%3e");
+        background-repeat: no-repeat; background-position: right 12px center; background-size: 20px;
     }
-
-    .btn-filter-coa {
-        background-color: #074768;
-        color: #FFFFFF;
-        border: none;
-        padding: 10px 20px;
-        border-radius: 10px;
-        font-size: 13.5px;
-        font-weight: 700;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
+    .btn-filter {
+        background: #074768; color: #FFF; border: 0; padding: 10px 18px; border-radius: 10px;
+        font-size: 13.5px; font-weight: 700; cursor: pointer;
     }
-
-    /* TABEL LAPORAN RAB */
-    .table-container {
-        width: 100%;
-        overflow-x: auto;
+    .report-period { color: #374151; font-size: 13px; margin: 4px 0 18px; }
+    .report-period strong { color: #111827; }
+    .table-container { width: 100%; overflow-x: auto; }
+    .rab-table { width: 100%; min-width: 1040px; border-collapse: collapse; font-size: 13px; }
+    .rab-table th { border: 1.5px solid #000; padding: 10px; text-align: center; font-weight: 700; color: #000; background: #FFF; }
+    .rab-table td { border: 1.5px solid #000; padding: 8px 10px; color: #1F2937; }
+    .category-header-row { background: #F9FAFB; font-weight: 800; color: #000; }
+    .total-row { font-weight: 800; background: #FFF; }
+    .saldo-akhir-row { font-weight: 800; background: #EFEFEF; }
+    .coa-code { display: block; color: #6B7280; font-size: 11px; margin-bottom: 2px; }
+    .amount-cell { text-align: right; white-space: nowrap; }
+    .amount-link { color: #074768; font-weight: 700; text-decoration: underline dotted; text-underline-offset: 3px; }
+    .amount-link:hover { color: #0B78A5; text-decoration: underline; }
+    .empty-row { text-align: center; color: #6B7280 !important; font-style: italic; }
+    .table-note { color: #6B7280; font-size: 11px; margin-top: 10px; }
+    @media (max-width: 760px) {
+        .page-title { font-size: 27px; }
+        .laporan-card { padding: 18px; }
+        .header-section { display: flex; flex-direction: column; gap: 10px; }
+        .btn-action-row { justify-content: flex-start; flex-wrap: wrap; }
+        .filter-bar { align-items: stretch; }
+        .filter-field, .periode-select { width: 100%; }
     }
-
-    .rab-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 13px;
-    }
-
-    .rab-table th {
-        border: 1.5px solid #000000;
-        padding: 10px;
-        text-align: center;
-        font-weight: 700;
-        color: #000000;
-        background-color: #FFFFFF;
-    }
-
-    .rab-table td {
-        border: 1.5px solid #000000;
-        padding: 8px 10px;
-        color: #1F2937;
-    }
-
-    /* KATEGORI HEADER & TOTAL ROWS */
-    .category-header-row {
-        background-color: #F9FAFB;
-        font-weight: 800;
-        color: #000000;
-    }
-
-    .total-row {
-        font-weight: 800;
-        background-color: #FFFFFF;
-    }
-
-    .saldo-akhir-row {
-        font-weight: 800;
-        background-color: #EFEFEF;
+    @media print {
+        @page { size: landscape; margin: 12mm; }
+        html, body { width: auto !important; min-height: 0 !important; height: auto !important; overflow: visible !important; background: #FFF !important; }
+        .topbar, .sidebar, .hamburger-btn, .btn-action-row, .filter-bar { display: none !important; }
+        .app-body, .main-content { display: block !important; width: auto !important; height: auto !important; min-height: 0 !important; overflow: visible !important; padding: 0 !important; }
+        .header-section { margin: 0 0 12px !important; }
+        .page-title { font-size: 20px !important; margin: 0 !important; }
+        .laporan-card { border: 0 !important; border-radius: 0 !important; padding: 0 !important; box-shadow: none !important; }
+        .table-container { overflow: visible !important; }
+        .rab-table { min-width: 0 !important; font-size: 9px !important; }
+        .rab-table th, .rab-table td { padding: 4px 5px !important; }
+        .amount-link { color: #1F2937 !important; text-decoration: none !important; }
+        .table-note { font-size: 8px !important; }
     }
 </style>
 
-<!-- HEADER PAGE & TOMBOL CETAK -->
 <div class="header-section">
     <h1 class="page-title">Laporan RAB</h1>
     <div class="btn-action-row">
-        <button class="btn-cetak-pdf">
+        <button type="button" class="btn-action btn-cetak-pdf" onclick="window.print()">
             <i class="fa-solid fa-file-pdf"></i> Cetak PDF
         </button>
-        <button class="btn-ekspor-excel">
+        <a class="btn-action btn-ekspor-excel" href="{{ route('laporan.rab.export', ['tahun' => $tahun, 'bulan' => $bulan]) }}">
             <i class="fa-solid fa-file-excel"></i> Ekspor Excel
-        </button>
+        </a>
     </div>
 </div>
 
-<!-- CARD CONTAINER UTAMA -->
 <div class="laporan-card">
-    <!-- FILTER PERIODE & FILTER COA -->
-    <div class="filter-bar">
-        <select class="periode-select">
-            <option value="2026-08" selected>Agustus 2026</option>
-            <option value="2026-09">September 2026</option>
-            <option value="2026-10">Oktober 2026</option>
-        </select>
+    <form class="filter-bar" action="{{ route('laporan.rab') }}" method="GET">
+        <label class="filter-field">
+            <span class="filter-label">Bulan</span>
+            <select class="periode-select" name="bulan">
+                @foreach([
+                    1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                    5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                    9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+                ] as $monthNumber => $label)
+                    <option value="{{ $monthNumber }}" @selected($bulan === $monthNumber)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label class="filter-field">
+            <span class="filter-label">Tahun</span>
+            <select class="periode-select" name="tahun">
+                @foreach($years as $year)
+                    <option value="{{ $year }}" @selected($tahun === $year)>{{ $year }}</option>
+                @endforeach
+            </select>
+        </label>
+        <button type="submit" class="btn-filter"><i class="fa-solid fa-filter"></i> Tampilkan</button>
+    </form>
 
-        <button class="btn-filter-coa">
-            Filter COA <i class="fa-solid fa-filter" style="font-size: 12px;"></i>
-        </button>
-    </div>
+    <p class="report-period"><strong>Periode laporan:</strong> {{ $monthName }} {{ $tahun }}</p>
 
-    <!-- TABEL LAPORAN RAB  -->
     <div class="table-container">
         <table class="rab-table">
             <thead>
                 <tr>
-                    <th rowspan="2" style="min-width: 260px; text-align: center; vertical-align: middle;">COA</th>
-                    <th colspan="2">Minggu 1</th>
-                    <th colspan="2">Minggu 2</th>
-                    <th colspan="2">Minggu 3</th>
-                    <th colspan="2">Minggu 4</th>
+                    <th rowspan="2" style="min-width: 260px; vertical-align: middle;">COA / Pos Anggaran</th>
+                    @for($week = 1; $week <= 4; $week++)
+                        <th colspan="2">Minggu {{ $week }} ({{ $weekRanges[$week - 1][0] }}-{{ $weekRanges[$week - 1][1] }})</th>
+                    @endfor
                 </tr>
                 <tr>
-                    <th style="width: 110px;">Planing</th>
-                    <th style="width: 110px;">Real</th>
-                    <th style="width: 110px;">Planing</th>
-                    <th style="width: 110px;">Real</th>
-                    <th style="width: 110px;">Planing</th>
-                    <th style="width: 110px;">Real</th>
-                    <th style="width: 110px;">Planing</th>
-                    <th style="width: 110px;">Real</th>
+                    @for($week = 1; $week <= 4; $week++)
+                        <th style="width: 120px;">Rencana</th>
+                        <th style="width: 120px;">Realisasi</th>
+                    @endfor
                 </tr>
             </thead>
             <tbody>
-                <!-- PENERIMAAN UANG TUNAI -->
-                <tr class="category-header-row">
-                    <td colspan="9">Penerimaan Uang Tunai (Cash-In)</td>
-                </tr>
-                <tr>
-                    <td style="padding-left: 24px;">Tuition Mahasiswa</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                </tr>
-                <tr>
-                    <td style="padding-left: 24px;">DPP Cama 2026/2027</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                </tr>
-                <tr>
-                    <td style="padding-left: 24px;">Bunga Bank</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                </tr>
-
-                <!-- REKAP TOTAL PENERIMAAN -->
-                <tr class="total-row">
-                    <td>TOTAL PENERIMAAN UANG TUNAI</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                </tr>
-
-                <!-- PENGELUARAN UANG TUNAI  -->
-                <tr class="category-header-row">
-                    <td colspan="9">Pengeluaran Uang Tunai (Cash-Out)</td>
-                </tr>
-                <tr>
-                    <td style="padding-left: 24px;">Pembayaran Hutang Dagang</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                </tr>
-                <tr>
-                    <td style="padding-left: 24px;">Biaya Lain-Lain</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                </tr>
-
-                <!-- REKAP TOTAL PENGELUARAN -->
-                <tr class="total-row">
-                    <td>TOTAL PENGELUARAN UANG TUNAI</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                </tr>
-
-                <!-- SALDO AKHIR -->
+                @foreach([
+                    'CASH_IN' => 'Penerimaan Uang Tunai (Cash-In)',
+                    'CASH_OUT' => 'Pengeluaran Uang Tunai (Cash-Out)'
+                ] as $category => $categoryLabel)
+                    <tr class="category-header-row">
+                        <td colspan="9">{{ $categoryLabel }}</td>
+                    </tr>
+                    @forelse($items[$category] as $item)
+                        <tr>
+                            <td>
+                                <span class="coa-code">{{ $item['kode_akun'] }}{{ $item['nama_akun'] ? ' - '.$item['nama_akun'] : '' }}</span>
+                                {{ $item['nama_deskripsi'] }}
+                            </td>
+                            @for($week = 0; $week < 4; $week++)
+                                <td class="amount-cell">
+                                    <a class="amount-link" title="Buka anggaran {{ $item['nama_deskripsi'] }} · Minggu {{ $week + 1 }}"
+                                       href="{{ route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan]) }}">
+                                        Rp{{ number_format($item['plan'][$week], 0, ',', '.') }}
+                                    </a>
+                                </td>
+                                <td class="amount-cell">
+                                    <a class="amount-link" title="Lihat transaksi {{ $item['nama_deskripsi'] }} · Minggu {{ $week + 1 }}"
+                                       href="{{ route('laporan.rab.detail', ['tahun' => $tahun, 'bulan' => $bulan, 'id_deskripsi' => $item['id_deskripsi'], 'minggu' => $week + 1]) }}">
+                                        Rp{{ number_format($item['actual'][$week], 0, ',', '.') }}
+                                    </a>
+                                </td>
+                            @endfor
+                        </tr>
+                    @empty
+                        <tr><td colspan="9" class="empty-row">Belum ada pos anggaran untuk kategori ini.</td></tr>
+                    @endforelse
+                    <tr class="total-row">
+                        <td>{{ $category === 'CASH_IN' ? 'TOTAL PENERIMAAN UANG TUNAI' : 'TOTAL PENGELUARAN UANG TUNAI' }}</td>
+                        @for($week = 0; $week < 4; $week++)
+                            <td class="amount-cell">
+                                <a class="amount-link" href="{{ route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan]) }}">
+                                    Rp{{ number_format($totals[$category]['plan'][$week], 0, ',', '.') }}
+                                </a>
+                            </td>
+                            <td class="amount-cell">
+                                <a class="amount-link" href="{{ route('laporan.rab.detail', ['tahun' => $tahun, 'bulan' => $bulan, 'kategori' => $category, 'minggu' => $week + 1]) }}">
+                                    Rp{{ number_format($totals[$category]['actual'][$week], 0, ',', '.') }}
+                                </a>
+                            </td>
+                        @endfor
+                    </tr>
+                @endforeach
                 <tr class="saldo-akhir-row">
-                    <td>SALDO AKHIR</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
-                    <td style="text-align: right;">Rp0</td>
+                    <td>SALDO AKHIR (KUMULATIF)</td>
+                    @for($week = 0; $week < 4; $week++)
+                        <td class="amount-cell">
+                            <a class="amount-link" href="{{ route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan]) }}">
+                                Rp{{ number_format($endingBalance['plan'][$week], 0, ',', '.') }}
+                            </a>
+                        </td>
+                        <td class="amount-cell">
+                            <a class="amount-link" href="{{ route('laporan.rab.detail', ['tahun' => $tahun, 'bulan' => $bulan, 'minggu' => $week + 1]) }}">
+                                Rp{{ number_format($endingBalance['actual'][$week], 0, ',', '.') }}
+                            </a>
+                        </td>
+                    @endfor
                 </tr>
             </tbody>
         </table>
     </div>
+    <p class="table-note">Batas minggu: tanggal 1-9, 10-16, 17-23, dan 24 sampai akhir bulan. Saldo akhir adalah saldo berjalan dari penerimaan dikurangi pengeluaran pada periode laporan.</p>
 </div>
 @endsection
