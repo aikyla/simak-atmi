@@ -11,7 +11,9 @@ use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
@@ -304,6 +306,89 @@ class TransaksiTest extends TestCase
         ]);
     }
 
+    public function test_cash_and_bank_books_show_filtered_transactions_and_dynamic_balances(): void
+    {
+        $this->createLedgerTransaction($this->bankAccount, $this->revenueAccount, 'income', 1000, 'Saldo sebelumnya', '2026-08-31');
+        $income = $this->createLedgerTransaction($this->bankAccount, $this->revenueAccount, 'income', 500, 'Pembayaran mahasiswa', '2026-09-02');
+        $this->createLedgerTransaction($this->bankAccount, $this->expenseAccount, 'expense', 200, 'Biaya operasional', '2026-09-04');
+        $this->createLedgerTransaction($this->bankAccounts[1], $this->revenueAccount, 'income', 700, 'Transaksi bank lain', '2026-09-05');
+        $this->createLedgerTransaction($this->bankAccount, $this->revenueAccount, 'income', 50, 'Pembayaran vendor', '2026-09-06');
+
+        $url = route('buku-kas.index', [
+            'account' => $this->bankAccount->id_coa,
+            'month' => 9,
+            'year' => 2026,
+        ]);
+        $this->get($url)
+            ->assertOk()
+            ->assertSee('BCA Beasiswa (8731323232)')
+            ->assertSee('Bank Niaga IDR')
+            ->assertSee('TRX-'.str_pad((string) $income->id_transaksi, 6, '0', STR_PAD_LEFT))
+            ->assertSee('Rp 1.000')
+            ->assertSee('Rp 550')
+            ->assertSee('Rp 200')
+            ->assertSee('Rp 1.350')
+            ->assertSee('Pembayaran mahasiswa')
+            ->assertSee('Biaya operasional')
+            ->assertSee('Pembayaran vendor')
+            ->assertDontSee('Transaksi bank lain')
+            ->assertDontSee('Saldo sebelumnya');
+
+        $this->get($url.'&q='.urlencode('Pembayaran'))
+            ->assertOk()
+            ->assertSee('Pembayaran mahasiswa')
+            ->assertSee('Pembayaran vendor')
+            ->assertSee('style="text-align: right; font-weight: 700;">Rp 1.350</td>', false)
+            ->assertDontSee('Biaya operasional');
+
+        $this->get(route('buku-kas.print', [
+            'account' => $this->bankAccount->id_coa,
+            'month' => 9,
+            'year' => 2026,
+        ]))
+            ->assertOk()
+            ->assertSee('window.print()', false)
+            ->assertSee('Biaya operasional');
+
+        $excel = $this->get(route('buku-kas.export', [
+            'account' => $this->bankAccount->id_coa,
+            'month' => 9,
+            'year' => 2026,
+        ]));
+        $excel->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->assertHeader('content-disposition');
+        $excelContent = $excel->streamedContent();
+        $this->assertSame('PK', substr($excelContent, 0, 2));
+        $path = tempnam(sys_get_temp_dir(), 'buku-kas-test-');
+        file_put_contents($path, $excelContent);
+        try {
+            $exportedSpreadsheet = IOFactory::load($path);
+            $exportedSheet = $exportedSpreadsheet->getActiveSheet();
+            $this->assertNotNull($exportedSheet->getTableByName('BukuKasBank'));
+            $this->assertSame(
+                Border::BORDER_THIN,
+                $exportedSheet->getStyle('A9')->getBorders()->getTop()->getBorderStyle()
+            );
+            $this->assertSame(1000.0, $exportedSheet->getCell('B3')->getValue());
+            $exportedSpreadsheet->disconnectWorksheets();
+
+            $emptyBookExcel = $this->get(route('buku-kas.export', [
+                'account' => $this->bankAccounts[2]->id_coa,
+                'month' => 9,
+                'year' => 2026,
+            ]));
+            file_put_contents($path, $emptyBookExcel->streamedContent());
+            $emptyBookSpreadsheet = IOFactory::load($path);
+            $this->assertSame(0.0, $emptyBookSpreadsheet->getActiveSheet()->getCell('B3')->getValue());
+            $emptyBookSpreadsheet->disconnectWorksheets();
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+    }
+
     private function createAccount(string $code, string $name, ?int $parentId = null): ChartOfAccount
     {
         return ChartOfAccount::create([
@@ -313,5 +398,36 @@ class TransaksiTest extends TestCase
             'tipe_akun' => str_starts_with($code, '4') ? 'REVENUE' : 'ASSET',
             'normal_balance' => str_starts_with($code, '4') ? 'CREDIT' : 'DEBIT',
         ]);
+    }
+
+    private function createLedgerTransaction(
+        ChartOfAccount $source,
+        ChartOfAccount $counterpart,
+        string $type,
+        int $amount,
+        string $description,
+        string $date
+    ): Transaksi {
+        $transaction = Transaksi::create([
+            'tgl_transaksi' => $date,
+            'sumber_dana' => $source->id_coa === $this->cashAccount->id_coa ? 'kas' : 'bank',
+            'id_sumber_coa' => $source->id_coa,
+            'deskripsi' => $description,
+            'created_by' => $this->user->id_user,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $source->id_coa,
+            'debit' => $type === 'income' ? $amount : 0,
+            'kredit' => $type === 'expense' ? $amount : 0,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $counterpart->id_coa,
+            'debit' => $type === 'expense' ? $amount : 0,
+            'kredit' => $type === 'income' ? $amount : 0,
+        ]);
+
+        return $transaction;
     }
 }
