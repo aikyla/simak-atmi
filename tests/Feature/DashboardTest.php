@@ -1,0 +1,230 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Budget;
+use App\Models\ChartOfAccount;
+use App\Models\DetailTransaksi;
+use App\Models\MasterDeskripsi;
+use App\Models\Transaksi;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class DashboardTest extends TestCase
+{
+    private User $user;
+
+    private ChartOfAccount $cashAccount;
+
+    private ChartOfAccount $bankAccount;
+
+    private ChartOfAccount $revenueAccount;
+
+    private ChartOfAccount $expenseAccount;
+
+    private MasterDeskripsi $incomeItem;
+
+    private MasterDeskripsi $expenseItem;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow(Carbon::create(2026, 9, 18));
+
+        Schema::dropIfExists('activity_logs');
+        Schema::dropIfExists('detail_transaksi');
+        Schema::dropIfExists('transaksi');
+        Schema::dropIfExists('budgets');
+        Schema::dropIfExists('simak_migration_objects');
+        Schema::dropIfExists('master_deskripsi');
+        Schema::dropIfExists('coa');
+        Schema::dropIfExists('users');
+
+        Schema::create('users', function (Blueprint $table) {
+            $table->id('id_user');
+            $table->string('nama');
+            $table->string('username')->unique();
+            $table->string('sandi');
+            $table->string('peran');
+            $table->timestamps();
+        });
+        Schema::create('coa', function (Blueprint $table) {
+            $table->id('id_coa');
+            $table->string('kode_akun')->unique();
+            $table->string('nama_akun');
+            $table->unsignedBigInteger('id_ortu')->nullable();
+            $table->string('tipe_akun');
+            $table->string('normal_balance');
+            $table->timestamps();
+        });
+        Schema::create('master_deskripsi', function (Blueprint $table) {
+            $table->id('id_deskripsi');
+            $table->unsignedBigInteger('id_coa')->nullable();
+            $table->string('nama_deskripsi');
+            $table->enum('kategori', ['CASH_IN', 'CASH_OUT']);
+            $table->integer('urutan')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('budgets', function (Blueprint $table) {
+            $table->id('id_budget');
+            $table->unsignedBigInteger('id_deskripsi');
+            $table->string('tahun', 4);
+            $table->tinyInteger('bulan');
+            $table->decimal('minggu_1', 15, 2)->default(0);
+            $table->decimal('minggu_2', 15, 2)->default(0);
+            $table->decimal('minggu_3', 15, 2)->default(0);
+            $table->decimal('minggu_4', 15, 2)->default(0);
+            $table->decimal('total_anggaran', 15, 2)->default(0);
+            $table->unsignedBigInteger('created_by')->nullable();
+            $table->timestamps();
+        });
+
+        $migration = require database_path('migrations/2026_09_28_000000_create_transaksi_tables.php');
+        $migration->up();
+
+        $this->user = User::create([
+            'nama' => 'Dashboard Test',
+            'username' => 'dashboard-test',
+            'sandi' => 'test',
+            'peran' => 'Admin',
+        ]);
+        $this->actingAs($this->user);
+
+        $cashParent = $this->createAccount('1.110.200', 'Kas');
+        $bankParent = $this->createAccount('1.120.200', 'Bank');
+        $revenueParent = $this->createAccount('4.100.000', 'Pendapatan');
+        $expenseParent = $this->createAccount('5.100.000', 'Beban');
+        $this->cashAccount = $this->createAccount('1.110.210', 'Kas Utama', $cashParent->id_coa);
+        $this->bankAccount = $this->createAccount('1.120.210', 'Bank Utama', $bankParent->id_coa);
+        $this->revenueAccount = $this->createAccount('4.100.010', 'Pendapatan Kuliah', $revenueParent->id_coa);
+        $this->expenseAccount = $this->createAccount('5.100.010', 'Beban Operasional', $expenseParent->id_coa);
+        $this->incomeItem = MasterDeskripsi::create([
+            'id_coa' => $this->revenueAccount->id_coa,
+            'nama_deskripsi' => 'Penerimaan Kuliah',
+            'kategori' => 'CASH_IN',
+            'urutan' => 1,
+        ]);
+        $this->expenseItem = MasterDeskripsi::create([
+            'id_coa' => $this->expenseAccount->id_coa,
+            'nama_deskripsi' => 'Beban Operasional',
+            'kategori' => 'CASH_OUT',
+            'urutan' => 2,
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_dashboard_displays_current_month_metrics_latest_transactions_and_rab_chart_data(): void
+    {
+        Budget::create([
+            'id_deskripsi' => $this->incomeItem->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 1000,
+            'minggu_2' => 1000,
+            'minggu_3' => 1000,
+            'minggu_4' => 1000,
+        ]);
+        Budget::create([
+            'id_deskripsi' => $this->expenseItem->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 500,
+            'minggu_2' => 500,
+            'minggu_3' => 500,
+            'minggu_4' => 500,
+        ]);
+
+        $this->recordTransaction('2026-08-31', $this->cashAccount, $this->incomeItem, 'income', 100, 'Saldo awal kas');
+        $this->recordTransaction('2026-09-01', $this->cashAccount, $this->incomeItem, 'income', 1000, 'Pendapatan kas');
+        $this->recordTransaction('2026-09-05', $this->cashAccount, $this->expenseItem, 'expense', 300, 'Pengeluaran kas');
+        $this->recordTransaction('2026-09-10', $this->bankAccount, $this->incomeItem, 'income', 2000, 'Pendapatan bank');
+        $this->recordTransaction('2026-09-15', $this->bankAccount, $this->expenseItem, 'expense', 500, 'Pengeluaran bank');
+
+        $response = $this->get(route('dashboard'));
+
+        $response->assertOk()
+            ->assertViewHas('monthName', 'September')
+            ->assertViewHas('income', 3000.0)
+            ->assertViewHas('expense', 800.0)
+            ->assertViewHas('cashBalance', 800.0)
+            ->assertViewHas('bankBalance', 1500.0)
+            ->assertViewHas('totalBalance', 2300.0)
+            ->assertViewHas('budgetAbsorption', 40)
+            ->assertViewHas('budgetRealizedExpense', 800.0)
+            ->assertViewHas('incomeCompact', 'Rp3rb')
+            ->assertViewHas('expenseCompact', 'Rp800')
+            ->assertViewHas('totalBalanceCompact', 'Rp2,3rb')
+            ->assertViewHas('monthlyTransactionCount', 4)
+            ->assertViewHas('chartPlan', [500.0, 500.0, 500.0, 500.0])
+            ->assertViewHas('chartActual', [300.0, 500.0, 0.0, 0.0])
+            ->assertSee('Total Realisasi Pendapatan (September)')
+            ->assertSee('Pendapatan bank')
+            ->assertSee('Rp3.000');
+    }
+
+    public function test_latest_transactions_are_empty_when_current_month_has_no_transactions(): void
+    {
+        $this->recordTransaction('2026-09-30', $this->cashAccount, $this->incomeItem, 'income', 1000, 'Transaksi bulan lalu');
+        Carbon::setTestNow(Carbon::create(2026, 10, 6));
+
+        $response = $this->get(route('dashboard'));
+
+        $response->assertOk()
+            ->assertViewHas('monthName', 'Oktober')
+            ->assertViewHas('latestTransactions', fn ($transactions) => $transactions->isEmpty())
+            ->assertViewHas('monthlyTransactionCount', 0)
+            ->assertDontSee('Transaksi bulan lalu')
+            ->assertSee('Belum ada transaksi.')
+            ->assertSee('Menampilkan 0 dari 0 transaksi bulan ini');
+    }
+
+    private function createAccount(string $code, string $name, ?int $parentId = null): ChartOfAccount
+    {
+        return ChartOfAccount::create([
+            'kode_akun' => $code,
+            'nama_akun' => $name,
+            'id_ortu' => $parentId,
+            'tipe_akun' => str_starts_with($code, '4') ? 'REVENUE' : 'ASSET',
+            'normal_balance' => str_starts_with($code, '4') ? 'CREDIT' : 'DEBIT',
+        ]);
+    }
+
+    private function recordTransaction(
+        string $date,
+        ChartOfAccount $source,
+        MasterDeskripsi $item,
+        string $type,
+        int $amount,
+        string $description
+    ): void {
+        $transaction = Transaksi::create([
+            'tgl_transaksi' => $date,
+            'sumber_dana' => $source->id_coa === $this->cashAccount->id_coa ? 'kas' : 'bank',
+            'id_sumber_coa' => $source->id_coa,
+            'id_deskripsi' => $item->id_deskripsi,
+            'deskripsi' => $description,
+            'created_by' => $this->user->id_user,
+        ]);
+        $isIncome = $type === 'income';
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $source->id_coa,
+            'debit' => $isIncome ? $amount : 0,
+            'kredit' => $isIncome ? 0 : $amount,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $isIncome ? $this->revenueAccount->id_coa : $this->expenseAccount->id_coa,
+            'debit' => $isIncome ? 0 : $amount,
+            'kredit' => $isIncome ? $amount : 0,
+        ]);
+    }
+}

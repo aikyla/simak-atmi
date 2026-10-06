@@ -5,6 +5,7 @@ use App\Http\Controllers\AnggaranController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BukuKasController;
 use App\Http\Controllers\CoaController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LabaRugiController;
 use App\Http\Controllers\LaporanRabController;
 use App\Http\Controllers\NeracaController;
@@ -18,9 +19,7 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/dashboard', function () {
-        return view('dashboard');
-    })->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::resource('/coa', CoaController::class)->except(['create', 'show', 'edit']);
 
