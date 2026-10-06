@@ -18,26 +18,31 @@
 
     /* TAB PILIHAN KAS & BANK */
     .sumber-dana-grid {
-        display: flex;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
         gap: 12px;
         margin-bottom: 24px;
-        flex-wrap: wrap;
     }
 
     .btn-sumber-dana {
         background: #FFFFFF;
         border: 1px solid #D1D5DB;
         border-radius: 12px;
-        padding: 10px 24px;
+        padding: 12px 16px;
         font-size: 13.5px;
         font-weight: 700;
         color: #374151;
         cursor: pointer;
         box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.08);
         transition: all 0.2s ease;
-        flex: 1;
-        min-width: 120px;
+        min-width: 0;
+        min-height: 58px;
         text-align: center;
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow-wrap: anywhere;
     }
 
     .btn-sumber-dana:hover {
@@ -248,82 +253,113 @@
         padding: 0 8px;
         color: #000000;
     }
+
+    .pagination-links { margin-top: 16px; }
+    .search-submit {
+        border: 0;
+        border-radius: 10px;
+        background: #074768;
+        color: #fff;
+        font-weight: 700;
+        padding: 10px 16px;
+        cursor: pointer;
+    }
+    .summary-table td { padding: 5px 0; }
+    .summary-table td.label { width: 190px; }
+    .empty-state { text-align: center; color: #6B7280; padding: 28px !important; }
+    @media print {
+        .layout-sidebar, .sidebar, header, nav, .header-section, .action-export-row, .filter-bar,
+        .pagination-container, .pagination-links { display: none !important; }
+        .buku-card { border: 0; box-shadow: none; padding: 0; }
+        body { background: #fff !important; }
+    }
 </style>
 
-<!-- HEADER PAGE -->
 <div class="header-section">
     <h1 class="page-title">Buku Kas & Bank</h1>
-
-    <!-- OPSI BUKU KAS & 5 BUKU BANK -->
     <div class="sumber-dana-grid">
-        <button class="btn-sumber-dana active" onclick="switchSumberDana(this, 'Buku Kas')">Buku Kas</button>
-        <button class="btn-sumber-dana" onclick="switchSumberDana(this, 'Bank BCA Yayasan')">Bank 1</button>
-        <button class="btn-sumber-dana" onclick="switchSumberDana(this, 'Bank BCA Yayasan 2')">Bank 2</button>
-        <button class="btn-sumber-dana" onclick="switchSumberDana(this, 'Bank BCA Rawamangun')">Bank 3</button>
-        <button class="btn-sumber-dana" onclick="switchSumberDana(this, 'Bank Mandiri ATMI')">Bank 4</button>
-        <button class="btn-sumber-dana" onclick="switchSumberDana(this, 'Bank BNI ATMI')">Bank 5</button>
+        @foreach (collect([['key' => 'cash', 'name' => 'Buku Kas']])->concat(
+            $bankAccounts->map(fn ($bank) => [
+                'key' => (string) $bank->id_coa,
+                'name' => preg_replace('/\s*\([^)]*\d[^)]*\)/u', '', $bank->nama_akun),
+            ])
+        ) as $book)
+            <a class="btn-sumber-dana {{ $accountKey === $book['key'] ? 'active' : '' }}"
+               href="{{ route('buku-kas.index', ['account' => $book['key'], 'month' => $month, 'year' => $year, 'q' => $search ?: null]) }}"
+               @if ($accountKey === $book['key']) aria-current="page" @endif>
+                {{ $book['name'] }}
+            </a>
+        @endforeach
     </div>
 </div>
 
-    <!-- TOMBOL CETAK PDF & EKSPOR EXCEL -->
-    <div class="action-export-row">
-        <button class="btn-cetak-pdf"><i class="fa-solid fa-file-pdf"></i> Cetak PDF</button>
-        <button class="btn-ekspor-excel"><i class="fa-solid fa-file-excel"></i> Ekspor Excel</button>
-    </div>
+<div class="action-export-row">
+    <a class="btn-cetak-pdf" href="{{ route('buku-kas.print', request()->query()) }}" target="_blank" rel="noopener">
+        <i class="fa-solid fa-file-pdf"></i> Cetak PDF
+    </a>
+    <a class="btn-ekspor-excel" href="{{ route('buku-kas.export', request()->query()) }}">
+        <i class="fa-solid fa-file-excel"></i> Ekspor Excel
+    </a>
+</div>
 
-<!-- CARD CONTAINING DATA BUKU KAS / BANK -->
 <div class="buku-card">
-    <!-- FILTER BAR -->
-    <div class="filter-bar">
-        <select class="periode-select">
-            <option value="2026-09" selected>September 2026</option>
-            <option value="2026-08">Agustus 2026</option>
-            <option value="2026-07">Juli 2026</option>
+    <form class="filter-bar" method="GET" action="{{ route('buku-kas.index') }}">
+        <input type="hidden" name="account" value="{{ $accountKey }}">
+        <select class="periode-select" name="month" aria-label="Bulan" onchange="this.form.submit()">
+            @foreach (range(1, 12) as $monthOption)
+                <option value="{{ $monthOption }}" @selected($month === $monthOption)>
+                    {{ $monthNames[$monthOption] }}
+                </option>
+            @endforeach
         </select>
-
+        <select class="periode-select" name="year" aria-label="Tahun" onchange="this.form.submit()">
+            @foreach ($years as $yearOption)
+                <option value="{{ $yearOption }}" @selected($year === $yearOption)>{{ $yearOption }}</option>
+            @endforeach
+        </select>
         <div class="search-box">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" class="search-input" placeholder="Cari deskripsi/no. ref">
+            <input type="search" name="q" value="{{ $search }}" class="search-input" placeholder="Cari deskripsi/no. ref">
         </div>
-    </div>
+        <button type="submit" class="search-submit">Cari</button>
+    </form>
 
-    <!-- INFORMASI REKENING -->
     <div class="info-rekening-box">
         <h3 class="info-rekening-title">INFORMASI REKENING</h3>
-        <table class="info-table">
+        <table class="info-table summary-table">
             <tr>
                 <td class="label">Rekening</td>
                 <td style="width: 15px;">:</td>
-                <td id="infoRekeningNama" style="font-weight: 700;">Buku Kas Utama</td>
+                <td style="font-weight: 700;">{{ $account->nama_akun }}</td>
             </tr>
             <tr>
                 <td class="label">Saldo Awal</td>
                 <td>:</td>
-                <td>Rp 50.000.000</td>
+                <td>Rp {{ number_format($openingBalance, 0, ',', '.') }}</td>
             </tr>
             <tr>
                 <td class="label">Total Uang Masuk</td>
                 <td>:</td>
-                <td style="color: #059669; font-weight: 600;">Rp 120.000.000</td>
+                <td style="color: #059669; font-weight: 600;">Rp {{ number_format($totalIncome, 0, ',', '.') }}</td>
             </tr>
             <tr>
                 <td class="label">Total Uang Keluar</td>
                 <td>:</td>
-                <td style="color: #DC2626; font-weight: 600;">Rp 45.000.000</td>
+                <td style="color: #DC2626; font-weight: 600;">Rp {{ number_format($totalExpense, 0, ',', '.') }}</td>
             </tr>
             <tr>
                 <td class="label">Saldo saat ini</td>
                 <td>:</td>
-                <td style="font-weight: 800; font-size: 15px; color: #000000;">Rp 125.000.000</td>
+                <td style="font-weight: 800; font-size: 15px; color: #000000;">Rp {{ number_format($currentBalance, 0, ',', '.') }}</td>
             </tr>
         </table>
     </div>
 
-    <!-- TABEL DATA BUKU KAS & BANK -->
     <div class="table-container">
         <table class="buku-table">
             <thead>
                 <tr>
+                    <th style="width: 125px;">No. Ref</th>
                     <th style="width: 150px;">Tanggal</th>
                     <th style="width: 120px;">Kode COA</th>
                     <th>Deskripsi Transaksi</th>
@@ -333,60 +369,26 @@
                 </tr>
             </thead>
             <tbody>
-                <tr>
-                    <td style="text-align: center;">01 September 2026</td>
-                    <td style="text-align: center; font-weight: 600;">4.101.100</td>
-                    <td>Pembayaran SPP Mahasiswa TA 2026/2027</td>
-                    <td style="text-align: right;">Rp 25.000.000</td>
-                    <td style="text-align: center;">-</td>
-                    <td style="text-align: right; font-weight: 700;">Rp 75.000.000</td>
-                </tr>
-                <tr>
-                    <td style="text-align: center;">05 September 2026</td>
-                    <td style="text-align: center; font-weight: 600;">5.100.110</td>
-                    <td>Pembayaran Hutang Dagang ATMI Cikarang</td>
-                    <td style="text-align: center;">-</td>
-                    <td style="text-align: right;">Rp 15.000.000</td>
-                    <td style="text-align: right; font-weight: 700;">Rp 60.000.000</td>
-                </tr>
-                <tr>
-                    <td style="text-align: center;">12 September 2026</td>
-                    <td style="text-align: center; font-weight: 600;">4.200.100</td>
-                    <td>Penerimaan Invoice Training Center</td>
-                    <td style="text-align: right;">Rp 95.000.000</td>
-                    <td style="text-align: center;">-</td>
-                    <td style="text-align: right; font-weight: 700;">Rp 155.000.000</td>
-                </tr>
-                <tr>
-                    <td style="text-align: center;">18 September 2026</td>
-                    <td style="text-align: center; font-weight: 600;">5.200.150</td>
-                    <td>Pembayaran Gaji Karyawan Bulan September</td>
-                    <td style="text-align: center;">-</td>
-                    <td style="text-align: right;">Rp 30.000.000</td>
-                    <td style="text-align: right; font-weight: 700;">Rp 125.000.000</td>
-                </tr>
+                @forelse ($transactions as $transaction)
+                    <tr>
+                        <td style="text-align: center;">{{ $transaction->reference }}</td>
+                        <td style="text-align: center;">{{ $transaction->date }}</td>
+                        <td style="text-align: center; font-weight: 600;">{{ $transaction->counterpartCode }}</td>
+                        <td>{{ $transaction->description }}</td>
+                        <td style="text-align: right;">{{ $transaction->debit ? 'Rp '.number_format($transaction->debit, 0, ',', '.') : '-' }}</td>
+                        <td style="text-align: right;">{{ $transaction->credit ? 'Rp '.number_format($transaction->credit, 0, ',', '.') : '-' }}</td>
+                        <td style="text-align: right; font-weight: 700;">Rp {{ number_format($transaction->balance, 0, ',', '.') }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="7" class="empty-state">Tidak ada transaksi untuk periode dan pencarian ini.</td></tr>
+                @endforelse
             </tbody>
         </table>
     </div>
 
-    <!-- PAGINASI TABLE -->
     <div class="pagination-container">
-        <div>Menampilkan 1 - 4 dari 4 halaman</div>
-        <div class="pagination-controls">
-            <button class="btn-page"><i class="fa-solid fa-chevron-left"></i></button>
-            <span class="page-number">1</span>
-            <button class="btn-page"><i class="fa-solid fa-chevron-right"></i></button>
-        </div>
+        <div>Menampilkan {{ $transactions->firstItem() ?? 0 }} - {{ $transactions->lastItem() ?? 0 }} dari {{ $transactions->total() }} transaksi</div>
     </div>
+    <div class="pagination-links">{{ $transactions->links() }}</div>
 </div>
-
-<script>
-    function switchSumberDana(element, name) {
-        document.querySelectorAll('.btn-sumber-dana').forEach(btn => btn.classList.remove('active'));
-        
-        element.classList.add('active');
-
-        document.getElementById('infoRekeningNama').innerText = name;
-    }
-</script>
 @endsection
