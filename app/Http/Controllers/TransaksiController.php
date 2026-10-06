@@ -318,7 +318,11 @@ class TransaksiController extends Controller
 
     private function saveRows(array $rows, Request $request): void
     {
-        DB::transaction(function () use ($rows, $request) {
+        $budgetNames = MasterDeskripsi::query()
+            ->whereIn('id_deskripsi', collect($rows)->pluck('id_deskripsi')->filter()->unique())
+            ->pluck('nama_deskripsi', 'id_deskripsi');
+
+        DB::transaction(function () use ($rows, $request, $budgetNames) {
             foreach ($rows as $row) {
                 $amount = $row['amount'];
                 $sourceIsDebit = $row['type'] === 'income';
@@ -347,11 +351,29 @@ class TransaksiController extends Controller
                 ActivityLog::create([
                     'id_user' => Auth::id(),
                     'tipe_aktivitas' => 'create',
-                    'deskripsi' => "Membuat transaksi #{$transaksi->id_transaksi}: {$transaksi->deskripsi}",
+                    'deskripsi' => $this->activityDescription(
+                        $row,
+                        $budgetNames->get($row['id_deskripsi'])
+                    ),
                     'ip_address' => $request->ip(),
                 ]);
             }
         });
+    }
+
+    private function activityDescription(array $row, ?string $budgetName): string
+    {
+        $type = $row['type'] === 'income' ? 'Uang masuk' : 'Uang keluar';
+        $fund = $row['fund_type'] === 'cash' ? 'Kas' : 'Bank';
+        $note = trim($row['description']);
+        $purpose = $budgetName ?: $note;
+        $additionalNote = $budgetName && mb_strtolower($note) !== mb_strtolower($budgetName)
+            ? " — Catatan: {$note}"
+            : '';
+        $amount = number_format($row['amount'], 0, ',', '.');
+        $date = date('d/m/Y', strtotime($row['transaction_date']));
+
+        return "{$type} • {$fund} • {$purpose}{$additionalNote} • Rp {$amount} • {$date}";
     }
 
     private function counterpartAccounts()
