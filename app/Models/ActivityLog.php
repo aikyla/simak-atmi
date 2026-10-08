@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Auth;
 
 class ActivityLog extends Model
 {
@@ -21,6 +22,16 @@ class ActivityLog extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_user', 'id_user');
+    }
+
+    public static function record(string $type, string $description): self
+    {
+        return static::create([
+            'id_user' => Auth::id(),
+            'tipe_aktivitas' => $type,
+            'deskripsi' => $description,
+            'ip_address' => request()->ip(),
+        ]);
     }
 
     public function getActionLabelAttribute(): string

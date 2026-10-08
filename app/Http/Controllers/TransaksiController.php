@@ -7,11 +7,13 @@ use App\Models\ChartOfAccount;
 use App\Models\DetailTransaksi;
 use App\Models\MasterDeskripsi;
 use App\Models\Transaksi;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Reader\Exception as SpreadsheetReaderException;
 use PhpOffice\PhpSpreadsheet\Shared\Date as SpreadsheetDate;
@@ -71,23 +73,21 @@ class TransaksiController extends Controller
         }
 
         try {
-            $reader = IOFactory::createReaderForFile($request->file('file')->getRealPath());
-            $reader->setReadDataOnly(true);
-            $worksheetsInfo = $reader->listWorksheetInfo($request->file('file')->getRealPath());
-            $worksheetInfo = $worksheetsInfo[0] ?? null;
-            if (
-                count($worksheetsInfo) !== 1
-                ||
-                ! $worksheetInfo
-                || $worksheetInfo['totalRows'] > 101
-                || $worksheetInfo['totalColumns'] > 8
-            ) {
+            $filePath = $request->file('file')->getRealPath();
+            $spreadsheet = IOFactory::load($filePath);
+            $worksheetCount = $spreadsheet->getSheetCount();
+            $sheet = $spreadsheet->getActiveSheet();
+            $totalRows = $sheet->getHighestDataRow();
+            $highestColumn = $sheet->getHighestDataColumn();
+            $totalColumns = $highestColumn ? Coordinate::columnIndexFromString($highestColumn) : 0;
+
+            if ($worksheetCount !== 1 || $totalRows > 101 || $totalColumns > 8) {
                 throw ValidationException::withMessages([
                     'file' => 'File hanya boleh berisi maksimal 100 baris transaksi dan 8 kolom.',
                 ]);
             }
-            $spreadsheet = $reader->load($request->file('file')->getRealPath());
-            $sheetRows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+
+            $sheetRows = $sheet->toArray(null, true, true, false);
         } catch (ValidationException $exception) {
             throw $exception;
         } catch (SpreadsheetReaderException $exception) {
