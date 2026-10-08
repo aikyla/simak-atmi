@@ -271,7 +271,7 @@
 
         <div class="search-box-log">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="search" name="search" class="search-input-log" value="{{ $filters['search'] ?? '' }}" placeholder="Cari pengguna atau aktivitas..." aria-label="Cari pengguna atau aktivitas">
+            <input id="activity-log-search" type="search" name="search" class="search-input-log" value="{{ $filters['search'] ?? '' }}" placeholder="Cari pengguna atau aktivitas..." aria-label="Cari pengguna atau aktivitas">
         </div>
     </form>
 
@@ -289,8 +289,8 @@
             <tbody>
                 @forelse ($activities as $activity)
                     <tr>
-                        <td style="font-weight: 600; color: #4B5563;" title="{{ $activity->created_at->toIso8601String() }}">
-                            {{ $activity->created_at->format('d/m/Y H:i:s') }}
+                        <td style="font-weight: 600; color: #4B5563;" title="{{ $activity->created_at->utc()->toIso8601String() }} UTC">
+                            {{ $activity->created_at->timezone('Asia/Jakarta')->format('d/m/Y H:i:s') }}
                         </td>
                         <td style="font-weight: 700;">{{ $activity->user?->nama ?? 'Pengguna tidak diketahui' }}</td>
                         <td><span class="role-badge-table">{{ $activity->user?->peran ?: '—' }}</span></td>
@@ -331,4 +331,11 @@
         </div>
     </div>
 </div>
+<script>
+    document.getElementById('activity-log-search').addEventListener('search', function () {
+        if (!this.value.trim()) {
+            this.form.requestSubmit();
+        }
+    });
+</script>
 @endsection

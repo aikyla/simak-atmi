@@ -7,11 +7,13 @@ use App\Models\ChartOfAccount;
 use App\Models\DetailTransaksi;
 use App\Models\MasterDeskripsi;
 use App\Models\Transaksi;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Reader\Exception as SpreadsheetReaderException;
 use PhpOffice\PhpSpreadsheet\Shared\Date as SpreadsheetDate;
@@ -71,23 +73,21 @@ class TransaksiController extends Controller
         }
 
         try {
-            $reader = IOFactory::createReaderForFile($request->file('file')->getRealPath());
-            $reader->setReadDataOnly(true);
-            $worksheetsInfo = $reader->listWorksheetInfo($request->file('file')->getRealPath());
-            $worksheetInfo = $worksheetsInfo[0] ?? null;
-            if (
-                count($worksheetsInfo) !== 1
-                ||
-                ! $worksheetInfo
-                || $worksheetInfo['totalRows'] > 101
-                || $worksheetInfo['totalColumns'] > 8
-            ) {
+            $filePath = $request->file('file')->getRealPath();
+            $spreadsheet = IOFactory::load($filePath);
+            $worksheetCount = $spreadsheet->getSheetCount();
+            $sheet = $spreadsheet->getActiveSheet();
+            $totalRows = $sheet->getHighestDataRow();
+            $highestColumn = $sheet->getHighestDataColumn();
+            $totalColumns = $highestColumn ? Coordinate::columnIndexFromString($highestColumn) : 0;
+
+            if ($worksheetCount !== 1 || $totalRows > 101 || $totalColumns > 8) {
                 throw ValidationException::withMessages([
                     'file' => 'File hanya boleh berisi maksimal 100 baris transaksi dan 8 kolom.',
                 ]);
             }
-            $spreadsheet = $reader->load($request->file('file')->getRealPath());
-            $sheetRows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+
+            $sheetRows = $sheet->toArray(null, true, true, false);
         } catch (ValidationException $exception) {
             throw $exception;
         } catch (SpreadsheetReaderException $exception) {
@@ -318,7 +318,11 @@ class TransaksiController extends Controller
 
     private function saveRows(array $rows, Request $request): void
     {
-        DB::transaction(function () use ($rows, $request) {
+        $budgetNames = MasterDeskripsi::query()
+            ->whereIn('id_deskripsi', collect($rows)->pluck('id_deskripsi')->filter()->unique())
+            ->pluck('nama_deskripsi', 'id_deskripsi');
+
+        DB::transaction(function () use ($rows, $request, $budgetNames) {
             foreach ($rows as $row) {
                 $amount = $row['amount'];
                 $sourceIsDebit = $row['type'] === 'income';
@@ -347,11 +351,30 @@ class TransaksiController extends Controller
                 ActivityLog::create([
                     'id_user' => Auth::id(),
                     'tipe_aktivitas' => 'create',
-                    'deskripsi' => "Membuat transaksi #{$transaksi->id_transaksi}: {$transaksi->deskripsi}",
+                    'deskripsi' => $this->activityDescription(
+                        $row,
+                        $budgetNames->get($row['id_deskripsi'])
+                    ),
                     'ip_address' => $request->ip(),
                 ]);
             }
         });
+    }
+
+    private function activityDescription(array $row, ?string $budgetName): string
+    {
+        $type = $row['type'] === 'income' ? 'uang masuk' : 'uang keluar';
+        $fund = $row['fund_type'] === 'cash' ? 'kas' : 'bank';
+        $note = trim($row['description']);
+        $purpose = $budgetName ?: $note;
+        $purposeDescription = $purpose !== '' ? " untuk {$purpose}" : '';
+        $additionalNote = $budgetName && mb_strtolower($note) !== mb_strtolower($budgetName)
+            ? " dengan catatan {$note}"
+            : '';
+        $amount = number_format($row['amount'], 0, ',', '.');
+        $date = CarbonImmutable::parse($row['transaction_date'])->format('d/m/Y');
+
+        return "Membuat transaksi {$fund} {$type} sebesar Rp {$amount}{$purposeDescription}{$additionalNote} pada {$date}.";
     }
 
     private function counterpartAccounts()

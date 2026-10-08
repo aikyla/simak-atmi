@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -45,7 +47,12 @@ class UserController extends Controller
         ]);
         $data['sandi'] = Hash::make($data['sandi']);
 
-        User::create($data);
+        $user = User::create($data);
+
+        ActivityLog::record(
+            'create',
+            "Menambahkan pengguna {$user->nama} dengan peran {$user->peran}."
+        );
 
         return redirect()->route('users.index')->with('status', 'Pengguna berhasil ditambahkan.');
     }
@@ -59,6 +66,9 @@ class UserController extends Controller
             'peran' => ['required', Rule::in(self::ROLES)],
         ]);
 
+        $previousName = $user->nama;
+        $previousRole = $user->peran;
+
         DB::transaction(function () use ($user, &$data) {
             $admins = User::query()->where('peran', 'Admin')->lockForUpdate()->get();
             $currentUser = User::query()->findOrFail($user->getKey());
@@ -69,7 +79,7 @@ class UserController extends Controller
                 ]);
             }
 
-            if ($currentUser->is(auth()->user()) && $data['peran'] !== 'Admin') {
+            if ($currentUser->is(Auth::user()) && $data['peran'] !== 'Admin') {
                 throw ValidationException::withMessages([
                     'peran' => 'Peran akun yang sedang digunakan tidak dapat diubah.',
                 ]);
@@ -84,16 +94,35 @@ class UserController extends Controller
             $currentUser->update($data);
         });
 
+        $user->refresh();
+        $changes = [];
+        if ($previousName !== $user->nama) {
+            $changes[] = "nama dari {$previousName} menjadi {$user->nama}";
+        }
+        if ($previousRole !== $user->peran) {
+            $changes[] = "peran dari {$previousRole} menjadi {$user->peran}";
+        }
+
+        ActivityLog::record(
+            'update',
+            $changes === []
+                ? "Memperbarui data pengguna {$user->nama}."
+                : "Memperbarui pengguna {$user->nama}: ".implode(' dan ', $changes).'.'
+        );
+
         return redirect()->route('users.index')->with('status', 'Data pengguna berhasil diperbarui.');
     }
 
     public function destroy(User $user): RedirectResponse
     {
-        if ($user->is(auth()->user())) {
+        if ($user->is(Auth::user())) {
             throw ValidationException::withMessages([
                 'user' => 'Akun yang sedang digunakan tidak dapat dihapus.',
             ]);
         }
+
+        $deletedName = $user->nama;
+        $deletedRole = $user->peran;
 
         DB::transaction(function () use ($user) {
             $admins = User::query()->where('peran', 'Admin')->lockForUpdate()->get();
@@ -107,6 +136,11 @@ class UserController extends Controller
 
             $currentUser->delete();
         });
+
+        ActivityLog::record(
+            'delete',
+            "Menghapus pengguna {$deletedName} dengan peran {$deletedRole}."
+        );
 
         return redirect()->route('users.index')->with('status', 'Pengguna berhasil dihapus.');
     }
