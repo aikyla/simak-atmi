@@ -22,4 +22,34 @@ class ActivityLog extends Model
     {
         return $this->belongsTo(User::class, 'id_user', 'id_user');
     }
+
+    public function getActionLabelAttribute(): string
+    {
+        return match ($this->tipe_aktivitas) {
+            'create' => 'Tambah',
+            'update' => 'Edit',
+            'delete' => 'Hapus',
+            default => ucfirst($this->tipe_aktivitas ?? ''),
+        };
+    }
+
+    public function getActionBadgeClassAttribute(): string
+    {
+        return match ($this->tipe_aktivitas) {
+            'create' => 'badge-create',
+            'update' => 'badge-update',
+            'delete' => 'badge-delete',
+            default => 'badge-update',
+        };
+    }
+
+    public function getActionIconAttribute(): string
+    {
+        return match ($this->tipe_aktivitas) {
+            'create' => 'fa-plus',
+            'update' => 'fa-pen',
+            'delete' => 'fa-trash',
+            default => 'fa-pen',
+        };
+    }
 }

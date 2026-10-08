@@ -27,12 +27,16 @@
 
     /* FILTER BAR CONTAINER */
     .filter-action-bar {
+        margin-bottom: 24px;
+    }
+
+    .filter-row {
         display: flex;
         justify-content: space-between;
         align-items: center;
         gap: 16px;
-        margin-bottom: 24px;
         flex-wrap: wrap;
+        margin-bottom: 18px;
     }
 
     .date-filter-group {
@@ -90,6 +94,7 @@
         gap: 8px;
         box-shadow: 0 4px 10px rgba(251, 170, 25, 0.25);
         transition: opacity 0.2s;
+        text-decoration: none;
     }
 
     .btn-tampilkan:hover, .btn-refresh:hover { opacity: 0.9; }
@@ -97,7 +102,7 @@
     /* SEARCH BOX */
     .search-box-log {
         position: relative;
-        width: 280px;
+        width: min(100%, 360px);
     }
 
     .search-box-log i {
@@ -216,6 +221,29 @@
         padding: 0 8px;
         color: #000000;
     }
+
+    .btn-page-link {
+        text-decoration: none;
+    }
+
+    .btn-page-disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+    .empty-log {
+        padding: 28px 14px !important;
+        text-align: center;
+        color: #6B7280 !important;
+    }
+
+    @media (max-width: 640px) {
+        .log-card { padding: 18px; }
+        .filter-row { align-items: flex-start; }
+        .date-filter-group { gap: 8px; }
+        .input-date-custom { max-width: 145px; }
+        .pagination-container { align-items: flex-start; gap: 12px; flex-direction: column; }
+    }
 </style>
 
 <!-- HEADER PAGE -->
@@ -225,26 +253,27 @@
 
 <!-- CARD CONTAINER UTAMA -->
 <div class="log-card">
-    <!-- FILTER BAR & SEARCH -->
-    <div class="filter-action-bar">
-        <div class="date-filter-group">
-            <span class="date-filter-label">Tanggal</span>
-            <input type="date" class="input-date-custom" value="2026-09-20">
-            <span style="font-weight: 700; color: #9CA3AF;">-</span>
-            <input type="date" class="input-date-custom" value="2026-09-23">
-            <button class="btn-tampilkan">
-                <i class="fa-solid fa-check"></i> Tampilkan
-            </button>
-            <button class="btn-refresh">
-                <i class="fa-solid fa-rotate-right"></i> Refresh
-            </button>
+    <form action="{{ route('activity-log.index') }}" method="GET" class="filter-action-bar">
+        <div class="filter-row">
+            <div class="date-filter-group">
+                <label for="start_date" class="date-filter-label">Tanggal</label>
+                <input id="start_date" name="start_date" type="date" class="input-date-custom" value="{{ $filters['start_date'] ?? '' }}">
+                <span aria-hidden="true" style="font-weight: 700; color: #9CA3AF;">-</span>
+                <input aria-label="Tanggal akhir" name="end_date" type="date" class="input-date-custom" value="{{ $filters['end_date'] ?? '' }}">
+                <button type="submit" class="btn-tampilkan">
+                    <i class="fa-solid fa-check"></i> Tampilkan
+                </button>
+                <a class="btn-refresh" href="{{ route('activity-log.index', request()->query()) }}">
+                    <i class="fa-solid fa-rotate-right"></i> Refresh
+                </a>
+            </div>
         </div>
 
         <div class="search-box-log">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" class="search-input-log" placeholder="Cari pengguna atau aktivitas...">
+            <input type="search" name="search" class="search-input-log" value="{{ $filters['search'] ?? '' }}" placeholder="Cari pengguna atau aktivitas..." aria-label="Cari pengguna atau aktivitas">
         </div>
-    </div>
+    </form>
 
     <!-- TABEL LOG AKTIVITAS -->
     <div class="table-container">
@@ -258,53 +287,47 @@
                 </tr>
             </thead>
             <tbody>
-                <tr>
-                    <td style="font-weight: 600; color: #4B5563;">23/09/2026 09:15:22</td>
-                    <td style="font-weight: 700;">Jane Doe</td>
-                    <td><span class="role-badge-table">Staff Finance</span></td>
-                    <td>
-                        <span class="badge-action badge-create"><i class="fa-solid fa-plus"></i> Tambah</span>
-                        Menambahkan transaksi baruUang Masuk sebesar <strong>Rp 25.000.000</strong> (SPP Mahasiswa)
-                    </td>
-                </tr>
-                <tr>
-                    <td style="font-weight: 600; color: #4B5563;">22/09/2026 14:30:10</td>
-                    <td style="font-weight: 700;">John Doe</td>
-                    <td><span class="role-badge-table">Admin</span></td>
-                    <td>
-                        <span class="badge-action badge-update"><i class="fa-solid fa-pen"></i> Edit</span>
-                        Mengubah data COA <code>1.110.110</code> nama akun menjadi <strong>Kas Besar YKA</strong>
-                    </td>
-                </tr>
-                <tr>
-                    <td style="font-weight: 600; color: #4B5563;">21/09/2026 11:05:45</td>
-                    <td style="font-weight: 700;">Jane Doe</td>
-                    <td><span class="role-badge-table">Staff Finance</span></td>
-                    <td>
-                        <span class="badge-action badge-delete"><i class="fa-solid fa-trash"></i> Hapus</span>
-                        Menghapus baris transaksi <code>#TRX-202609-088</code>
-                    </td>
-                </tr>
-                <tr>
-                    <td style="font-weight: 600; color: #4B5563;">20/09/2026 08:00:01</td>
-                    <td style="font-weight: 700;">Jane Doe</td>
-                    <td><span class="role-badge-table">Staff Finance</span></td>
-                    <td>
-                        <span class="badge-action badge-auth"><i class="fa-solid fa-right-to-bracket"></i> Login</span>
-                        Pengguna berhasil masuk ke sistem
-                    </td>
-                </tr>
+                @forelse ($activities as $activity)
+                    <tr>
+                        <td style="font-weight: 600; color: #4B5563;" title="{{ $activity->created_at->toIso8601String() }}">
+                            {{ $activity->created_at->format('d/m/Y H:i:s') }}
+                        </td>
+                        <td style="font-weight: 700;">{{ $activity->user?->nama ?? 'Pengguna tidak diketahui' }}</td>
+                        <td><span class="role-badge-table">{{ $activity->user?->peran ?: '—' }}</span></td>
+                        <td>
+                            <span class="badge-action {{ $activity->action_badge_class }}">
+                                <i class="fa-solid {{ $activity->action_icon }}"></i> {{ $activity->action_label }}
+                            </span>
+                            {{ $activity->deskripsi }}
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="4" class="empty-log">Tidak ada aktivitas yang sesuai dengan filter.</td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
 
     <!-- PAGINASI NAVIGASI -->
     <div class="pagination-container">
-        <div>Menampilkan 1 - 4 dari 390 aktivitas</div>
+        <div>
+            Menampilkan {{ $activities->firstItem() ?? 0 }} - {{ $activities->lastItem() ?? 0 }}
+            dari {{ $activities->total() }} aktivitas
+        </div>
         <div class="pagination-controls">
-            <button class="btn-page"><i class="fa-solid fa-chevron-left"></i></button>
-            <span class="page-number">1</span>
-            <button class="btn-page"><i class="fa-solid fa-chevron-right"></i></button>
+            @if ($activities->onFirstPage())
+                <span class="btn-page btn-page-disabled" aria-disabled="true"><i class="fa-solid fa-chevron-left"></i></span>
+            @else
+                <a class="btn-page btn-page-link" href="{{ $activities->previousPageUrl() }}" aria-label="Halaman sebelumnya"><i class="fa-solid fa-chevron-left"></i></a>
+            @endif
+            <span class="page-number">{{ $activities->currentPage() }} / {{ $activities->lastPage() }}</span>
+            @if ($activities->hasMorePages())
+                <a class="btn-page btn-page-link" href="{{ $activities->nextPageUrl() }}" aria-label="Halaman berikutnya"><i class="fa-solid fa-chevron-right"></i></a>
+            @else
+                <span class="btn-page btn-page-disabled" aria-disabled="true"><i class="fa-solid fa-chevron-right"></i></span>
+            @endif
         </div>
     </div>
 </div>
