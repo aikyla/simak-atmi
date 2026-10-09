@@ -95,6 +95,9 @@
     .text-val-red { color: #B91C1C; }
     .text-val-blue { color: #1D4ED8; }
     .text-val-amber { color: #B45309; }
+    .amount-negative { color: #B91C1C !important; }
+    .amount-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+    .amount-link:hover { color: #074768; }
 
     .table-container { width: 100%; overflow-x: auto; }
     .laporan-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -161,6 +164,12 @@
     }
 </style>
 
+@php
+    $formatAccountingAmount = fn ($amount) => $amount < 0
+        ? '(Rp'.number_format(abs($amount), 0, ',', '.').')'
+        : 'Rp'.number_format($amount, 0, ',', '.');
+@endphp
+
 <div class="header-section">
     <div>
         <h1 class="page-title">Laporan Neraca</h1>
@@ -221,15 +230,15 @@
     <div class="metrics-grid-4">
         <div class="metric-item-card metric-card-green">
             <span class="metric-label metric-label-green">Total Aset</span>
-            <div class="metric-val text-val-green">Rp{{ number_format($totals['assets'], 0, ',', '.') }}</div>
+            <div class="metric-val {{ $totals['assets'] < 0 ? 'amount-negative' : 'text-val-green' }}">{{ $formatAccountingAmount($totals['assets']) }}</div>
         </div>
         <div class="metric-item-card metric-card-red">
             <span class="metric-label metric-label-red">Total Liabilities</span>
-            <div class="metric-val text-val-red">Rp{{ number_format($totals['liabilities'], 0, ',', '.') }}</div>
+            <div class="metric-val {{ $totals['liabilities'] < 0 ? 'amount-negative' : 'text-val-red' }}">{{ $formatAccountingAmount($totals['liabilities']) }}</div>
         </div>
         <div class="metric-item-card metric-card-blue">
             <span class="metric-label metric-label-blue">Total Equities</span>
-            <div class="metric-val text-val-blue">Rp{{ number_format($totals['equities'], 0, ',', '.') }}</div>
+            <div class="metric-val {{ $totals['equities'] < 0 ? 'amount-negative' : 'text-val-blue' }}">{{ $formatAccountingAmount($totals['equities']) }}</div>
         </div>
         <div class="metric-item-card metric-card-amber">
             <span class="metric-label metric-label-amber">Balance Check</span>
@@ -261,7 +270,23 @@
                         default => 'row-detail',
                     } }}">
                         <td style="padding-left: {{ 12 + ($row['depth'] * 18) }}px">{{ $row['label'] }}</td>
-                        <td>{{ $row['amount'] === null ? '' : 'Rp'.number_format($row['amount'], 0, ',', '.') }}</td>
+                        <td>
+                            @if ($row['amount'] !== null)
+                                @if (isset($row['account_id']))
+                                    <a class="amount-link {{ $row['amount'] < 0 ? 'amount-negative' : '' }}"
+                                       href="{{ route('buku-kas.index', [
+                                           'coa_id' => $row['account_id'],
+                                           'start_date' => $tanggalMulai,
+                                           'end_date' => $tanggalAkhir,
+                                       ]) }}"
+                                       title="Lihat buku besar akun {{ $row['label'] }}">
+                                        {{ $formatAccountingAmount($row['amount']) }}
+                                    </a>
+                                @else
+                                    <span class="{{ $row['amount'] < 0 ? 'amount-negative' : '' }}">{{ $formatAccountingAmount($row['amount']) }}</span>
+                                @endif
+                            @endif
+                        </td>
                     </tr>
                 @endforeach
             </tbody>
@@ -276,7 +301,22 @@
                         default => 'row-detail',
                     } }}">
                         <td style="padding-left: {{ 12 + ($row['depth'] * 18) }}px">{{ $row['label'] }}</td>
-                        <td>{{ $row['amount'] === null ? '' : 'Rp'.number_format($row['amount'], 0, ',', '.') }}</td>
+                        <td>
+                            @if ($row['amount'] !== null)
+                                @if (isset($row['account_id']))
+                                    <a class="amount-link {{ $row['amount'] < 0 ? 'amount-negative' : '' }}"
+                                       href="{{ route('buku-kas.index', [
+                                           'coa_id' => $row['account_id'],
+                                           'start_date' => $tanggalMulai,
+                                           'end_date' => $tanggalAkhir,
+                                       ]) }}">
+                                        {{ $formatAccountingAmount($row['amount']) }}
+                                    </a>
+                                @else
+                                    <span class="{{ $row['amount'] < 0 ? 'amount-negative' : '' }}">{{ $formatAccountingAmount($row['amount']) }}</span>
+                                @endif
+                            @endif
+                        </td>
                     </tr>
                 @endforeach
             </tbody>

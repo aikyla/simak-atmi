@@ -96,15 +96,24 @@ class AnggaranController extends Controller
                     continue;
                 }
 
-                $sudahAda = Budget::where('id_deskripsi', $idDeskripsi)
+                $anggaranTersimpan = Budget::where('id_deskripsi', $idDeskripsi)
                     ->where('tahun', $tahun)
                     ->where('bulan', $bulan)
-                    ->exists();
+                    ->first();
 
                 $m1 = round((float) ($weeks['minggu_1'] ?? 0), 2);
                 $m2 = round((float) ($weeks['minggu_2'] ?? 0), 2);
                 $m3 = round((float) ($weeks['minggu_3'] ?? 0), 2);
                 $m4 = round((float) ($weeks['minggu_4'] ?? 0), 2);
+                if ($anggaranTersimpan && [
+                    round((float) $anggaranTersimpan->minggu_1, 2),
+                    round((float) $anggaranTersimpan->minggu_2, 2),
+                    round((float) $anggaranTersimpan->minggu_3, 2),
+                    round((float) $anggaranTersimpan->minggu_4, 2),
+                ] === [$m1, $m2, $m3, $m4]) {
+                    continue;
+                }
+
                 $total = $m1 + $m2 + $m3 + $m4;
                 Budget::updateOrCreate(
                     [
@@ -121,20 +130,20 @@ class AnggaranController extends Controller
                     ]
                 );
 
-                $activityType = $sudahAda ? 'update' : 'create';
-                $verb = $sudahAda ? 'Memperbarui' : 'Menambahkan';
-                ActivityLog::record(
-                    $activityType,
-                    "{$verb} anggaran RAB untuk {$deskripsiNama->get($idDeskripsi)} bulan {$this->namaBulan($bulan)} {$tahun} sebesar Rp ".number_format($total, 0, ',', '.').'.'
-                );
+                $activityType = $anggaranTersimpan ? 'update' : 'create';
+                $verb = $anggaranTersimpan ? 'Memperbarui' : 'Menambahkan';
+                ActivityLog::create([
+                    'id_user' => $userId,
+                    'tipe_aktivitas' => $activityType,
+                    'deskripsi' => "{$verb} anggaran RAB untuk {$deskripsiNama->get($idDeskripsi)} bulan {$bulan} {$tahun} sebesar Rp ".number_format($total, 0, ',', '.').'.',
+                    'ip_address' => $request->ip(),
+                ]);
 
-                $sudahAda ? $jumlahDiperbarui++ : $jumlahTersimpan++;
+                $anggaranTersimpan ? $jumlahDiperbarui++ : $jumlahTersimpan++;
             }
         });
 
         $pesan = 'Rencana Anggaran Biaya (RAB) berhasil disimpan!';
-
-        
 
         return redirect()
             ->route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan])

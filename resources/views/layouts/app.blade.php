@@ -285,7 +285,7 @@
                     <h3 style="font-size:20px; font-weight:800; color:#000000; margin-bottom:4px;">Jane Doe</h3>
                     <span class="role-badge" style="font-size:12px; padding:4px 12px; background:#C4C4C4; color:#FFFFFF; font-weight:600;">Staff Finance</span>
                 </div>
-                
+
                 <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
                   <a href="{{ route('users.index') }}" class="user-card-menu-link">
                         Kelola Pengguna
