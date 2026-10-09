@@ -168,7 +168,7 @@ class TransaksiTest extends TestCase
         $this->assertDatabaseHas('activity_logs', [
             'id_user' => $this->user->id_user,
             'tipe_aktivitas' => 'create',
-            'deskripsi' => 'Membuat transaksi kas uang masuk sebesar Rp 1.250 untuk Penerimaan Kuliah pada 28/09/2026.',
+            'deskripsi' => 'Uang masuk • Kas • Penerimaan Kuliah • Rp 1.250 • 28/09/2026',
         ]);
         $this->assertDatabaseMissing('activity_logs', [
             'deskripsi' => 'Membuat transaksi #'.$transaction->id_transaksi.': Penerimaan kuliah',

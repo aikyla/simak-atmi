@@ -132,12 +132,10 @@ class AnggaranController extends Controller
 
                 $activityType = $anggaranTersimpan ? 'update' : 'create';
                 $verb = $anggaranTersimpan ? 'Memperbarui' : 'Menambahkan';
-                ActivityLog::create([
-                    'id_user' => $userId,
-                    'tipe_aktivitas' => $activityType,
-                    'deskripsi' => "{$verb} anggaran RAB untuk {$deskripsiNama->get($idDeskripsi)} bulan {$bulan} {$tahun} sebesar Rp ".number_format($total, 0, ',', '.').'.',
-                    'ip_address' => $request->ip(),
-                ]);
+                ActivityLog::record(
+                    $activityType,
+                    "{$verb} anggaran RAB untuk {$deskripsiNama->get($idDeskripsi)} bulan {$this->namaBulan($bulan)} {$tahun} sebesar Rp ".number_format($total, 0, ',', '.').'.'
+                );
 
                 $anggaranTersimpan ? $jumlahDiperbarui++ : $jumlahTersimpan++;
             }
