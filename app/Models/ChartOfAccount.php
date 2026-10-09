@@ -2,15 +2,16 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Builder;
 
 class ChartOfAccount extends Model
 {
     use HasFactory;
 
     protected $table = 'coa';
+
     protected $primaryKey = 'id_coa';
 
     protected $fillable = [
@@ -48,7 +49,6 @@ class ChartOfAccount extends Model
             ->whereHas('parent', fn (Builder $parent) => $parent->where('kode_akun', '1.120.200'))
             ->whereDoesntHave('children');
     }
-
     public function getAccountingNormalBalanceAttribute(): string
     {
         return match (substr((string) $this->kode_akun, 0, 1)) {

@@ -287,13 +287,9 @@
                 </div>
 
                 <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
-
-                <!-- LINK KELOLA PROFIL -->
-                <a href="{{ url('/users') }}" class="user-card-menu-link">
-                    Kelola Pengguna
-                </a>
-
-                <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
+                  <a href="{{ route('users.index') }}" class="user-card-menu-link">
+                        Kelola Pengguna
+                  </a>
 
                 <!-- RIWAYAT AKTIVITAS -->
                 <a href="{{ url('/log-activity') }}" class="user-card-menu-link">

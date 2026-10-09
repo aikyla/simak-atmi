@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\MasterDeskripsi;
 use App\Models\Budget;
 use App\Models\ChartOfAccount;
-use App\Models\ActivityLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -84,7 +84,8 @@ class AnggaranController extends Controller
         $userId = Auth::id() ?? 1;
 
         $idValid = MasterDeskripsi::pluck('id_deskripsi')->flip();
-        $deskripsiNama = MasterDeskripsi::pluck('nama_deskripsi', 'id_deskripsi');
+        $deskripsiNama = MasterDeskripsi::whereIn('id_deskripsi', array_keys($request->anggaran))
+            ->pluck('nama_deskripsi', 'id_deskripsi');
 
         $jumlahTersimpan = 0;
         $jumlahDiperbarui = 0;
@@ -104,7 +105,6 @@ class AnggaranController extends Controller
                 $m2 = round((float) ($weeks['minggu_2'] ?? 0), 2);
                 $m3 = round((float) ($weeks['minggu_3'] ?? 0), 2);
                 $m4 = round((float) ($weeks['minggu_4'] ?? 0), 2);
-
                 if ($anggaranTersimpan && [
                     round((float) $anggaranTersimpan->minggu_1, 2),
                     round((float) $anggaranTersimpan->minggu_2, 2),
@@ -182,7 +182,7 @@ class AnggaranController extends Controller
             'kategori'       => 'required|in:CASH_IN,CASH_OUT',
         ]);
 
-        MasterDeskripsi::create([
+        $item = MasterDeskripsi::create([
             'nama_deskripsi' => trim($request->nama_deskripsi),
             'id_coa'         => $request->id_coa,
             'kategori'       => $request->kategori,
@@ -190,6 +190,11 @@ class AnggaranController extends Controller
         ]);
 
         $this->reindexUrutan();
+
+        ActivityLog::record(
+            'create',
+            "Menambahkan pos RAB {$item->nama_deskripsi} untuk ".($item->kategori === 'CASH_IN' ? 'uang masuk' : 'uang keluar').'.'
+        );
 
         return $this->redirectToAnggaran($request)
             ->with('success', 'Pos Deskripsi Kegiatan baru berhasil ditambahkan!');
@@ -205,6 +210,7 @@ class AnggaranController extends Controller
             'kategori'       => 'required|in:CASH_IN,CASH_OUT',
         ]);
 
+        $previousName = $deskripsi->nama_deskripsi;
         $deskripsi->update([
             'nama_deskripsi' => trim($request->nama_deskripsi),
             'id_coa'         => $request->id_coa,
@@ -212,6 +218,13 @@ class AnggaranController extends Controller
         ]);
 
         $this->reindexUrutan();
+
+        ActivityLog::record(
+            'update',
+            $previousName === $deskripsi->nama_deskripsi
+                ? "Memperbarui pos RAB {$deskripsi->nama_deskripsi}."
+                : "Mengubah nama pos RAB dari {$previousName} menjadi {$deskripsi->nama_deskripsi}."
+        );
 
         return $this->redirectToAnggaran($request)
             ->with('success', 'Pos Deskripsi Kegiatan berhasil diperbarui!');
@@ -257,6 +270,11 @@ class AnggaranController extends Controller
             }
         });
 
+        ActivityLog::record(
+            'update',
+            "Mengubah urutan pos RAB {$item->nama_deskripsi}."
+        );
+
         return $this->redirectToAnggaran($request)->with('success', 'Urutan pos deskripsi berhasil diperbarui!');
     }
 
@@ -282,6 +300,11 @@ class AnggaranController extends Controller
                 ->with('error', 'Pos RAB tidak dapat dihapus karena sudah digunakan oleh anggaran atau transaksi.');
         }
 
+        ActivityLog::record(
+            'delete',
+            "Menghapus pos RAB {$deskripsi->nama_deskripsi}."
+        );
+
         $this->reindexUrutan();
 
         return $this->redirectToAnggaran($request)
@@ -306,5 +329,23 @@ class AnggaranController extends Controller
         $bulan = max(1, min(12, $bulan));
 
         return redirect()->route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan]);
+    }
+
+    private function namaBulan(int $bulan): string
+    {
+        return [
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
+        ][$bulan];
     }
 }

@@ -11,7 +11,9 @@ use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
@@ -166,6 +168,10 @@ class TransaksiTest extends TestCase
         $this->assertDatabaseHas('activity_logs', [
             'id_user' => $this->user->id_user,
             'tipe_aktivitas' => 'create',
+            'deskripsi' => 'Membuat transaksi kas uang masuk sebesar Rp 1.250 untuk Penerimaan Kuliah pada 28/09/2026.',
+        ]);
+        $this->assertDatabaseMissing('activity_logs', [
+            'deskripsi' => 'Membuat transaksi #'.$transaction->id_transaksi.': Penerimaan kuliah',
         ]);
     }
 
@@ -182,6 +188,89 @@ class TransaksiTest extends TestCase
         ]);
 
         $this->assertEquals(1001.00, (float) $budget->fresh()->total_anggaran);
+    }
+
+    public function test_coa_rab_and_budget_changes_are_written_to_activity_log(): void
+    {
+        $this->post(route('coa.store'), [
+            'kode_akun' => '5.900.010',
+            'nama_akun' => 'Beban Pelatihan',
+        ])->assertRedirect(route('coa.index'));
+
+        $coa = ChartOfAccount::where('kode_akun', '5.900.010')->firstOrFail();
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'create',
+            'deskripsi' => 'Menambahkan akun COA Beban Pelatihan dengan kode 5.900.010.',
+        ]);
+
+        $this->put(route('coa.update', $coa), [
+            'kode_akun' => '5.900.011',
+            'nama_akun' => 'Beban Pengembangan',
+        ])->assertRedirect(route('coa.index'));
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'update',
+            'deskripsi' => 'Memperbarui akun COA Beban Pengembangan dengan kode 5.900.011.',
+        ]);
+
+        $this->delete(route('coa.destroy', $coa))->assertRedirect(route('coa.index'));
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'delete',
+            'deskripsi' => 'Menghapus akun COA Beban Pengembangan dengan kode 5.900.011.',
+        ]);
+
+        $this->post(route('anggaran.storeDeskripsi'), [
+            'nama_deskripsi' => 'Kegiatan Sosialisasi',
+            'id_coa' => $this->revenueAccount->id_coa,
+            'kategori' => 'CASH_IN',
+        ])->assertRedirect();
+
+        $activityItem = MasterDeskripsi::where('nama_deskripsi', 'Kegiatan Sosialisasi')->firstOrFail();
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'create',
+            'deskripsi' => 'Menambahkan pos RAB Kegiatan Sosialisasi untuk uang masuk.',
+        ]);
+
+        $this->put(route('anggaran.deskripsi.update', $activityItem), [
+            'nama_deskripsi' => 'Seminar Sosialisasi',
+            'id_coa' => $this->revenueAccount->id_coa,
+            'kategori' => 'CASH_IN',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'update',
+            'deskripsi' => 'Mengubah nama pos RAB dari Kegiatan Sosialisasi menjadi Seminar Sosialisasi.',
+        ]);
+
+        $activityItem->refresh();
+        $this->delete(route('anggaran.deskripsi.destroy', $activityItem))->assertRedirect();
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'delete',
+            'deskripsi' => 'Menghapus pos RAB Seminar Sosialisasi.',
+        ]);
+
+        $budgetPayload = [
+            'tahun' => 2026,
+            'bulan' => 9,
+            'anggaran' => [
+                $this->incomeBudget->id_deskripsi => [
+                    'minggu_1' => '1000000',
+                    'minggu_2' => '500000',
+                    'minggu_3' => '0',
+                    'minggu_4' => '0',
+                ],
+            ],
+        ];
+        $this->post(route('anggaran.store'), $budgetPayload)->assertRedirect();
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'create',
+            'deskripsi' => 'Menambahkan anggaran RAB untuk Penerimaan Kuliah bulan September 2026 sebesar Rp 1.500.000.',
+        ]);
+
+        $budgetPayload['anggaran'][$this->incomeBudget->id_deskripsi]['minggu_1'] = '2000000';
+        $this->post(route('anggaran.store'), $budgetPayload)->assertRedirect();
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'update',
+            'deskripsi' => 'Memperbarui anggaran RAB untuk Penerimaan Kuliah bulan September 2026 sebesar Rp 2.500.000.',
+        ]);
     }
 
     public function test_budget_item_with_transaction_history_cannot_be_deleted(): void
@@ -304,6 +393,89 @@ class TransaksiTest extends TestCase
         ]);
     }
 
+    public function test_cash_and_bank_books_show_filtered_transactions_and_dynamic_balances(): void
+    {
+        $this->createLedgerTransaction($this->bankAccount, $this->revenueAccount, 'income', 1000, 'Saldo sebelumnya', '2026-08-31');
+        $income = $this->createLedgerTransaction($this->bankAccount, $this->revenueAccount, 'income', 500, 'Pembayaran mahasiswa', '2026-09-02');
+        $this->createLedgerTransaction($this->bankAccount, $this->expenseAccount, 'expense', 200, 'Biaya operasional', '2026-09-04');
+        $this->createLedgerTransaction($this->bankAccounts[1], $this->revenueAccount, 'income', 700, 'Transaksi bank lain', '2026-09-05');
+        $this->createLedgerTransaction($this->bankAccount, $this->revenueAccount, 'income', 50, 'Pembayaran vendor', '2026-09-06');
+
+        $url = route('buku-kas.index', [
+            'account' => $this->bankAccount->id_coa,
+            'month' => 9,
+            'year' => 2026,
+        ]);
+        $this->get($url)
+            ->assertOk()
+            ->assertSee('BCA Beasiswa (8731323232)')
+            ->assertSee('Bank Niaga IDR')
+            ->assertSee('TRX-'.str_pad((string) $income->id_transaksi, 6, '0', STR_PAD_LEFT))
+            ->assertSee('Rp 1.000')
+            ->assertSee('Rp 550')
+            ->assertSee('Rp 200')
+            ->assertSee('Rp 1.350')
+            ->assertSee('Pembayaran mahasiswa')
+            ->assertSee('Biaya operasional')
+            ->assertSee('Pembayaran vendor')
+            ->assertDontSee('Transaksi bank lain')
+            ->assertDontSee('Saldo sebelumnya');
+
+        $this->get($url.'&q='.urlencode('Pembayaran'))
+            ->assertOk()
+            ->assertSee('Pembayaran mahasiswa')
+            ->assertSee('Pembayaran vendor')
+            ->assertSee('style="text-align: right; font-weight: 700;">Rp 1.350</td>', false)
+            ->assertDontSee('Biaya operasional');
+
+        $this->get(route('buku-kas.print', [
+            'account' => $this->bankAccount->id_coa,
+            'month' => 9,
+            'year' => 2026,
+        ]))
+            ->assertOk()
+            ->assertSee('window.print()', false)
+            ->assertSee('Biaya operasional');
+
+        $excel = $this->get(route('buku-kas.export', [
+            'account' => $this->bankAccount->id_coa,
+            'month' => 9,
+            'year' => 2026,
+        ]));
+        $excel->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->assertHeader('content-disposition');
+        $excelContent = $excel->streamedContent();
+        $this->assertSame('PK', substr($excelContent, 0, 2));
+        $path = tempnam(sys_get_temp_dir(), 'buku-kas-test-');
+        file_put_contents($path, $excelContent);
+        try {
+            $exportedSpreadsheet = IOFactory::load($path);
+            $exportedSheet = $exportedSpreadsheet->getActiveSheet();
+            $this->assertNotNull($exportedSheet->getTableByName('BukuKasBank'));
+            $this->assertSame(
+                Border::BORDER_THIN,
+                $exportedSheet->getStyle('A9')->getBorders()->getTop()->getBorderStyle()
+            );
+            $this->assertSame(1000.0, $exportedSheet->getCell('B3')->getValue());
+            $exportedSpreadsheet->disconnectWorksheets();
+
+            $emptyBookExcel = $this->get(route('buku-kas.export', [
+                'account' => $this->bankAccounts[2]->id_coa,
+                'month' => 9,
+                'year' => 2026,
+            ]));
+            file_put_contents($path, $emptyBookExcel->streamedContent());
+            $emptyBookSpreadsheet = IOFactory::load($path);
+            $this->assertSame(0.0, $emptyBookSpreadsheet->getActiveSheet()->getCell('B3')->getValue());
+            $emptyBookSpreadsheet->disconnectWorksheets();
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+    }
+
     private function createAccount(string $code, string $name, ?int $parentId = null): ChartOfAccount
     {
         return ChartOfAccount::create([
@@ -313,5 +485,36 @@ class TransaksiTest extends TestCase
             'tipe_akun' => str_starts_with($code, '4') ? 'REVENUE' : 'ASSET',
             'normal_balance' => str_starts_with($code, '4') ? 'CREDIT' : 'DEBIT',
         ]);
+    }
+
+    private function createLedgerTransaction(
+        ChartOfAccount $source,
+        ChartOfAccount $counterpart,
+        string $type,
+        int $amount,
+        string $description,
+        string $date
+    ): Transaksi {
+        $transaction = Transaksi::create([
+            'tgl_transaksi' => $date,
+            'sumber_dana' => $source->id_coa === $this->cashAccount->id_coa ? 'kas' : 'bank',
+            'id_sumber_coa' => $source->id_coa,
+            'deskripsi' => $description,
+            'created_by' => $this->user->id_user,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $source->id_coa,
+            'debit' => $type === 'income' ? $amount : 0,
+            'kredit' => $type === 'expense' ? $amount : 0,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $counterpart->id_coa,
+            'debit' => $type === 'expense' ? $amount : 0,
+            'kredit' => $type === 'income' ? $amount : 0,
+        ]);
+
+        return $transaction;
     }
 }

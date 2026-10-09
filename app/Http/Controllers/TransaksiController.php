@@ -7,6 +7,7 @@ use App\Models\ChartOfAccount;
 use App\Models\DetailTransaksi;
 use App\Models\MasterDeskripsi;
 use App\Models\Transaksi;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,8 +19,6 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as SpreadsheetDate;
 
 class TransaksiController extends Controller
 {
-    private const BANK_SOURCE_PARENT_CODE = '1.120.200';
-
     public function index()
     {
         $cashSourceAccounts = $this->cashSourceAccounts();
@@ -73,11 +72,12 @@ class TransaksiController extends Controller
         }
 
         try {
-            $reader = IOFactory::createReaderForFile($request->file('file')->getRealPath());
+            $filePath = $request->file('file')->getRealPath();
+            $reader = IOFactory::createReaderForFile($filePath);
             $reader->setReadDataOnly(true);
             $worksheetsInfo = call_user_func(
                 [$reader, 'listWorksheetInfo'],
-                $request->file('file')->getRealPath()
+                $filePath
             );
             $worksheetInfo = $worksheetsInfo[0] ?? null;
             if (
@@ -91,7 +91,8 @@ class TransaksiController extends Controller
                     'file' => 'File hanya boleh berisi maksimal 100 baris transaksi dan 8 kolom.',
                 ]);
             }
-            $spreadsheet = $reader->load($request->file('file')->getRealPath());
+
+            $spreadsheet = $reader->load($filePath);
             $sheetRows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
         } catch (ValidationException $exception) {
             throw $exception;
@@ -323,7 +324,11 @@ class TransaksiController extends Controller
 
     private function saveRows(array $rows, Request $request): void
     {
-        DB::transaction(function () use ($rows, $request) {
+        $budgetNames = MasterDeskripsi::query()
+            ->whereIn('id_deskripsi', collect($rows)->pluck('id_deskripsi')->filter()->unique())
+            ->pluck('nama_deskripsi', 'id_deskripsi');
+
+        DB::transaction(function () use ($rows, $request, $budgetNames) {
             foreach ($rows as $row) {
                 $amount = $row['amount'];
                 $sourceIsDebit = $row['type'] === 'income';
@@ -352,11 +357,30 @@ class TransaksiController extends Controller
                 ActivityLog::create([
                     'id_user' => Auth::id(),
                     'tipe_aktivitas' => 'create',
-                    'deskripsi' => "Membuat transaksi #{$transaksi->id_transaksi}: {$transaksi->deskripsi}",
+                    'deskripsi' => $this->activityDescription(
+                        $row,
+                        $budgetNames->get($row['id_deskripsi'])
+                    ),
                     'ip_address' => $request->ip(),
                 ]);
             }
         });
+    }
+
+    private function activityDescription(array $row, ?string $budgetName): string
+    {
+        $type = $row['type'] === 'income' ? 'uang masuk' : 'uang keluar';
+        $fund = $row['fund_type'] === 'cash' ? 'kas' : 'bank';
+        $note = trim($row['description']);
+        $purpose = $budgetName ?: $note;
+        $purposeDescription = $purpose !== '' ? " untuk {$purpose}" : '';
+        $additionalNote = $budgetName && mb_strtolower($note) !== mb_strtolower($budgetName)
+            ? " dengan catatan {$note}"
+            : '';
+        $amount = number_format($row['amount'], 0, ',', '.');
+        $date = CarbonImmutable::parse($row['transaction_date'])->format('d/m/Y');
+
+        return "Membuat transaksi {$fund} {$type} sebesar Rp {$amount}{$purposeDescription}{$additionalNote} pada {$date}.";
     }
 
     private function counterpartAccounts()
@@ -371,9 +395,7 @@ class TransaksiController extends Controller
     private function cashSourceAccounts()
     {
         return ChartOfAccount::query()
-            ->whereNotNull('id_ortu')
-            ->whereHas('parent', fn ($query) => $query->whereIn('kode_akun', ['1.110.100', '1.110.200']))
-            ->whereDoesntHave('children')
+            ->cashSources()
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);
     }
@@ -381,9 +403,7 @@ class TransaksiController extends Controller
     private function bankSourceAccounts()
     {
         return ChartOfAccount::query()
-            ->whereNotNull('id_ortu')
-            ->whereHas('parent', fn ($query) => $query->where('kode_akun', self::BANK_SOURCE_PARENT_CODE))
-            ->whereDoesntHave('children')
+            ->bankSources()
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);
     }
