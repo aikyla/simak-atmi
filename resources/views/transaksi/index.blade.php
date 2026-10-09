@@ -4,23 +4,123 @@
 
 @section('content')
 <style>
-    .header-section { margin-bottom: 24px; }
-    .page-title { font-size: 32px; font-weight: 800; color: #000; margin-bottom: 12px; }
-    .btn-action-row { display: flex; justify-content: flex-end; gap: 16px; align-items: center; flex-wrap: wrap; }
-    .tab-switcher { display: flex; background: #E5E7EB; padding: 4px; border-radius: 12px; gap: 4px; }
-    .tab-btn { padding: 8px 18px; border: 0; background: transparent; border-radius: 8px; font-size: 13.5px; font-weight: 700; color: #4B5563; cursor: pointer; }
-    .tab-btn.active { background: #09354C; color: #FFF; box-shadow: 0 2px 6px rgba(0,0,0,.1); }
-    .btn-import-excel { background: #21A366; color: #FFF; border: 0; padding: 10px 20px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
-    .btn-import-excel:hover { opacity: .9; }
-    .transaksi-card, .transaksi-card-full { background: #FFF; border: 1px solid #D1D5DB; border-radius: 16px; box-shadow: 2px 4px 10px 2px rgba(0,0,0,.12); }
-    .transaksi-card { max-width: 850px; margin: 0 auto; padding: 36px; }
-    .transaksi-card-full { width: 100%; padding: 28px; }
-    .form-group-transaksi { margin-bottom: 22px; }
-    .form-label-transaksi { display: block; font-size: 15px; font-weight: 700; color: #000; margin-bottom: 10px; }
-    .input-gray { width: 100%; padding: 12px 16px; background: #EFEFEF; border: 1px solid #E5E7EB; border-radius: 10px; font-size: 14px; color: #1F2937; outline: none; }
-    .input-gray:focus, .input-table-cell:focus { border-color: #09354C; background: #FFF; }
-    select.input-gray { padding-right: 42px; cursor: pointer; }
-    .input-icon-wrapper select.input-gray { height: 44px; }
+    .header-section { 
+    margin-bottom: 24px; 
+    }
+
+    .page-title { 
+    font-size: 32px; 
+    font-weight: 800; 
+    color: #000; 
+    margin-bottom: 12px; 
+    }
+
+    .btn-action-row { 
+    display: flex; 
+    justify-content: flex-end; 
+    gap: 16px; 
+    align-items: center; 
+    flex-wrap: wrap; 
+    }
+
+    .tab-switcher { 
+    display: flex; 
+    background: #E5E7EB; 
+    padding: 4px; 
+    border-radius: 12px; 
+    gap: 4px; 
+    }
+
+    .tab-btn { 
+    padding: 8px 18px; 
+    border: 0; 
+    background: transparent; 
+    border-radius: 8px; 
+    font-size: 13.5px; 
+    font-weight: 700; 
+    color: #4B5563; 
+    cursor: pointer; 
+    }
+
+    .tab-btn.active { 
+    background: #09354C; 
+    color: #FFF; 
+    box-shadow: 0 2px 6px rgba(0,0,0,.1); 
+    }
+
+    .btn-import-excel { 
+    background: #21A366; 
+    color: #FFF; 
+    border: 0; 
+    padding: 10px 20px; 
+    border-radius: 10px; 
+    font-size: 14px; 
+    font-weight: 700; 
+    cursor: pointer; 
+    display: inline-flex; 
+    align-items: center; 
+    gap: 8px; 
+    }
+
+    .btn-import-excel:hover { 
+    opacity: .9; 
+    }
+
+    .transaksi-card, .transaksi-card-full { 
+    background: #FFF; 
+    border: 1px solid #D1D5DB; 
+    border-radius: 16px; 
+    box-shadow: 2px 4px 10px 2px rgba(0,0,0,.12); 
+    }
+
+    .transaksi-card { 
+    max-width: 850px; 
+    margin: 0 auto; 
+    padding: 36px; 
+    }
+
+    .transaksi-card-full { 
+    width: 100%; 
+    padding: 28px; 
+    }
+
+    .form-group-transaksi { 
+    margin-bottom: 22px; 
+    }
+
+    .form-label-transaksi { 
+    display: block; 
+    font-size: 15px; 
+    font-weight: 700; 
+    color: #000; 
+    margin-bottom: 10px; 
+    }
+
+    .input-gray { 
+    width: 100%; 
+    padding: 12px 16px; 
+    background: #EFEFEF; 
+    border: 1px solid #E5E7EB; 
+    border-radius: 10px; 
+    font-size: 14px; 
+    color: #1F2937; 
+    outline: none; 
+    }
+
+    .input-gray:focus, .input-table-cell:focus { 
+    border-color: #09354C; 
+    background: #FFF; 
+    }
+
+    select.input-gray { 
+    padding-right: 42px; 
+    cursor: pointer; 
+    }
+
+    .input-icon-wrapper select.input-gray { 
+    height: 44px; 
+    }
+
     .custom-select-arrow {
         appearance: none;
         -webkit-appearance: none;
@@ -30,34 +130,194 @@
         background-position: right 16px center;
         background-size: 20px 20px;
     }
-    .radio-group { display: flex; gap: 32px; align-items: center; }
-    .radio-option { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; font-weight: 600; }
-    .radio-option input { width: 18px; height: 18px; accent-color: #09354C; }
-    .input-icon-wrapper { position: relative; }
-    .input-icon-wrapper .icon-inside { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: #4B5563; pointer-events: none; }
-    .btn-simpan-transaksi { width: 100%; background: #FBAA19; color: #FFF; border: 0; padding: 14px; border-radius: 25px; font-size: 16px; font-weight: 800; cursor: pointer; margin-top: 10px; box-shadow: 0 4px 10px rgba(251,170,25,.3); }
-    .btn-simpan-transaksi:hover { opacity: .9; }
-    .bulk-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; min-width: 1250px; }
-    .bulk-table th { border: 1.5px solid #000; padding: 10px; text-align: center; font-weight: 700; background: #FFF; }
-    .bulk-table td { border: 1.5px solid #000; padding: 6px; background: #FFF; }
-    .input-table-cell { width: 100%; min-width: 105px; padding: 8px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 12.5px; outline: none; }
-    .search-cell { position: relative; }
-    .search-cell input { padding-right: 28px; }
-    .search-cell i { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #4B5563; pointer-events: none; }
-    .btn-add-row { background: #074768; color: #FFF; border: 0; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-    .btn-remove-row { background: rgba(255,107,107,.21); color: #F10000; border: 0; width: 28px; height: 28px; border-radius: 6px; cursor: pointer; }
-    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 3000; align-items: center; justify-content: center; padding: 16px; }
-    .modal-overlay.active { display: flex; }
-    .modal-box { background: #FFF; border-radius: 16px; padding: 30px; width: 100%; max-width: 520px; box-shadow: 0 10px 25px rgba(0,0,0,.2); }
-    .form-alert { margin-bottom: 18px; padding: 12px 16px; border-radius: 8px; color: #991B1B; background: #FEE2E2; border: 1px solid #FECACA; }
-    .success-alert { color: #166534; background: #DCFCE7; border-color: #BBF7D0; }
-    .field-error { color: #B91C1C; font-size: 12px; margin-top: 5px; }
-    .helper-text { color: #6B7280; font-size: 12px; margin-top: 5px; }
+    .radio-group { 
+    display: flex; 
+    gap: 32px; 
+    align-items: center; 
+    }
+
+    .radio-option { 
+    display: flex; 
+    align-items: center; 
+    gap: 10px; 
+    cursor: pointer; 
+    font-size: 14px; 
+    font-weight: 600; 
+    }
+
+    .radio-option input { 
+    width: 18px; 
+    height: 18px; 
+    accent-color: #09354C; 
+    }
+
+    .input-icon-wrapper { 
+    position: relative; 
+}
+    .input-icon-wrapper .icon-inside { 
+    position: absolute; 
+    right: 16px; 
+    top: 50%; 
+    transform: translateY(-50%); 
+    color: #4B5563; 
+    pointer-events: none; 
+    }
+
+    .btn-simpan-transaksi { 
+    width: 100%; 
+    background: #FBAA19; 
+    color: #FFF; 
+    border: 0; 
+    padding: 14px; 
+    border-radius: 25px; 
+    font-size: 16px; 
+    font-weight: 800; 
+    cursor: pointer; 
+    margin-top: 10px; 
+    box-shadow: 0 4px 10px rgba(251,170,25,.3); 
+    }
+    .btn-simpan-transaksi:hover { 
+    opacity: .9; 
+    }
+
+    .bulk-table { 
+    width: 100%; 
+    border-collapse: collapse; 
+    font-size: 13px; 
+    margin-bottom: 20px; 
+    min-width: 1250px; 
+    }
+
+    .bulk-table th { 
+    border: 1.5px solid #000; 
+    padding: 10px; 
+    text-align: center; 
+    font-weight: 700; 
+    background: #FFF; 
+    }
+
+    .bulk-table td { 
+    border: 1.5px solid #000; 
+    padding: 6px; 
+    background: #FFF; 
+    }
+
+    .input-table-cell { 
+    width: 100%; 
+    min-width: 105px; 
+    padding: 8px; 
+    border: 1px solid #D1D5DB; 
+    border-radius: 6px; 
+    font-size: 12.5px; 
+    outline: none; 
+    }
+
+    .search-cell { 
+    position: relative; 
+    }
+
+    .search-cell input { 
+    padding-right: 28px; 
+    }
+
+    .search-cell i { 
+    position: absolute; 
+    right: 10px; 
+    top: 50%; 
+    transform: translateY(-50%); 
+    color: #4B5563; 
+    pointer-events: none; 
+    }
+
+    .btn-add-row { 
+    background: #074768; 
+    color: #FFF; 
+    border: 0; 
+    padding: 10px 18px; 
+    border-radius: 8px; 
+    font-size: 13px; 
+    font-weight: 700; 
+    cursor: pointer; 
+    display: inline-flex; 
+    align-items: center; 
+    gap: 6px; 
+    }
+    
+    .btn-remove-row { 
+    background: rgba(255,107,107,.21); 
+    color: #F10000; 
+    border: 0; 
+    width: 28px; 
+    height: 28px; 
+    border-radius: 6px; 
+    cursor: pointer; 
+    }
+
+    .modal-overlay { 
+    display: none; 
+    position: fixed; 
+    inset: 0;
+    background: rgba(0,0,0,.4); 
+    z-index: 3000; 
+    align-items: center; 
+    justify-content: center; 
+    padding: 16px; 
+    }
+
+    .modal-overlay.active { 
+    display: flex; 
+    }
+
+    .modal-box { 
+    background: #FFF; 
+    border-radius: 16px; 
+    padding: 30px; 
+    width: 100%; 
+    max-width: 520px; 
+    box-shadow: 0 10px 25px rgba(0,0,0,.2); 
+    }
+
+    .form-alert { 
+    margin-bottom: 18px; 
+    padding: 12px 16px; 
+    border-radius: 8px; 
+    color: #991B1B; 
+    background: #FEE2E2; 
+    border: 1px solid #FECACA; 
+    }
+
+    .success-alert { 
+    color: #166534; 
+    background: #DCFCE7; 
+    border-color: #BBF7D0; 
+    }
+
+    .field-error { 
+    color: #B91C1C; 
+    font-size: 12px; 
+    margin-top: 5px; 
+    }
+
+    .helper-text { 
+    color: #6B7280; 
+    font-size: 12px; 
+    margin-top: 5px; 
+    }
+
     @media (max-width: 760px) {
-        .transaksi-card { padding: 22px; }
-        .transaksi-card-full { padding: 18px; }
-        .btn-action-row { justify-content: flex-start; }
-        .page-title { font-size: 27px; }
+        .transaksi-card { 
+            padding: 22px; 
+        }
+
+        .transaksi-card-full { 
+            padding: 18px;
+        }
+        .btn-action-row { 
+            justify-content: flex-start; 
+        }
+        .page-title { 
+            font-size: 27px; 
+        }
     }
 </style>
 

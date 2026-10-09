@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 
 class ChartOfAccount extends Model
 {
@@ -30,5 +31,30 @@ class ChartOfAccount extends Model
     public function children()
     {
         return $this->hasMany(ChartOfAccount::class, 'id_ortu', 'id_coa');
+    }
+
+    public function scopeCashSources(Builder $query): Builder
+    {
+        return $query
+            ->whereNotNull('id_ortu')
+            ->whereHas('parent', fn (Builder $parent) => $parent->whereIn('kode_akun', ['1.110.100', '1.110.200']))
+            ->whereDoesntHave('children');
+    }
+
+    public function scopeBankSources(Builder $query): Builder
+    {
+        return $query
+            ->whereNotNull('id_ortu')
+            ->whereHas('parent', fn (Builder $parent) => $parent->where('kode_akun', '1.120.200'))
+            ->whereDoesntHave('children');
+    }
+
+    public function getAccountingNormalBalanceAttribute(): string
+    {
+        return match (substr((string) $this->kode_akun, 0, 1)) {
+            '2', '3', '4' => 'CREDIT',
+            '1', '5', '6', '7', '8', '9' => 'DEBIT',
+            default => strtoupper(trim((string) $this->normal_balance)) === 'CREDIT' ? 'CREDIT' : 'DEBIT',
+        };
     }
 }

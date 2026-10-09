@@ -75,7 +75,10 @@ class TransaksiController extends Controller
         try {
             $reader = IOFactory::createReaderForFile($request->file('file')->getRealPath());
             $reader->setReadDataOnly(true);
-            $worksheetsInfo = $reader->listWorksheetInfo($request->file('file')->getRealPath());
+            $worksheetsInfo = call_user_func(
+                [$reader, 'listWorksheetInfo'],
+                $request->file('file')->getRealPath()
+            );
             $worksheetInfo = $worksheetsInfo[0] ?? null;
             if (
                 count($worksheetsInfo) !== 1

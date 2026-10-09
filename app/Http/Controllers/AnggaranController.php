@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MasterDeskripsi;
 use App\Models\Budget;
 use App\Models\ChartOfAccount;
+use App\Models\ActivityLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -83,25 +84,37 @@ class AnggaranController extends Controller
         $userId = Auth::id() ?? 1;
 
         $idValid = MasterDeskripsi::pluck('id_deskripsi')->flip();
+        $deskripsiNama = MasterDeskripsi::pluck('nama_deskripsi', 'id_deskripsi');
 
         $jumlahTersimpan = 0;
         $jumlahDiperbarui = 0;
 
-        DB::transaction(function () use ($request, $tahun, $bulan, $userId, $idValid, &$jumlahTersimpan, &$jumlahDiperbarui) {
+        DB::transaction(function () use ($request, $tahun, $bulan, $userId, $idValid, $deskripsiNama, &$jumlahTersimpan, &$jumlahDiperbarui) {
             foreach ($request->anggaran as $idDeskripsi => $weeks) {
                 if (! isset($idValid[$idDeskripsi])) {
                     continue;
                 }
 
-                $sudahAda = Budget::where('id_deskripsi', $idDeskripsi)
+                $anggaranTersimpan = Budget::where('id_deskripsi', $idDeskripsi)
                     ->where('tahun', $tahun)
                     ->where('bulan', $bulan)
-                    ->exists();
+                    ->first();
 
                 $m1 = round((float) ($weeks['minggu_1'] ?? 0), 2);
                 $m2 = round((float) ($weeks['minggu_2'] ?? 0), 2);
                 $m3 = round((float) ($weeks['minggu_3'] ?? 0), 2);
                 $m4 = round((float) ($weeks['minggu_4'] ?? 0), 2);
+
+                if ($anggaranTersimpan && [
+                    round((float) $anggaranTersimpan->minggu_1, 2),
+                    round((float) $anggaranTersimpan->minggu_2, 2),
+                    round((float) $anggaranTersimpan->minggu_3, 2),
+                    round((float) $anggaranTersimpan->minggu_4, 2),
+                ] === [$m1, $m2, $m3, $m4]) {
+                    continue;
+                }
+
+                $total = $m1 + $m2 + $m3 + $m4;
                 Budget::updateOrCreate(
                     [
                         'id_deskripsi' => $idDeskripsi,
@@ -117,13 +130,20 @@ class AnggaranController extends Controller
                     ]
                 );
 
-                $sudahAda ? $jumlahDiperbarui++ : $jumlahTersimpan++;
+                $activityType = $anggaranTersimpan ? 'update' : 'create';
+                $verb = $anggaranTersimpan ? 'Memperbarui' : 'Menambahkan';
+                ActivityLog::create([
+                    'id_user' => $userId,
+                    'tipe_aktivitas' => $activityType,
+                    'deskripsi' => "{$verb} anggaran RAB untuk {$deskripsiNama->get($idDeskripsi)} bulan {$bulan} {$tahun} sebesar Rp ".number_format($total, 0, ',', '.').'.',
+                    'ip_address' => $request->ip(),
+                ]);
+
+                $anggaranTersimpan ? $jumlahDiperbarui++ : $jumlahTersimpan++;
             }
         });
 
         $pesan = 'Rencana Anggaran Biaya (RAB) berhasil disimpan!';
-
-        
 
         return redirect()
             ->route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan])

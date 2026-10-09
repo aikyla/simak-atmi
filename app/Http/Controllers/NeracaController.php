@@ -173,6 +173,7 @@ class NeracaController extends Controller
             $rows[] = [
                 'label' => $account->nama_akun,
                 'amount' => $children->isEmpty() || $amount !== 0.0 ? $amount : null,
+                'account_id' => $account->id_coa,
                 'type' => $children->isEmpty() ? 'detail' : 'group',
                 'depth' => min($depth, 6),
             ];
@@ -195,7 +196,7 @@ class NeracaController extends Controller
         $debit = (float) ($amount->total_debit ?? 0);
         $credit = (float) ($amount->total_kredit ?? 0);
 
-        return round($account->normal_balance === 'CREDIT' ? $credit - $debit : $debit - $credit, 2);
+        return round($account->accounting_normal_balance === 'CREDIT' ? $credit - $debit : $debit - $credit, 2);
     }
 
     private function currentYearEarnings(Collection $accounts, int $year, string $endDate): float
@@ -242,14 +243,17 @@ class NeracaController extends Controller
             '<Style ss:ID="Section"><Font ss:Bold="1"/><Interior ss:Color="#D1D5DB" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
             '<Style ss:ID="Total"><Font ss:Bold="1"/><Interior ss:Color="#D1D5DB" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
             '<Style ss:ID="Final"><Font ss:Bold="1"/><Interior ss:Color="#FBAA19" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '<Style ss:ID="Amount"><NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red]-&quot;Rp&quot; #,##0.00"/><Alignment ss:Horizontal="Right"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
+            '<Style ss:ID="Amount"><NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red](&quot;Rp&quot; #,##0.00)"/><Alignment ss:Horizontal="Right"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
             '</Styles><Worksheet ss:Name="Neraca"><Table><Column ss:Width="460"/><Column ss:Width="160"/>';
         $xml .= '<Row><Cell ss:MergeAcross="1" ss:StyleID="Title"><Data ss:Type="String">Laporan Neraca</Data></Cell></Row>';
         $xml .= '<Row><Cell ss:MergeAcross="1" ss:StyleID="Period"><Data ss:Type="String">Periode laporan: '.$this->xmlEscape($report['period']).' (saldo s.d. '.$this->xmlEscape(Carbon::parse($report['tanggalAkhir'])->format('d/m/Y')).')</Data></Cell></Row>';
         $xml .= '<Row><Cell><Data ss:Type="String">Total Aset</Data></Cell>'.$this->xmlAmount($report['totals']['assets']).'</Row>';
         $xml .= '<Row><Cell><Data ss:Type="String">Total Liabilities</Data></Cell>'.$this->xmlAmount($report['totals']['liabilities']).'</Row>';
         $xml .= '<Row><Cell><Data ss:Type="String">Total Equities</Data></Cell>'.$this->xmlAmount($report['totals']['equities']).'</Row>';
-        $xml .= '<Row><Cell><Data ss:Type="String">Balance Check</Data></Cell><Cell><Data ss:Type="String">'.($report['totals']['is_balanced'] ? 'BALANCED' : 'NOT BALANCED').' ('.number_format($report['totals']['balance_difference'], 2, '.', '').')</Data></Cell></Row>';
+        $balanceStatus = $report['totals']['is_balanced']
+            ? 'BALANCED'
+            : 'NOT BALANCED (Rp'.number_format(abs($report['totals']['balance_difference']), 0, ',', '.').')';
+        $xml .= '<Row><Cell><Data ss:Type="String">Balance Check</Data></Cell><Cell><Data ss:Type="String">'.$balanceStatus.'</Data></Cell></Row>';
         $xml .= '<Row><Cell ss:StyleID="Header"><Data ss:Type="String">Chart of Accounts</Data></Cell><Cell ss:StyleID="Header"><Data ss:Type="String">Saldo</Data></Cell></Row>';
 
         foreach ($report['allRows'] as $row) {

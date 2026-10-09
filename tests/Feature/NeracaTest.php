@@ -103,6 +103,8 @@ class NeracaTest extends TestCase
             ->assertSee('BALANCED')
             ->assertSee('class="metric-val text-val-green"', false)
             ->assertDontSee('(Rp0)', false)
+            ->assertSee('coa_id='.$this->accounts['asset']->id_coa, false)
+            ->assertSee('start_date=2026-09-01', false)
             ->assertSee('Laba / (Rugi) Periode Berjalan')
             ->assertSee('value="2025"', false);
     }
@@ -116,8 +118,38 @@ class NeracaTest extends TestCase
             ->assertOk()
             ->assertSee('NOT BALANCED')
             ->assertSee('class="metric-val text-val-red"', false)
+            ->assertSee('class="metric-val amount-negative"', false)
+            ->assertSee('class="amount-link amount-negative"', false)
             ->assertSee('(Rp2.000.100)')
-            ->assertSee('Rp-2.000.000');
+            ->assertSee('(Rp2.000.000)')
+            ->assertDontSee('Rp-2.000.000');
+    }
+
+    public function test_account_class_uses_its_standard_normal_balance_even_if_metadata_is_misconfigured(): void
+    {
+        $this->accounts['liability']->update(['normal_balance' => 'DEBIT']);
+        $this->addDetail('2026-10-01', $this->accounts['liability'], 0, 1500);
+
+        $this->get(route('laporan.neraca', ['bulan' => 10, 'tahun' => 2026]))
+            ->assertOk()
+            ->assertSee('Rp1.500')
+            ->assertDontSee('(Rp1.500)');
+    }
+
+    public function test_linked_nominal_opens_the_selected_account_general_ledger_for_the_report_dates(): void
+    {
+        $this->addDetail('2026-09-10', $this->accounts['liability'], 0, 2500);
+
+        $this->get(route('buku-kas.index', [
+            'coa_id' => $this->accounts['liability']->id_coa,
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-09-30',
+        ]))
+            ->assertOk()
+            ->assertSee('Buku Besar Akun')
+            ->assertSee('Hutang Usaha')
+            ->assertSee('2026-09-01')
+            ->assertSee('Rp 2.500');
     }
 
     public function test_excel_export_includes_filtered_report_and_account_totals(): void

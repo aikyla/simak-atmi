@@ -1,0 +1,146 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class UserManagementTest extends TestCase
+{
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Schema::dropIfExists('users');
+        Schema::create('users', function (Blueprint $table) {
+            $table->id('id_user');
+            $table->string('nama');
+            $table->string('username')->unique();
+            $table->string('sandi');
+            $table->string('peran');
+            $table->timestamps();
+        });
+
+        $this->admin = $this->createUser('Admin Utama', 'admin', 'Admin');
+        $this->actingAs($this->admin);
+    }
+
+    public function test_admin_can_search_users_and_non_admins_are_forbidden(): void
+    {
+        $financeUser = $this->createUser('Finance Satu', 'finance', 'Staff Finance');
+        $this->createUser('Bagian Satu', 'bagian', 'Kepala Bagian');
+
+        $this->get(route('users.index', ['search' => 'Finance']))
+            ->assertOk()
+            ->assertSee('Finance Satu')
+            ->assertDontSee('Bagian Satu');
+
+        $this->actingAs($financeUser)
+            ->get(route('users.index'))
+            ->assertForbidden();
+    }
+
+    public function test_profile_dropdown_displays_the_authenticated_users_name_and_role(): void
+    {
+        $this->get(route('users.index'))
+            ->assertOk()
+            ->assertSee('name=Admin%20Utama', false)
+            ->assertSee('Avatar Admin Utama', false)
+            ->assertSee('>Admin</span>', false)
+            ->assertDontSee('Jane Doe');
+    }
+
+    public function test_admin_can_create_user_with_a_hashed_password(): void
+    {
+        $this->post(route('users.store'), [
+            'nama' => 'Pengguna Baru',
+            'username' => 'baru',
+            'sandi' => 'password-rahasia',
+            'peran' => 'Staff Finance',
+        ])->assertRedirect(route('users.index'));
+
+        $created = User::where('username', 'baru')->firstOrFail();
+        $this->assertSame('Pengguna Baru', $created->nama);
+        $this->assertSame('Staff Finance', $created->peran);
+        $this->assertTrue(Hash::check('password-rahasia', $created->sandi));
+    }
+
+    public function test_admin_can_update_profile_and_leave_password_unchanged(): void
+    {
+        $user = $this->createUser('Finance Satu', 'finance', 'Staff Finance');
+        $originalHash = $user->sandi;
+
+        $this->put(route('users.update', $user), [
+            'nama' => 'Finance Diperbarui',
+            'username' => 'finance',
+            'sandi' => '',
+            'peran' => 'Kepala Bagian',
+        ])->assertRedirect(route('users.index'));
+
+        $user->refresh();
+        $this->assertSame('Finance Diperbarui', $user->nama);
+        $this->assertSame('Kepala Bagian', $user->peran);
+        $this->assertSame($originalHash, $user->sandi);
+    }
+
+    public function test_username_must_be_unique_and_role_must_be_valid(): void
+    {
+        $existing = $this->createUser('Finance Satu', 'finance', 'Staff Finance');
+
+        $this->post(route('users.store'), [
+            'nama' => 'Pengguna Lain',
+            'username' => $existing->username,
+            'sandi' => 'password-rahasia',
+            'peran' => 'Direktur',
+        ])->assertSessionHasErrors(['username', 'peran']);
+    }
+
+    public function test_admin_cannot_delete_the_current_account_or_last_admin(): void
+    {
+        $this->delete(route('users.destroy', $this->admin))
+            ->assertSessionHasErrors('user');
+        $this->assertDatabaseHas('users', ['id_user' => $this->admin->id_user]);
+
+        $otherAdmin = $this->createUser('Admin Kedua', 'admin-kedua', 'Admin');
+        $this->delete(route('users.destroy', $otherAdmin))
+            ->assertSessionHasErrors('user');
+        $this->assertDatabaseHas('users', ['id_user' => $otherAdmin->id_user]);
+    }
+
+    public function test_last_admin_cannot_be_demoted(): void
+    {
+        $this->put(route('users.update', $this->admin), [
+            'nama' => $this->admin->nama,
+            'username' => $this->admin->username,
+            'sandi' => '',
+            'peran' => 'Staff Finance',
+        ])->assertSessionHasErrors('peran');
+
+        $this->assertSame('Admin', $this->admin->fresh()->peran);
+    }
+
+    public function test_admin_can_delete_another_user_when_an_admin_remains(): void
+    {
+        $user = $this->createUser('Finance Satu', 'finance', 'Staff Finance');
+
+        $this->delete(route('users.destroy', $user))
+            ->assertRedirect(route('users.index'));
+
+        $this->assertDatabaseMissing('users', ['id_user' => $user->id_user]);
+    }
+
+    private function createUser(string $name, string $username, string $role): User
+    {
+        return User::create([
+            'nama' => $name,
+            'username' => $username,
+            'sandi' => Hash::make('password'),
+            'peran' => $role,
+        ]);
+    }
+}
