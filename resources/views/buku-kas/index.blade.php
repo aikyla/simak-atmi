@@ -276,7 +276,7 @@
 </style>
 
 <div class="header-section">
-    <h1 class="page-title">Buku Kas & Bank</h1>
+    <h1 class="page-title">{{ $generalLedger ? 'Buku Besar Akun' : 'Buku Kas & Bank' }}</h1>
     <div class="sumber-dana-grid">
         @foreach (collect([['key' => 'cash', 'name' => 'Buku Kas']])->concat(
             $bankAccounts->map(fn ($bank) => [
@@ -304,19 +304,25 @@
 
 <div class="buku-card">
     <form class="filter-bar" method="GET" action="{{ route('buku-kas.index') }}">
-        <input type="hidden" name="account" value="{{ $accountKey }}">
-        <select class="periode-select" name="month" aria-label="Bulan" onchange="this.form.submit()">
-            @foreach (range(1, 12) as $monthOption)
-                <option value="{{ $monthOption }}" @selected($month === $monthOption)>
-                    {{ $monthNames[$monthOption] }}
-                </option>
-            @endforeach
-        </select>
-        <select class="periode-select" name="year" aria-label="Tahun" onchange="this.form.submit()">
-            @foreach ($years as $yearOption)
-                <option value="{{ $yearOption }}" @selected($year === $yearOption)>{{ $yearOption }}</option>
-            @endforeach
-        </select>
+        @if ($generalLedger)
+            <input type="hidden" name="coa_id" value="{{ $ledgerCoaId }}">
+            <input class="periode-select" type="date" name="start_date" value="{{ $startDate }}" aria-label="Tanggal mulai">
+            <input class="periode-select" type="date" name="end_date" value="{{ $endDate }}" aria-label="Tanggal akhir">
+        @else
+            <input type="hidden" name="account" value="{{ $accountKey }}">
+            <select class="periode-select" name="month" aria-label="Bulan" onchange="this.form.submit()">
+                @foreach (range(1, 12) as $monthOption)
+                    <option value="{{ $monthOption }}" @selected($month === $monthOption)>
+                        {{ $monthNames[$monthOption] }}
+                    </option>
+                @endforeach
+            </select>
+            <select class="periode-select" name="year" aria-label="Tahun" onchange="this.form.submit()">
+                @foreach ($years as $yearOption)
+                    <option value="{{ $yearOption }}" @selected($year === $yearOption)>{{ $yearOption }}</option>
+                @endforeach
+            </select>
+        @endif
         <div class="search-box">
             <i class="fa-solid fa-magnifying-glass"></i>
             <input type="search" name="q" value="{{ $search }}" class="search-input" placeholder="Cari deskripsi/no. ref">
@@ -338,12 +344,12 @@
                 <td>Rp {{ number_format($openingBalance, 0, ',', '.') }}</td>
             </tr>
             <tr>
-                <td class="label">Total Uang Masuk</td>
+                <td class="label">{{ $generalLedger ? 'Total Debit' : 'Total Uang Masuk' }}</td>
                 <td>:</td>
                 <td style="color: #059669; font-weight: 600;">Rp {{ number_format($totalIncome, 0, ',', '.') }}</td>
             </tr>
             <tr>
-                <td class="label">Total Uang Keluar</td>
+                <td class="label">{{ $generalLedger ? 'Total Kredit' : 'Total Uang Keluar' }}</td>
                 <td>:</td>
                 <td style="color: #DC2626; font-weight: 600;">Rp {{ number_format($totalExpense, 0, ',', '.') }}</td>
             </tr>

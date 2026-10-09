@@ -54,6 +54,16 @@ class UserManagementTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_profile_dropdown_displays_the_authenticated_users_name_and_role(): void
+    {
+        $this->get(route('users.index'))
+            ->assertOk()
+            ->assertSee('name=Admin%20Utama', false)
+            ->assertSee('Avatar Admin Utama', false)
+            ->assertSee('>Admin</span>', false)
+            ->assertDontSee('Jane Doe');
+    }
+
     public function test_admin_can_create_user_with_a_hashed_password(): void
     {
         $this->post(route('users.store'), [
