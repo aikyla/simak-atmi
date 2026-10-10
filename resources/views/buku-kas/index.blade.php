@@ -19,7 +19,7 @@
     /* TAB PILIHAN KAS & BANK */
     .sumber-dana-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
         gap: 12px;
         margin-bottom: 24px;
     }
@@ -28,7 +28,7 @@
         background: #FFFFFF;
         border: 1px solid #D1D5DB;
         border-radius: 12px;
-        padding: 12px 16px;
+        padding: 10px 24px;
         font-size: 13.5px;
         font-weight: 700;
         color: #374151;
@@ -36,7 +36,6 @@
         box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.08);
         transition: all 0.2s ease;
         min-width: 0;
-        min-height: 58px;
         text-align: center;
         text-decoration: none;
         display: flex;
@@ -208,7 +207,7 @@
         text-align: center;
         font-weight: 700;
         color: #000000;
-        background-color: #FFFFFF;
+        background-color: #FBAA19;
     }
 
     .buku-table td {
@@ -254,6 +253,18 @@
         color: #000000;
     }
 
+    .text-red-600 { color: #DC2626 !important; }
+    .deficit-badge {
+        display: inline-block;
+        margin-left: 8px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: #FEE2E2;
+        color: #B91C1C;
+        font-size: 11px;
+        font-weight: 700;
+        vertical-align: middle;
+    }
     .pagination-links { margin-top: 16px; }
     .search-submit {
         border: 0;
@@ -275,6 +286,12 @@
     }
 </style>
 
+@php
+    $formatSaldo = fn ($amount) => $amount < 0
+        ? '(Rp '.number_format(abs($amount), 0, ',', '.').')'
+        : 'Rp '.number_format($amount, 0, ',', '.');
+@endphp
+
 <div class="header-section">
     <h1 class="page-title">Buku Kas & Bank</h1>
     <div class="sumber-dana-grid">
@@ -294,7 +311,7 @@
 </div>
 
 <div class="action-export-row">
-    <a class="btn-cetak-pdf" href="{{ route('buku-kas.print', request()->query()) }}" target="_blank" rel="noopener">
+    <a class="btn-cetak-pdf" href="{{ route('buku-kas.print', request()->query()) }}">
         <i class="fa-solid fa-file-pdf"></i> Cetak PDF
     </a>
     <a class="btn-ekspor-excel" href="{{ route('buku-kas.export', request()->query()) }}">
@@ -307,9 +324,7 @@
         <input type="hidden" name="account" value="{{ $accountKey }}">
         <select class="periode-select" name="month" aria-label="Bulan" onchange="this.form.submit()">
             @foreach (range(1, 12) as $monthOption)
-                <option value="{{ $monthOption }}" @selected($month === $monthOption)>
-                    {{ $monthNames[$monthOption] }}
-                </option>
+                <option value="{{ $monthOption }}" @selected($month === $monthOption)>{{ $monthNames[$monthOption] }}</option>
             @endforeach
         </select>
         <select class="periode-select" name="year" aria-label="Tahun" onchange="this.form.submit()">
@@ -335,22 +350,25 @@
             <tr>
                 <td class="label">Saldo Awal</td>
                 <td>:</td>
-                <td>Rp {{ number_format($openingBalance, 0, ',', '.') }}</td>
+                <td>{{ $formatSaldo($openingBalance) }}</td>
             </tr>
             <tr>
                 <td class="label">Total Uang Masuk</td>
                 <td>:</td>
-                <td style="color: #059669; font-weight: 600;">Rp {{ number_format($totalIncome, 0, ',', '.') }}</td>
+                <td style="color: #059669; font-weight: 600;">Rp {{ number_format(abs($totalIncome), 0, ',', '.') }}</td>
             </tr>
             <tr>
                 <td class="label">Total Uang Keluar</td>
                 <td>:</td>
-                <td style="color: #DC2626; font-weight: 600;">Rp {{ number_format($totalExpense, 0, ',', '.') }}</td>
+                <td style="color: #DC2626; font-weight: 600;">Rp {{ number_format(abs($totalExpense), 0, ',', '.') }}</td>
             </tr>
             <tr>
                 <td class="label">Saldo saat ini</td>
                 <td>:</td>
-                <td style="font-weight: 800; font-size: 15px; color: #000000;">Rp {{ number_format($currentBalance, 0, ',', '.') }}</td>
+                <td class="font-weight-bold {{ $currentBalance < 0 ? 'text-red-600' : '' }}" style="font-weight: 800; font-size: 15px;">
+                    {{ $formatSaldo($currentBalance) }}
+                    @if ($currentBalance < 0)<span class="deficit-badge">Defisit / Overdrawn</span>@endif
+                </td>
             </tr>
         </table>
     </div>
@@ -375,9 +393,9 @@
                         <td style="text-align: center;">{{ $transaction->date }}</td>
                         <td style="text-align: center; font-weight: 600;">{{ $transaction->counterpartCode }}</td>
                         <td>{{ $transaction->description }}</td>
-                        <td style="text-align: right;">{{ $transaction->debit ? 'Rp '.number_format($transaction->debit, 0, ',', '.') : '-' }}</td>
-                        <td style="text-align: right;">{{ $transaction->credit ? 'Rp '.number_format($transaction->credit, 0, ',', '.') : '-' }}</td>
-                        <td style="text-align: right; font-weight: 700;">Rp {{ number_format($transaction->balance, 0, ',', '.') }}</td>
+                        <td style="text-align: right;">{{ $transaction->debit ? 'Rp '.number_format(abs($transaction->debit), 0, ',', '.') : '-' }}</td>
+                        <td style="text-align: right;">{{ $transaction->credit ? 'Rp '.number_format(abs($transaction->credit), 0, ',', '.') : '-' }}</td>
+                        <td style="text-align: right; font-weight: 700;" class="{{ $transaction->balance < 0 ? 'text-red-600' : '' }}">{{ $formatSaldo($transaction->balance) }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="7" class="empty-state">Tidak ada transaksi untuk periode dan pencarian ini.</td></tr>

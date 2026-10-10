@@ -18,6 +18,8 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as SpreadsheetDate;
 
 class TransaksiController extends Controller
 {
+    private const BANK_SOURCE_PARENT_CODE = '1.120.200';
+
     public function index()
     {
         $cashSourceAccounts = $this->cashSourceAccounts();
@@ -366,7 +368,9 @@ class TransaksiController extends Controller
     private function cashSourceAccounts()
     {
         return ChartOfAccount::query()
-            ->cashSources()
+            ->whereNotNull('id_ortu')
+            ->whereHas('parent', fn ($query) => $query->whereIn('kode_akun', ['1.110.100', '1.110.200']))
+            ->whereDoesntHave('children')
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);
     }
@@ -374,7 +378,9 @@ class TransaksiController extends Controller
     private function bankSourceAccounts()
     {
         return ChartOfAccount::query()
-            ->bankSources()
+            ->whereNotNull('id_ortu')
+            ->whereHas('parent', fn ($query) => $query->where('kode_akun', self::BANK_SOURCE_PARENT_CODE))
+            ->whereDoesntHave('children')
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);
     }
