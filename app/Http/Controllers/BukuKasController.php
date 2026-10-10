@@ -36,11 +36,19 @@ class BukuKasController extends Controller
     public function index(Request $request)
     {
         $data = $this->ledgerData($request);
+        $printQuery = clone $data['query'];
         $data['transactions'] = $this->paginateLedgerRows(
             $data['query'],
             $data['accountIds'],
             $data['openingBalance'],
-            $data['search'] !== '',
+            $data['ledgerCoaId'],
+            $data['normalBalance'],
+            $data['startDate']
+        );
+        $data['printTransactions'] = $this->ledgerRows(
+            $printQuery->get(),
+            $data['accountIds'],
+            $data['openingBalance'],
             $data['ledgerCoaId'],
             $data['normalBalance'],
             $data['startDate']
@@ -56,9 +64,9 @@ class BukuKasController extends Controller
             $data['query']->get(),
             $data['accountIds'],
             $data['openingBalance'],
-            $data['search'] !== '',
             $data['ledgerCoaId'],
-            $data['normalBalance']
+            $data['normalBalance'],
+            $data['startDate']
         );
 
         return view('buku-kas.print', $data);
@@ -71,30 +79,33 @@ class BukuKasController extends Controller
             $data['query']->get(),
             $data['accountIds'],
             $data['openingBalance'],
-            $data['search'] !== '',
             $data['ledgerCoaId'],
-            $data['normalBalance']
+            $data['normalBalance'],
+            $data['startDate']
         );
 
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Buku Kas Bank');
         $sheet->fromArray([
-            ['Buku', $data['account']->nama_akun],
+            ['Judul Buku', $data['accountKey'] === 'cash' ? 'Buku Kas' : 'Buku Bank'],
+            ['INFORMASI REKENING'],
+            ['Rekening', $data['account']->nama_akun],
             ['Periode', $data['periodLabel']],
-            ['Saldo awal', null],
-            ['Total uang masuk', null],
-            ['Total uang keluar', null],
-            ['Saldo saat ini', null],
+            ['Saldo Awal', null],
+            ['Total Uang Masuk', null],
+            ['Total Uang Keluar', null],
+            ['Saldo Saat Ini', null],
             [],
             ['No. Ref', 'Tanggal', 'Kode COA', 'Deskripsi Transaksi', 'Debit', 'Kredit', 'Saldo'],
         ], null, 'A1');
-        $sheet->setCellValue('B3', $data['openingBalance']);
-        $sheet->setCellValue('B4', $data['totalIncome']);
-        $sheet->setCellValue('B5', $data['totalExpense']);
-        $sheet->setCellValue('B6', $data['currentBalance']);
+        $sheet->mergeCells('A2:B2');
+        $sheet->setCellValue('B5', $data['openingBalance']);
+        $sheet->setCellValue('B6', $data['totalIncome']);
+        $sheet->setCellValue('B7', $data['totalExpense']);
+        $sheet->setCellValue('B8', $data['currentBalance']);
 
-        $rowNumber = 9;
+        $rowNumber = 11;
         foreach ($transactions as $transaction) {
             $sheet->fromArray([[
                 $transaction->reference,
@@ -106,29 +117,56 @@ class BukuKasController extends Controller
                 $transaction->balance,
             ]], null, 'A'.$rowNumber++);
         }
-        $lastDataRow = max(8, $rowNumber - 1);
-        $sheet->getStyle('A1:A6')->getFont()->setBold(true);
-        $sheet->getStyle('A8:G8')->applyFromArray([
+        $lastDataRow = max(10, $rowNumber - 1);
+        $sheet->getStyle('A1:B2')->getFont()->setBold(true);
+        $sheet->getStyle('A2:B2')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 12],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E5E7EB']],
+        ]);
+        $sheet->getStyle('A3:A8')->getFont()->setBold(true);
+        $sheet->getStyle('A10:G10')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '074768']],
             'alignment' => ['horizontal' => 'center', 'vertical' => 'center'],
         ]);
-        $sheet->getStyle('A8:G'.$lastDataRow)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
-        $sheet->getStyle('A1:B6')->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_HAIR);
+        $sheet->getStyle('A10:G'.$lastDataRow)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle('A3:B8')->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_HAIR);
         if ($transactions->isNotEmpty()) {
-            $table = new Table('A8:G'.$lastDataRow, 'BukuKasBank');
+            $table = new Table('A10:G'.$lastDataRow, 'BukuKasBank');
             $table->getStyle()
                 ->setTheme('TableStyleMedium2')
                 ->setShowRowStripes(true);
             $sheet->addTable($table);
         }
-        foreach (range('E', 'G') as $column) {
-            $sheet->getStyle($column.'9:'.$column.$lastDataRow)
-                ->getNumberFormat()
-                ->setFormatCode('"Rp" #,##0.00;[Red]-"Rp" #,##0.00');
+        $totalRow = $rowNumber;
+        $sheet->mergeCells("A{$totalRow}:D{$totalRow}");
+        $sheet->setCellValue("A{$totalRow}", 'TOTAL MUTASI PERIODE INI');
+        $sheet->setCellValue("E{$totalRow}", $data['totalIncome']);
+        $sheet->setCellValue("F{$totalRow}", $data['totalExpense']);
+        $sheet->setCellValue("G{$totalRow}", $data['currentBalance']);
+        $sheet->getStyle("A{$totalRow}:G{$totalRow}")->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E5E7EB']],
+            'borders' => [
+                'top' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '374151']],
+                'bottom' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '374151']],
+            ],
+        ]);
+        $sheet->getStyle('A10:G'.$totalRow)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        if ($transactions->isNotEmpty()) {
+            foreach (['E', 'F'] as $column) {
+                $sheet->getStyle($column.'11:'.$column.$lastDataRow)
+                    ->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);"-"');
+            }
+            $sheet->getStyle('G11:G'.$lastDataRow)
+                ->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0');
         }
-        $sheet->getStyle('B3:B6')->getNumberFormat()->setFormatCode('"Rp" #,##0.00;[Red]-"Rp" #,##0.00');
-        $sheet->freezePane('A9');
+        $sheet->getStyle("E{$totalRow}:G{$totalRow}")
+            ->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0');
+        $sheet->getStyle('E'.$totalRow.':F'.$totalRow)
+            ->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);"-"');
+        $sheet->getStyle('B5:B8')->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0');
+        $sheet->freezePane('A11');
         foreach (range('A', 'G') as $column) {
             $sheet->getColumnDimension($column)->setAutoSize(true);
         }
@@ -151,11 +189,15 @@ class BukuKasController extends Controller
     private function ledgerData(Request $request): array
     {
         $cashAccounts = ChartOfAccount::query()
-            ->cashSources()
+            ->whereNotNull('id_ortu')
+            ->whereHas('parent', fn ($query) => $query->whereIn('kode_akun', ['1.110.100', '1.110.200']))
+            ->whereDoesntHave('children')
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);
         $bankAccounts = ChartOfAccount::query()
-            ->bankSources()
+            ->whereNotNull('id_ortu')
+            ->whereHas('parent', fn ($query) => $query->where('kode_akun', '1.120.200'))
+            ->whereDoesntHave('children')
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);
 
@@ -279,8 +321,7 @@ class BukuKasController extends Controller
         ?string $startDate,
         ?string $endDate,
         ?int $ledgerCoaId = null
-    ): array
-    {
+    ): array {
         if ($accountIds === []) {
             return ['debit' => 0.0, 'credit' => 0.0];
         }
@@ -300,8 +341,8 @@ class BukuKasController extends Controller
             $query->whereDate('transaksi.tgl_transaksi', '<=', $endDate);
         }
 
-        $totals = $query->selectRaw('COALESCE(SUM(detail_transaksi.debit), 0) as debit')
-            ->selectRaw('COALESCE(SUM(detail_transaksi.kredit), 0) as credit')
+        $totals = $query->selectRaw('COALESCE(SUM(ABS(detail_transaksi.debit)), 0) as debit')
+            ->selectRaw('COALESCE(SUM(ABS(detail_transaksi.kredit)), 0) as credit')
             ->first();
 
         return ['debit' => (float) $totals->debit, 'credit' => (float) $totals->credit];
@@ -311,7 +352,6 @@ class BukuKasController extends Controller
         Builder $query,
         array $accountIds,
         float $openingBalance,
-        bool $searched,
         ?int $ledgerCoaId = null,
         string $normalBalance = 'DEBIT',
         ?string $periodStart = null
@@ -322,23 +362,13 @@ class BukuKasController extends Controller
             return $transactions->setCollection(collect());
         }
 
-        $first = $items->first();
-        $balance = $openingBalance + $this->movementBefore(
-            $accountIds,
-            $periodStart ?? $first->tgl_transaksi->copy()->startOfMonth()->format('Y-m-d'),
-            $first->tgl_transaksi->format('Y-m-d'),
-            $first->id_transaksi,
-            $ledgerCoaId,
-            $normalBalance
-        );
-
         return $transactions->setCollection($this->ledgerRows(
             $items,
             $accountIds,
-            $balance,
-            $searched,
+            $openingBalance,
             $ledgerCoaId,
-            $normalBalance
+            $normalBalance,
+            $periodStart
         ));
     }
 
@@ -364,8 +394,8 @@ class BukuKasController extends Controller
         }
 
         $movementColumn = $normalBalance === 'CREDIT'
-            ? 'detail_transaksi.kredit - detail_transaksi.debit'
-            : 'detail_transaksi.debit - detail_transaksi.kredit';
+            ? 'ABS(detail_transaksi.kredit) - ABS(detail_transaksi.debit)'
+            : 'ABS(detail_transaksi.debit) - ABS(detail_transaksi.kredit)';
 
         return (float) $query
             ->whereDate('transaksi.tgl_transaksi', '>=', $periodStart)
@@ -398,8 +428,8 @@ class BukuKasController extends Controller
                 ->whereIn('detail_transaksi.id_coa', $accountIds);
         }
         $movementColumn = $normalBalance === 'CREDIT'
-            ? 'detail_transaksi.kredit - detail_transaksi.debit'
-            : 'detail_transaksi.debit - detail_transaksi.kredit';
+            ? 'ABS(detail_transaksi.kredit) - ABS(detail_transaksi.debit)'
+            : 'ABS(detail_transaksi.debit) - ABS(detail_transaksi.kredit)';
 
         return (float) $query
             ->where(function ($query) use ($previousDate, $previousId) {
@@ -424,10 +454,23 @@ class BukuKasController extends Controller
         Collection $transactions,
         array $accountIds,
         float $balance,
-        bool $searched = false,
         ?int $ledgerCoaId = null,
-        string $normalBalance = 'DEBIT'
+        string $normalBalance = 'DEBIT',
+        ?string $periodStart = null
     ): Collection {
+        if ($transactions->isEmpty()) {
+            return $transactions;
+        }
+
+        $first = $transactions->first();
+        $balance += $this->movementBefore(
+            $accountIds,
+            $periodStart ?? $first->tgl_transaksi->copy()->startOfMonth()->format('Y-m-d'),
+            $first->tgl_transaksi->format('Y-m-d'),
+            $first->id_transaksi,
+            $ledgerCoaId,
+            $normalBalance
+        );
         $previousDate = null;
         $previousId = null;
 
@@ -436,7 +479,6 @@ class BukuKasController extends Controller
             &$balance,
             &$previousDate,
             &$previousId,
-            $searched,
             $ledgerCoaId,
             $normalBalance
         ) {
@@ -444,10 +486,10 @@ class BukuKasController extends Controller
             $targetDetails = $transaction->details->filter(
                 fn ($detail) => in_array((int) $detail->id_coa, $targetIds, true)
             );
-            $debit = (float) $targetDetails->sum('debit');
-            $credit = (float) $targetDetails->sum('kredit');
+            $debit = (float) $targetDetails->sum(fn ($detail) => abs((float) $detail->debit));
+            $credit = (float) $targetDetails->sum(fn ($detail) => abs((float) $detail->kredit));
             $transactionDate = $transaction->tgl_transaksi->format('Y-m-d');
-            if ($searched && $previousDate !== null && $previousId !== null) {
+            if ($previousDate !== null && $previousId !== null) {
                 $balance += $this->movementBetween(
                     $accountIds,
                     $previousDate,

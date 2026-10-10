@@ -19,7 +19,7 @@
     /* TAB PILIHAN KAS & BANK */
     .sumber-dana-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
         gap: 12px;
         margin-bottom: 24px;
     }
@@ -28,7 +28,7 @@
         background: #FFFFFF;
         border: 1px solid #D1D5DB;
         border-radius: 12px;
-        padding: 12px 16px;
+        padding: 10px 24px;
         font-size: 13.5px;
         font-weight: 700;
         color: #374151;
@@ -36,7 +36,6 @@
         box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.08);
         transition: all 0.2s ease;
         min-width: 0;
-        min-height: 58px;
         text-align: center;
         text-decoration: none;
         display: flex;
@@ -208,7 +207,7 @@
         text-align: center;
         font-weight: 700;
         color: #000000;
-        background-color: #FFFFFF;
+        background-color: #FBAA19;
     }
 
     .buku-table td {
@@ -254,6 +253,18 @@
         color: #000000;
     }
 
+    .text-red-600 { color: #DC2626 !important; }
+    .deficit-badge {
+        display: inline-block;
+        margin-left: 8px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: #FEE2E2;
+        color: #B91C1C;
+        font-size: 11px;
+        font-weight: 700;
+        vertical-align: middle;
+    }
     .pagination-links { margin-top: 16px; }
     .search-submit {
         border: 0;
@@ -267,13 +278,81 @@
     .summary-table td { padding: 5px 0; }
     .summary-table td.label { width: 190px; }
     .empty-state { text-align: center; color: #6B7280; padding: 28px !important; }
+    .print-heading, .buku-table tfoot, .print-ledger-rows { display: none; }
     @media print {
-        .layout-sidebar, .sidebar, header, nav, .header-section, .action-export-row, .filter-bar,
-        .pagination-container, .pagination-links { display: none !important; }
-        .buku-card { border: 0; box-shadow: none; padding: 0; }
-        body { background: #fff !important; }
+        @page { size: landscape; margin: 12mm; }
+        html, body {
+            width: auto !important;
+            min-height: 0 !important;
+            height: auto !important;
+            overflow: visible !important;
+            background: #fff !important;
+        }
+        .topbar, .sidebar, .header-section, .action-export-row, .filter-bar,
+        .pagination-container, .pagination-links, .print-heading-screen-only { display: none !important; }
+        .app-body {
+            display: block !important;
+            width: auto !important;
+            height: auto !important;
+            padding: 0 !important;
+            overflow: visible !important;
+        }
+        .main-content {
+            display: block !important;
+            width: auto !important;
+            height: auto !important;
+            overflow: visible !important;
+            padding: 0 !important;
+        }
+        .print-heading {
+            display: block !important;
+            margin: 0 0 16px;
+        }
+        .print-heading h1 { margin: 0 0 4px; font-size: 22px; }
+        .print-heading p { margin: 0; color: #4B5563; }
+        .buku-card {
+            width: 100% !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+        }
+        .info-rekening-box { margin-bottom: 18px; }
+        .table-container { width: 100% !important; overflow: visible !important; }
+        .buku-table {
+            width: 100% !important;
+            border-collapse: collapse !important;
+            font-size: 10px !important;
+        }
+        .buku-table th, .buku-table td {
+            border: 1px solid #111 !important;
+            padding: 6px !important;
+        }
+        .buku-table th {
+            background-color: #FBAA19 !important;
+            color: #000 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .buku-table tbody.screen-ledger-rows { display: none !important; }
+        .buku-table tbody.print-ledger-rows { display: table-row-group !important; }
+        .buku-table tfoot { display: table-footer-group !important; }
+        .buku-table tfoot td {
+            background: #E5E7EB !important;
+            color: #111 !important;
+            font-weight: 800 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .text-red-600 { color: #DC2626 !important; }
     }
 </style>
+
+@php
+    $formatSaldo = fn ($amount) => $amount < 0
+        ? '(Rp '.number_format(abs($amount), 0, ',', '.').')'
+        : 'Rp '.number_format($amount, 0, ',', '.');
+@endphp
 
 <div class="header-section">
     <h1 class="page-title">{{ $generalLedger ? 'Buku Besar Akun' : 'Buku Kas & Bank' }}</h1>
@@ -294,15 +373,19 @@
 </div>
 
 <div class="action-export-row">
-    <a class="btn-cetak-pdf" href="{{ route('buku-kas.print', request()->query()) }}" target="_blank" rel="noopener">
+    <button class="btn-cetak-pdf" type="button" onclick="window.print()">
         <i class="fa-solid fa-file-pdf"></i> Cetak PDF
-    </a>
+    </button>
     <a class="btn-ekspor-excel" href="{{ route('buku-kas.export', request()->query()) }}">
         <i class="fa-solid fa-file-excel"></i> Ekspor Excel
     </a>
 </div>
 
 <div class="buku-card">
+    <div class="print-heading">
+        <h1>{{ $account->nama_akun }}</h1>
+        <p>{{ $periodLabel }}{{ $search !== '' ? ' · Pencarian: '.$search : '' }}</p>
+    </div>
     <form class="filter-bar" method="GET" action="{{ route('buku-kas.index') }}">
         @if ($generalLedger)
             <input type="hidden" name="coa_id" value="{{ $ledgerCoaId }}">
@@ -341,22 +424,25 @@
             <tr>
                 <td class="label">Saldo Awal</td>
                 <td>:</td>
-                <td>Rp {{ number_format($openingBalance, 0, ',', '.') }}</td>
+                <td>{{ $formatSaldo($openingBalance) }}</td>
             </tr>
             <tr>
                 <td class="label">{{ $generalLedger ? 'Total Debit' : 'Total Uang Masuk' }}</td>
                 <td>:</td>
-                <td style="color: #059669; font-weight: 600;">Rp {{ number_format($totalIncome, 0, ',', '.') }}</td>
+                <td style="color: #059669; font-weight: 600;">Rp {{ number_format(abs($totalIncome), 0, ',', '.') }}</td>
             </tr>
             <tr>
                 <td class="label">{{ $generalLedger ? 'Total Kredit' : 'Total Uang Keluar' }}</td>
                 <td>:</td>
-                <td style="color: #DC2626; font-weight: 600;">Rp {{ number_format($totalExpense, 0, ',', '.') }}</td>
+                <td style="color: #DC2626; font-weight: 600;">Rp {{ number_format(abs($totalExpense), 0, ',', '.') }}</td>
             </tr>
             <tr>
                 <td class="label">Saldo saat ini</td>
                 <td>:</td>
-                <td style="font-weight: 800; font-size: 15px; color: #000000;">Rp {{ number_format($currentBalance, 0, ',', '.') }}</td>
+                <td class="font-weight-bold {{ $currentBalance < 0 ? 'text-red-600' : '' }}" style="font-weight: 800; font-size: 15px;">
+                    {{ $formatSaldo($currentBalance) }}
+                    @if ($currentBalance < 0)<span class="deficit-badge">Defisit / Overdrawn</span>@endif
+                </td>
             </tr>
         </table>
     </div>
@@ -374,21 +460,44 @@
                     <th style="width: 150px;">Saldo</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody class="screen-ledger-rows">
                 @forelse ($transactions as $transaction)
                     <tr>
                         <td style="text-align: center;">{{ $transaction->reference }}</td>
                         <td style="text-align: center;">{{ $transaction->date }}</td>
                         <td style="text-align: center; font-weight: 600;">{{ $transaction->counterpartCode }}</td>
                         <td>{{ $transaction->description }}</td>
-                        <td style="text-align: right;">{{ $transaction->debit ? 'Rp '.number_format($transaction->debit, 0, ',', '.') : '-' }}</td>
-                        <td style="text-align: right;">{{ $transaction->credit ? 'Rp '.number_format($transaction->credit, 0, ',', '.') : '-' }}</td>
-                        <td style="text-align: right; font-weight: 700;">Rp {{ number_format($transaction->balance, 0, ',', '.') }}</td>
+                        <td style="text-align: right;">{{ $transaction->debit ? 'Rp '.number_format(abs($transaction->debit), 0, ',', '.') : '-' }}</td>
+                        <td style="text-align: right;">{{ $transaction->credit ? 'Rp '.number_format(abs($transaction->credit), 0, ',', '.') : '-' }}</td>
+                        <td style="text-align: right; font-weight: 700;" class="{{ $transaction->balance < 0 ? 'text-red-600' : '' }}">{{ $formatSaldo($transaction->balance) }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="7" class="empty-state">Tidak ada transaksi untuk periode dan pencarian ini.</td></tr>
                 @endforelse
             </tbody>
+            <tbody class="print-ledger-rows">
+                @forelse ($printTransactions as $transaction)
+                    <tr>
+                        <td style="text-align: center;">{{ $transaction->reference }}</td>
+                        <td style="text-align: center;">{{ $transaction->date }}</td>
+                        <td style="text-align: center; font-weight: 600;">{{ $transaction->counterpartCode }}</td>
+                        <td>{{ $transaction->description }}</td>
+                        <td style="text-align: right;">{{ $transaction->debit ? 'Rp '.number_format(abs($transaction->debit), 0, ',', '.') : '-' }}</td>
+                        <td style="text-align: right;">{{ $transaction->credit ? 'Rp '.number_format(abs($transaction->credit), 0, ',', '.') : '-' }}</td>
+                        <td style="text-align: right; font-weight: 700;" class="{{ $transaction->balance < 0 ? 'text-red-600' : '' }}">{{ $formatSaldo($transaction->balance) }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="7" class="empty-state">Tidak ada transaksi untuk periode dan pencarian ini.</td></tr>
+                @endforelse
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="4">TOTAL MUTASI PERIODE INI</td>
+                    <td>Rp {{ number_format(abs($totalIncome), 0, ',', '.') }}</td>
+                    <td>Rp {{ number_format(abs($totalExpense), 0, ',', '.') }}</td>
+                    <td class="{{ $currentBalance < 0 ? 'text-red-600' : '' }}">{{ $formatSaldo($currentBalance) }}</td>
+                </tr>
+            </tfoot>
         </table>
     </div>
 
