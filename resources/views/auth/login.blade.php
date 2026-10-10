@@ -22,6 +22,7 @@
             background: linear-gradient(180deg, #0D2A39 0%, #11415A 52%, #276A8C 100%);
             display: flex; flex-direction: column; justify-content: center; align-items: center;
             padding: 40px; text-align: center; color: #FFFFFF;
+            overflow: hidden; 
         }
 
         .logo-img { max-width: 260px; height: auto; margin-bottom: 30px; }
@@ -32,6 +33,7 @@
         .right-panel {
             flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;
             padding: 40px 20px; background-color: #FFFFFF;
+            overflow: hidden;
         }
 
         .welcome-title { font-size: 28px; font-weight: 800; color: #000000; margin-bottom: 6px; }

@@ -25,6 +25,17 @@
     .buku-table td:nth-child(5), .buku-table td:nth-child(6), .buku-table td:nth-child(7) { text-align: right; white-space: nowrap; }
     .buku-table tfoot { font-weight: 800; background: #E5E7EB; }
     .text-red-600 { color: #DC2626 !important; }
+    .deficit-badge {
+        display: inline-block;
+        margin-left: 8px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: #FEE2E2;
+        color: #B91C1C;
+        font-size: 11px;
+        font-weight: 700;
+        vertical-align: middle;
+    }
     @media print {
         .print-toolbar, .layout-sidebar, .sidebar, header, nav { display: none !important; }
         .buku-card { border: 0; box-shadow: none; padding: 0; }
@@ -52,11 +63,14 @@
     <table class="summary-table">
         <tr><td>Rekening</td><td>{{ $account->nama_akun }}</td></tr>
         <tr><td>Saldo Awal</td><td>{{ $formatSaldo($openingBalance) }}</td></tr>
-        <tr><td>Total Uang Masuk</td><td>Rp {{ number_format(abs($totalIncome), 0, ',', '.') }}</td></tr>
-        <tr><td>Total Uang Keluar</td><td>Rp {{ number_format(abs($totalExpense), 0, ',', '.') }}</td></tr>
+        <tr><td>{{ $generalLedger ? 'Total Debit' : 'Total Uang Masuk' }}</td><td>Rp {{ number_format(abs($totalIncome), 0, ',', '.') }}</td></tr>
+        <tr><td>{{ $generalLedger ? 'Total Kredit' : 'Total Uang Keluar' }}</td><td>Rp {{ number_format(abs($totalExpense), 0, ',', '.') }}</td></tr>
         <tr>
             <td>Saldo saat ini</td>
-            <td class="{{ $currentBalance < 0 ? 'text-red-600' : '' }}"><strong>{{ $formatSaldo($currentBalance) }}</strong></td>
+            <td class="{{ $currentBalance < 0 ? 'text-red-600' : '' }}">
+                <strong>{{ $formatSaldo($currentBalance) }}</strong>
+                @if ($currentBalance < 0)<span class="deficit-badge">Defisit / Overdrawn</span>@endif
+            </td>
         </tr>
     </table>
     <table class="buku-table">

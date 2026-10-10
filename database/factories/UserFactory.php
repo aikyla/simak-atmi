@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Hash;
 
 class UserFactory extends Factory
 {
-
     protected static ?string $password;
 
     public function definition(): array

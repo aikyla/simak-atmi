@@ -41,13 +41,17 @@ class BukuKasController extends Controller
             $data['query'],
             $data['accountIds'],
             $data['openingBalance'],
-            $data['search'] !== ''
+            $data['ledgerCoaId'],
+            $data['normalBalance'],
+            $data['startDate']
         );
         $data['printTransactions'] = $this->ledgerRows(
             $printQuery->get(),
             $data['accountIds'],
             $data['openingBalance'],
-            $data['search'] !== ''
+            $data['ledgerCoaId'],
+            $data['normalBalance'],
+            $data['startDate']
         );
 
         return view('buku-kas.index', $data);
@@ -60,7 +64,9 @@ class BukuKasController extends Controller
             $data['query']->get(),
             $data['accountIds'],
             $data['openingBalance'],
-            $data['search'] !== ''
+            $data['ledgerCoaId'],
+            $data['normalBalance'],
+            $data['startDate']
         );
 
         return view('buku-kas.print', $data);
@@ -73,7 +79,9 @@ class BukuKasController extends Controller
             $data['query']->get(),
             $data['accountIds'],
             $data['openingBalance'],
-            $data['search'] !== ''
+            $data['ledgerCoaId'],
+            $data['normalBalance'],
+            $data['startDate']
         );
 
         $spreadsheet = new Spreadsheet;
@@ -193,17 +201,30 @@ class BukuKasController extends Controller
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);
 
+        $ledgerFilters = $request->validate([
+            'coa_id' => ['sometimes', 'integer', 'exists:coa,id_coa'],
+            'start_date' => ['sometimes', 'required_with:end_date', 'date_format:Y-m-d'],
+            'end_date' => ['sometimes', 'required_with:start_date', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+        ]);
+        $ledgerCoaId = isset($ledgerFilters['coa_id']) ? (int) $ledgerFilters['coa_id'] : null;
         $validAccountKeys = array_merge(['cash'], $bankAccounts->pluck('id_coa')->map(fn ($id) => (string) $id)->all());
         $accountKey = (string) ($request->validate([
             'account' => ['sometimes', 'string', Rule::in($validAccountKeys)],
         ])['account'] ?? 'cash');
+        if ($ledgerCoaId !== null) {
+            $accountKey = 'coa-'.$ledgerCoaId;
+        }
 
-        $account = $accountKey === 'cash'
+        $account = $ledgerCoaId !== null
+            ? ChartOfAccount::query()->findOrFail($ledgerCoaId)
+            : ($accountKey === 'cash'
             ? (object) ['id_coa' => null, 'kode_akun' => '', 'nama_akun' => 'Buku Kas']
-            : $bankAccounts->firstWhere('id_coa', (int) $accountKey);
-        $accountIds = $accountKey === 'cash'
+            : $bankAccounts->firstWhere('id_coa', (int) $accountKey));
+        $accountIds = $ledgerCoaId !== null
+            ? [$ledgerCoaId]
+            : ($accountKey === 'cash'
             ? $cashAccounts->pluck('id_coa')->all()
-            : [(int) $accountKey];
+            : [(int) $accountKey]);
 
         $period = $request->validate([
             'month' => ['sometimes', 'integer', 'between:1,12'],
@@ -213,21 +234,36 @@ class BukuKasController extends Controller
         $month = (int) ($period['month'] ?? now()->month);
         $year = (int) ($period['year'] ?? now()->year);
         $search = trim((string) ($period['q'] ?? ''));
-        $startDate = sprintf('%04d-%02d-01', $year, $month);
-        $endDate = date('Y-m-t', strtotime($startDate));
-        $periodLabel = self::MONTH_NAMES[$month].' '.$year;
+        $monthStart = sprintf('%04d-%02d-01', $year, $month);
+        $startDate = $ledgerFilters['start_date'] ?? $monthStart;
+        $endDate = $ledgerFilters['end_date'] ?? date('Y-m-t', strtotime($monthStart));
+        $month = (int) substr($startDate, 5, 2);
+        $year = (int) substr($startDate, 0, 4);
+        $generalLedger = $ledgerCoaId !== null;
+        $normalBalance = $generalLedger ? $account->accounting_normal_balance : 'DEBIT';
+        $periodLabel = $startDate === sprintf('%04d-%02d-01', $year, $month)
+            && $endDate === date('Y-m-t', strtotime($startDate))
+            ? self::MONTH_NAMES[$month].' '.$year
+            : date('d/m/Y', strtotime($startDate)).' – '.date('d/m/Y', strtotime($endDate));
 
         $openingDate = date('Y-m-d', strtotime($startDate.' -1 day'));
-        $openingMovement = $this->movement($accountIds, null, $openingDate);
-        $openingBalance = $openingMovement['debit'] - $openingMovement['credit'];
-        $periodMovement = $this->movement($accountIds, $startDate, $endDate);
+        $openingMovement = $this->movement($accountIds, null, $openingDate, $ledgerCoaId);
+        $openingBalance = $normalBalance === 'CREDIT'
+            ? $openingMovement['credit'] - $openingMovement['debit']
+            : $openingMovement['debit'] - $openingMovement['credit'];
+        $periodMovement = $this->movement($accountIds, $startDate, $endDate, $ledgerCoaId);
         $totalIncome = $periodMovement['debit'];
         $totalExpense = $periodMovement['credit'];
-        $currentBalance = $openingBalance + $totalIncome - $totalExpense;
+        $currentBalance = $openingBalance + ($normalBalance === 'CREDIT'
+            ? $totalExpense - $totalIncome
+            : $totalIncome - $totalExpense);
 
         $query = Transaksi::query()
             ->with(['details.coa'])
-            ->whereIn('id_sumber_coa', $accountIds)
+            ->when($generalLedger, fn (Builder $builder) => $builder->whereHas(
+                'details',
+                fn (Builder $details) => $details->where('id_coa', $ledgerCoaId)
+            ), fn (Builder $builder) => $builder->whereIn('id_sumber_coa', $accountIds))
             ->whereBetween('tgl_transaksi', [$startDate, $endDate])
             ->orderBy('tgl_transaksi')
             ->orderBy('id_transaksi');
@@ -244,8 +280,13 @@ class BukuKasController extends Controller
             });
         }
 
-        $years = Transaksi::query()
-            ->whereIn('id_sumber_coa', array_merge($cashAccounts->pluck('id_coa')->all(), $bankAccounts->pluck('id_coa')->all()))
+        $yearsQuery = Transaksi::query();
+        if ($generalLedger) {
+            $yearsQuery->whereHas('details', fn (Builder $builder) => $builder->where('id_coa', $ledgerCoaId));
+        } else {
+            $yearsQuery->whereIn('id_sumber_coa', array_merge($cashAccounts->pluck('id_coa')->all(), $bankAccounts->pluck('id_coa')->all()));
+        }
+        $years = $yearsQuery
             ->selectRaw('MIN(tgl_transaksi) as earliest_date')
             ->value('earliest_date');
         $firstYear = $years ? (int) substr((string) $years, 0, 4) : $year;
@@ -256,11 +297,16 @@ class BukuKasController extends Controller
             'account' => $account,
             'accountKey' => $accountKey,
             'accountIds' => $accountIds,
+            'ledgerCoaId' => $ledgerCoaId,
+            'normalBalance' => $normalBalance,
+            'generalLedger' => $generalLedger,
             'month' => $month,
             'monthNames' => self::MONTH_NAMES,
             'year' => $year,
             'years' => range(min($firstYear, $year), max(now()->year, $year)),
             'periodLabel' => $periodLabel,
+            'startDate' => $startDate,
+            'endDate' => $endDate,
             'search' => $search,
             'openingBalance' => $openingBalance,
             'totalIncome' => $totalIncome,
@@ -270,16 +316,24 @@ class BukuKasController extends Controller
         ];
     }
 
-    private function movement(array $accountIds, ?string $startDate, ?string $endDate): array
-    {
+    private function movement(
+        array $accountIds,
+        ?string $startDate,
+        ?string $endDate,
+        ?int $ledgerCoaId = null
+    ): array {
         if ($accountIds === []) {
             return ['debit' => 0.0, 'credit' => 0.0];
         }
 
         $query = DB::table('detail_transaksi')
-            ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
-            ->whereIn('transaksi.id_sumber_coa', $accountIds)
-            ->whereIn('detail_transaksi.id_coa', $accountIds);
+            ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi');
+        if ($ledgerCoaId !== null) {
+            $query->where('detail_transaksi.id_coa', $ledgerCoaId);
+        } else {
+            $query->whereIn('transaksi.id_sumber_coa', $accountIds)
+                ->whereIn('detail_transaksi.id_coa', $accountIds);
+        }
         if ($startDate !== null) {
             $query->whereDate('transaksi.tgl_transaksi', '>=', $startDate);
         }
@@ -298,7 +352,9 @@ class BukuKasController extends Controller
         Builder $query,
         array $accountIds,
         float $openingBalance,
-        bool $searched
+        ?int $ledgerCoaId = null,
+        string $normalBalance = 'DEBIT',
+        ?string $periodStart = null
     ): LengthAwarePaginator {
         $transactions = $query->paginate(20)->withQueryString();
         $items = $transactions->getCollection();
@@ -306,31 +362,42 @@ class BukuKasController extends Controller
             return $transactions->setCollection(collect());
         }
 
-        $first = $items->first();
-        $balance = $openingBalance + $this->movementBefore(
+        return $transactions->setCollection($this->ledgerRows(
+            $items,
             $accountIds,
-            $first->tgl_transaksi->copy()->startOfMonth()->format('Y-m-d'),
-            $first->tgl_transaksi->format('Y-m-d'),
-            $first->id_transaksi
-        );
-
-        return $transactions->setCollection($this->ledgerRows($items, $accountIds, $balance, $searched));
+            $openingBalance,
+            $ledgerCoaId,
+            $normalBalance,
+            $periodStart
+        ));
     }
 
     private function movementBefore(
         array $accountIds,
         string $periodStart,
         string $date,
-        int $transactionId
+        int $transactionId,
+        ?int $ledgerCoaId = null,
+        string $normalBalance = 'DEBIT'
     ): float {
         if ($accountIds === []) {
             return 0.0;
         }
 
-        return (float) DB::table('detail_transaksi')
-            ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
-            ->whereIn('transaksi.id_sumber_coa', $accountIds)
-            ->whereIn('detail_transaksi.id_coa', $accountIds)
+        $query = DB::table('detail_transaksi')
+            ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi');
+        if ($ledgerCoaId !== null) {
+            $query->where('detail_transaksi.id_coa', $ledgerCoaId);
+        } else {
+            $query->whereIn('transaksi.id_sumber_coa', $accountIds)
+                ->whereIn('detail_transaksi.id_coa', $accountIds);
+        }
+
+        $movementColumn = $normalBalance === 'CREDIT'
+            ? 'ABS(detail_transaksi.kredit) - ABS(detail_transaksi.debit)'
+            : 'ABS(detail_transaksi.debit) - ABS(detail_transaksi.kredit)';
+
+        return (float) $query
             ->whereDate('transaksi.tgl_transaksi', '>=', $periodStart)
             ->where(function ($query) use ($date, $transactionId) {
                 $query->whereDate('transaksi.tgl_transaksi', '<', $date)
@@ -339,7 +406,7 @@ class BukuKasController extends Controller
                             ->where('transaksi.id_transaksi', '<', $transactionId);
                     });
             })
-            ->selectRaw('COALESCE(SUM(ABS(detail_transaksi.debit) - ABS(detail_transaksi.kredit)), 0) as movement')
+            ->selectRaw('COALESCE(SUM('.$movementColumn.'), 0) as movement')
             ->value('movement');
     }
 
@@ -348,12 +415,23 @@ class BukuKasController extends Controller
         string $previousDate,
         int $previousId,
         string $currentDate,
-        int $currentId
+        int $currentId,
+        ?int $ledgerCoaId = null,
+        string $normalBalance = 'DEBIT'
     ): float {
-        return (float) DB::table('detail_transaksi')
-            ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
-            ->whereIn('transaksi.id_sumber_coa', $accountIds)
-            ->whereIn('detail_transaksi.id_coa', $accountIds)
+        $query = DB::table('detail_transaksi')
+            ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi');
+        if ($ledgerCoaId !== null) {
+            $query->where('detail_transaksi.id_coa', $ledgerCoaId);
+        } else {
+            $query->whereIn('transaksi.id_sumber_coa', $accountIds)
+                ->whereIn('detail_transaksi.id_coa', $accountIds);
+        }
+        $movementColumn = $normalBalance === 'CREDIT'
+            ? 'ABS(detail_transaksi.kredit) - ABS(detail_transaksi.debit)'
+            : 'ABS(detail_transaksi.debit) - ABS(detail_transaksi.kredit)';
+
+        return (float) $query
             ->where(function ($query) use ($previousDate, $previousId) {
                 $query->whereDate('transaksi.tgl_transaksi', '>', $previousDate)
                     ->orWhere(function ($query) use ($previousDate, $previousId) {
@@ -368,7 +446,7 @@ class BukuKasController extends Controller
                             ->where('transaksi.id_transaksi', '<=', $currentId);
                     });
             })
-            ->selectRaw('COALESCE(SUM(ABS(detail_transaksi.debit) - ABS(detail_transaksi.kredit)), 0) as movement')
+            ->selectRaw('COALESCE(SUM('.$movementColumn.'), 0) as movement')
             ->value('movement');
     }
 
@@ -376,8 +454,23 @@ class BukuKasController extends Controller
         Collection $transactions,
         array $accountIds,
         float $balance,
-        bool $searched = false
+        ?int $ledgerCoaId = null,
+        string $normalBalance = 'DEBIT',
+        ?string $periodStart = null
     ): Collection {
+        if ($transactions->isEmpty()) {
+            return $transactions;
+        }
+
+        $first = $transactions->first();
+        $balance += $this->movementBefore(
+            $accountIds,
+            $periodStart ?? $first->tgl_transaksi->copy()->startOfMonth()->format('Y-m-d'),
+            $first->tgl_transaksi->format('Y-m-d'),
+            $first->id_transaksi,
+            $ledgerCoaId,
+            $normalBalance
+        );
         $previousDate = null;
         $previousId = null;
 
@@ -386,29 +479,33 @@ class BukuKasController extends Controller
             &$balance,
             &$previousDate,
             &$previousId,
-            $searched
+            $ledgerCoaId,
+            $normalBalance
         ) {
-            $sourceDetail = $transaction->details->first(
-                fn ($detail) => (int) $detail->id_coa === (int) $transaction->id_sumber_coa
+            $targetIds = $ledgerCoaId === null ? $accountIds : [$ledgerCoaId];
+            $targetDetails = $transaction->details->filter(
+                fn ($detail) => in_array((int) $detail->id_coa, $targetIds, true)
             );
-            $debit = abs((float) ($sourceDetail?->debit ?? 0));
-            $credit = abs((float) ($sourceDetail?->kredit ?? 0));
+            $debit = (float) $targetDetails->sum(fn ($detail) => abs((float) $detail->debit));
+            $credit = (float) $targetDetails->sum(fn ($detail) => abs((float) $detail->kredit));
             $transactionDate = $transaction->tgl_transaksi->format('Y-m-d');
-            if ($searched && $previousDate !== null && $previousId !== null) {
+            if ($previousDate !== null && $previousId !== null) {
                 $balance += $this->movementBetween(
                     $accountIds,
                     $previousDate,
                     $previousId,
                     $transactionDate,
-                    $transaction->id_transaksi
+                    $transaction->id_transaksi,
+                    $ledgerCoaId,
+                    $normalBalance
                 );
             } else {
-                $balance += $debit - $credit;
+                $balance += $normalBalance === 'CREDIT' ? $credit - $debit : $debit - $credit;
             }
             $previousDate = $transactionDate;
             $previousId = $transaction->id_transaksi;
             $counterpart = $transaction->details->first(
-                fn ($detail) => ! in_array((int) $detail->id_coa, $accountIds, true)
+                fn ($detail) => ! in_array((int) $detail->id_coa, $targetIds, true)
             )?->coa;
 
             return (object) [
