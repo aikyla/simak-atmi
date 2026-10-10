@@ -36,8 +36,15 @@ class BukuKasController extends Controller
     public function index(Request $request)
     {
         $data = $this->ledgerData($request);
+        $printQuery = clone $data['query'];
         $data['transactions'] = $this->paginateLedgerRows(
             $data['query'],
+            $data['accountIds'],
+            $data['openingBalance'],
+            $data['search'] !== ''
+        );
+        $data['printTransactions'] = $this->ledgerRows(
+            $printQuery->get(),
             $data['accountIds'],
             $data['openingBalance'],
             $data['search'] !== ''

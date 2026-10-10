@@ -310,6 +310,9 @@ class TransaksiTest extends TestCase
         $this->createBookTransaction('2026-08-31', 'income', 100, 'Saldo pembuka');
         $this->createBookTransaction('2026-09-02', 'income', 20, 'Penerimaan periode');
         $this->createBookTransaction('2026-09-03', 'expense', 150, 'Pengeluaran defisit', true);
+        for ($index = 1; $index <= 20; $index++) {
+            $this->createBookTransaction('2026-09-04', 'income', 0, 'Transaksi cetak lengkap '.$index);
+        }
 
         $parameters = ['account' => (string) $this->bankAccount->id_coa, 'month' => 9, 'year' => 2026];
         $this->get(route('buku-kas.index', $parameters))
@@ -318,13 +321,16 @@ class TransaksiTest extends TestCase
             ->assertSee('#FBAA19')
             ->assertSee('background-color: #074768')
             ->assertSee('Cetak PDF')
-            ->assertDontSee('target="_blank" rel="noopener"', false)
+            ->assertSee('onclick="window.print()"', false)
             ->assertSee('(Rp 30)')
             ->assertSee('Defisit / Overdrawn')
             ->assertSee('Rp 150')
             ->assertSee('text-red-600')
+            ->assertSee('Transaksi cetak lengkap 20')
             ->assertSee('<td style="text-align: right;">Rp 150</td>', false)
-            ->assertDontSee('TOTAL MUTASI');
+            ->assertSee('TOTAL MUTASI PERIODE INI')
+            ->assertSee('.print-heading, .buku-table tfoot, .print-ledger-rows { display: none; }', false)
+            ->assertSee('.buku-table tfoot { display: table-footer-group !important; }', false);
 
         $this->get(route('buku-kas.print', $parameters))
             ->assertOk()
@@ -350,10 +356,10 @@ class TransaksiTest extends TestCase
             $this->assertSame('Periode', $sheet->getCell('A4')->getValue());
             $this->assertSame('Saldo Awal', $sheet->getCell('A5')->getValue());
             $this->assertSame('No. Ref', $sheet->getCell('A10')->getValue());
-            $this->assertSame('TOTAL MUTASI PERIODE INI', $sheet->getCell('A13')->getValue());
-            $this->assertSame(20.0, $sheet->getCell('E13')->getValue());
-            $this->assertSame(150.0, $sheet->getCell('F13')->getValue());
-            $this->assertSame(-30.0, $sheet->getCell('G13')->getValue());
+            $this->assertSame('TOTAL MUTASI PERIODE INI', $sheet->getCell('A33')->getValue());
+            $this->assertSame(20.0, $sheet->getCell('E33')->getValue());
+            $this->assertSame(150.0, $sheet->getCell('F33')->getValue());
+            $this->assertSame(-30.0, $sheet->getCell('G33')->getValue());
             $this->assertStringContainsString('[Red]', $sheet->getStyle('G12')->getNumberFormat()->getFormatCode());
             $this->assertStringContainsString('("Rp" #,##0)', $sheet->getStyle('G12')->getNumberFormat()->getFormatCode());
             $spreadsheet->disconnectWorksheets();
