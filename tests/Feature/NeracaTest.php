@@ -169,7 +169,10 @@ class NeracaTest extends TestCase
             ->assertHeader('Content-Disposition', 'attachment; filename="neraca-2026-09.xls"')
             ->assertSee('urn:schemas-microsoft-com:office:spreadsheet', false)
             ->assertSee('Periode laporan: 1–15 September 2026')
-            ->assertSee('<Column ss:Width="460"/>', false)
+            ->assertSee('<Column ss:Width="520"/>', false)
+            ->assertSee('<Interior ss:Color="#FBAA19" ss:Pattern="Solid"/>', false)
+            ->assertSee('ss:ID="Amount"', false)
+            ->assertSee('ss:ID="Label1"', false)
             ->assertSee('500.00', false)
             ->assertSee('TOTAL LIABILITAS DAN EKUITAS');
     }

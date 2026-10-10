@@ -126,18 +126,23 @@ class LaporanRabController extends Controller
         $sheet->setCellValue("A{$noteRow}", 'Saldo akhir dihitung kumulatif dari penerimaan dikurangi pengeluaran. Batas minggu: 1-9, 10-16, 17-23, dan 24 sampai akhir bulan.');
         $sheet->getStyle('A1:I4')->getFont()->setBold(true);
         $sheet->getStyle('A1:I1')->getFont()->setSize(15);
+        $sheet->getStyle('A3:I4')->getFont()->getColor()->setRGB('111827');
         $sheet->getStyle('A3:I4')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle('A3:I4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E5E7EB');
+        $sheet->getStyle('A3:I4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
         foreach ($categoryHeaderRows as $headerRow) {
             $sheet->getStyle("A{$headerRow}:I{$headerRow}")->getFont()->setBold(true);
-            $sheet->getStyle("A{$headerRow}:I{$headerRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F9FAFB');
+            $sheet->getStyle("A{$headerRow}:I{$headerRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E5E7EB');
         }
-        foreach ([$totalRows['CASH_IN'], $totalRows['CASH_OUT'], $saldoRow] as $totalRow) {
+        foreach ([$totalRows['CASH_IN'], $totalRows['CASH_OUT']] as $totalRow) {
             $sheet->getStyle("A{$totalRow}:I{$totalRow}")->getFont()->setBold(true);
             $sheet->getStyle("A{$totalRow}:I{$totalRow}")->getBorders()->getTop()->setBorderStyle(Border::BORDER_THIN);
+            $sheet->getStyle("A{$totalRow}:I{$totalRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CBD5E1');
         }
-        $sheet->getStyle("A{$saldoRow}:I{$saldoRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('EFEFEF');
+        $sheet->getStyle("A{$saldoRow}:I{$saldoRow}")->getFont()->setBold(true);
+        $sheet->getStyle("A{$saldoRow}:I{$saldoRow}")->getBorders()->getTop()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle("A{$saldoRow}:I{$saldoRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
         $sheet->getStyle("B5:I{$saldoRow}")->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]"Rp" -#,##0;-');
+        $sheet->getStyle("B{$saldoRow}:I{$saldoRow}")->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);-');
         $sheet->getStyle("B5:I{$saldoRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
         $sheet->getStyle("A3:I{$saldoRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
         $sheet->getColumnDimension('A')->setWidth(48);

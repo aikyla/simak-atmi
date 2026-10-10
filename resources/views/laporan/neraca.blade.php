@@ -90,7 +90,7 @@
     .metric-label-red { color: #991B1B; }
     .metric-label-blue { color: #1E40AF; }
     .metric-label-amber { color: #92400E; }
-    .metric-val { overflow-wrap: anywhere; font-size: 24px; font-weight: 800; letter-spacing: -.5px; line-height: 1.25; }
+    .metric-val { max-width: 100%; overflow: hidden; font-size: clamp(16px, 1.65vw, 24px); font-weight: 800; letter-spacing: -.5px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
     .text-val-green { color: #047857; }
     .text-val-red { color: #B91C1C; }
     .text-val-blue { color: #1D4ED8; }
@@ -168,6 +168,26 @@
     $formatAccountingAmount = fn ($amount) => $amount < 0
         ? '(Rp'.number_format(abs($amount), 0, ',', '.').')'
         : 'Rp'.number_format($amount, 0, ',', '.');
+    $formatCompactAmount = function ($amount) use ($formatAccountingAmount) {
+        $absoluteAmount = abs($amount);
+        $units = [
+            1000000000000 => 'T',
+            1000000000 => 'M',
+            1000000 => 'jt',
+            1000 => 'rb',
+        ];
+
+        foreach ($units as $threshold => $unit) {
+            if ($absoluteAmount >= $threshold) {
+                $shortAmount = number_format($absoluteAmount / $threshold, 1, ',', '.');
+                $shortAmount = rtrim(rtrim($shortAmount, '0'), ',');
+
+                return ($amount < 0 ? '(Rp' : 'Rp').$shortAmount.' '.$unit.($amount < 0 ? ')' : '');
+            }
+        }
+
+        return $formatAccountingAmount($amount);
+    };
 @endphp
 
 <div class="header-section">
@@ -230,22 +250,22 @@
     <div class="metrics-grid-4">
         <div class="metric-item-card metric-card-green">
             <span class="metric-label metric-label-green">Total Aset</span>
-            <div class="metric-val {{ $totals['assets'] < 0 ? 'amount-negative' : 'text-val-green' }}">{{ $formatAccountingAmount($totals['assets']) }}</div>
+            <div class="metric-val {{ $totals['assets'] < 0 ? 'amount-negative' : 'text-val-green' }}" title="{{ $formatAccountingAmount($totals['assets']) }}" aria-label="{{ $formatAccountingAmount($totals['assets']) }}">{{ $formatCompactAmount($totals['assets']) }}</div>
         </div>
         <div class="metric-item-card metric-card-red">
             <span class="metric-label metric-label-red">Total Liabilities</span>
-            <div class="metric-val {{ $totals['liabilities'] < 0 ? 'amount-negative' : 'text-val-red' }}">{{ $formatAccountingAmount($totals['liabilities']) }}</div>
+            <div class="metric-val {{ $totals['liabilities'] < 0 ? 'amount-negative' : 'text-val-red' }}" title="{{ $formatAccountingAmount($totals['liabilities']) }}" aria-label="{{ $formatAccountingAmount($totals['liabilities']) }}">{{ $formatCompactAmount($totals['liabilities']) }}</div>
         </div>
         <div class="metric-item-card metric-card-blue">
             <span class="metric-label metric-label-blue">Total Equities</span>
-            <div class="metric-val {{ $totals['equities'] < 0 ? 'amount-negative' : 'text-val-blue' }}">{{ $formatAccountingAmount($totals['equities']) }}</div>
+            <div class="metric-val {{ $totals['equities'] < 0 ? 'amount-negative' : 'text-val-blue' }}" title="{{ $formatAccountingAmount($totals['equities']) }}" aria-label="{{ $formatAccountingAmount($totals['equities']) }}">{{ $formatCompactAmount($totals['equities']) }}</div>
         </div>
         <div class="metric-item-card metric-card-amber">
             <span class="metric-label metric-label-amber">Balance Check</span>
             <div class="metric-val {{ $totals['is_balanced'] ? 'text-val-green' : 'text-val-red' }}">
                 {{ $totals['is_balanced'] ? 'BALANCED' : 'NOT BALANCED' }}
                 @unless ($totals['is_balanced'])
-                    <small>({{ 'Rp'.number_format(abs($totals['balance_difference']), 0, ',', '.') }})</small>
+                    <small>({{ $formatCompactAmount(abs($totals['balance_difference'])) }})</small>
                 @endunless
             </div>
         </div>

@@ -232,6 +232,14 @@ class NeracaController extends Controller
 
     private function spreadsheetXml(array $report): string
     {
+        $borders = '<Borders>'.
+            '<Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/>'.
+            '<Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/>'.
+            '<Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>'.
+            '<Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/>'.
+            '</Borders>';
+        $cellStyle = fn (string $id, string $font = '', string $fill = '', string $alignment = '', string $numberFormat = '') =>
+            '<Style ss:ID="'.$id.'">'.$font.$fill.$alignment.$numberFormat.$borders.'</Style>';
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'.
             '<?mso-application progid="Excel.Sheet"?>'.
             '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" '.
@@ -239,43 +247,57 @@ class NeracaController extends Controller
             '<Styles>'.
             '<Style ss:ID="Title"><Font ss:Bold="1" ss:Size="16"/><Alignment ss:Horizontal="Center"/></Style>'.
             '<Style ss:ID="Period"><Font ss:Italic="1" ss:Color="#4B5563"/><Alignment ss:Horizontal="Center"/></Style>'.
-            '<Style ss:ID="Header"><Font ss:Bold="1"/><Interior ss:Color="#FDE68A" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '<Style ss:ID="Section"><Font ss:Bold="1"/><Interior ss:Color="#D1D5DB" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '<Style ss:ID="Total"><Font ss:Bold="1"/><Interior ss:Color="#D1D5DB" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '<Style ss:ID="Final"><Font ss:Bold="1"/><Interior ss:Color="#FBAA19" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '<Style ss:ID="Amount"><NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red](&quot;Rp&quot; #,##0.00)"/><Alignment ss:Horizontal="Right"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '</Styles><Worksheet ss:Name="Neraca"><Table><Column ss:Width="460"/><Column ss:Width="160"/>';
+            $cellStyle('Header', '<Font ss:Bold="1"/>', '<Interior ss:Color="#FBAA19" ss:Pattern="Solid"/>', '<Alignment ss:Horizontal="Center"/>').
+            $cellStyle('SummaryLabel', '<Font ss:Bold="1"/>').
+            $cellStyle('SummaryAmount', '', '', '<Alignment ss:Horizontal="Right"/>', '<NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red](&quot;Rp&quot; #,##0.00)"/>').
+            $cellStyle('Section', '<Font ss:Bold="1"/>', '<Interior ss:Color="#D1D5DB" ss:Pattern="Solid"/>').
+            $cellStyle('Group', '<Font ss:Bold="1"/>', '<Interior ss:Color="#F3F4F6" ss:Pattern="Solid"/>').
+            $cellStyle('Total', '<Font ss:Bold="1"/>', '<Interior ss:Color="#E5E7EB" ss:Pattern="Solid"/>', '', '<NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red](&quot;Rp&quot; #,##0.00)"/>').
+            $cellStyle('Final', '<Font ss:Bold="1"/>', '<Interior ss:Color="#FBAA19" ss:Pattern="Solid"/>', '', '<NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red](&quot;Rp&quot; #,##0.00)"/>').
+            $cellStyle('Amount', '', '', '<Alignment ss:Horizontal="Right"/>', '<NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red](&quot;Rp&quot; #,##0.00)"/>');
+        for ($depth = 0; $depth <= 6; $depth++) {
+            $xml .= $cellStyle('Label'.$depth, '', '', '<Alignment ss:Indent="'.$depth.'"/>');
+        }
+        $xml .= '</Styles><Worksheet ss:Name="Neraca"><Table><Column ss:Width="520"/><Column ss:AutoFitWidth="1" ss:Width="190"/>';
         $xml .= '<Row><Cell ss:MergeAcross="1" ss:StyleID="Title"><Data ss:Type="String">Laporan Neraca</Data></Cell></Row>';
         $xml .= '<Row><Cell ss:MergeAcross="1" ss:StyleID="Period"><Data ss:Type="String">Periode laporan: '.$this->xmlEscape($report['period']).' (saldo s.d. '.$this->xmlEscape(Carbon::parse($report['tanggalAkhir'])->format('d/m/Y')).')</Data></Cell></Row>';
-        $xml .= '<Row><Cell><Data ss:Type="String">Total Aset</Data></Cell>'.$this->xmlAmount($report['totals']['assets']).'</Row>';
-        $xml .= '<Row><Cell><Data ss:Type="String">Total Liabilities</Data></Cell>'.$this->xmlAmount($report['totals']['liabilities']).'</Row>';
-        $xml .= '<Row><Cell><Data ss:Type="String">Total Equities</Data></Cell>'.$this->xmlAmount($report['totals']['equities']).'</Row>';
+        $xml .= '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Total Aset</Data></Cell>'.$this->xmlAmount($report['totals']['assets'], 'SummaryAmount').'</Row>';
+        $xml .= '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Total Liabilities</Data></Cell>'.$this->xmlAmount($report['totals']['liabilities'], 'SummaryAmount').'</Row>';
+        $xml .= '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Total Equities</Data></Cell>'.$this->xmlAmount($report['totals']['equities'], 'SummaryAmount').'</Row>';
         $balanceStatus = $report['totals']['is_balanced']
             ? 'BALANCED'
             : 'NOT BALANCED (Rp'.number_format(abs($report['totals']['balance_difference']), 0, ',', '.').')';
-        $xml .= '<Row><Cell><Data ss:Type="String">Balance Check</Data></Cell><Cell><Data ss:Type="String">'.$balanceStatus.'</Data></Cell></Row>';
+        $xml .= '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Balance Check</Data></Cell><Cell ss:StyleID="SummaryAmount"><Data ss:Type="String">'.$balanceStatus.'</Data></Cell></Row>';
         $xml .= '<Row><Cell ss:StyleID="Header"><Data ss:Type="String">Chart of Accounts</Data></Cell><Cell ss:StyleID="Header"><Data ss:Type="String">Saldo</Data></Cell></Row>';
 
         foreach ($report['allRows'] as $row) {
             $style = match ($row['type']) {
                 'section' => 'Section',
+                'group' => 'Group',
                 'total' => 'Total',
                 'final' => 'Final',
-                default => null,
+                default => 'Label'.min($row['depth'], 6),
             };
-            $styleAttribute = $style === null ? '' : ' ss:StyleID="'.$style.'"';
-            $label = str_repeat('    ', $row['depth']).$row['label'];
-            $xml .= '<Row><Cell'.$styleAttribute.'><Data ss:Type="String">'.$this->xmlEscape($label).'</Data></Cell>';
-            $xml .= $row['amount'] === null ? '<Cell/>' : $this->xmlAmount((float) $row['amount']);
+            $amountStyle = match ($row['type']) {
+                'section' => 'Section',
+                'group' => 'Group',
+                'total' => 'Total',
+                'final' => 'Final',
+                default => 'Amount',
+            };
+            $xml .= '<Row><Cell ss:StyleID="'.$style.'"><Data ss:Type="String">'.$this->xmlEscape($row['label']).'</Data></Cell>';
+            $xml .= $row['amount'] === null
+                ? '<Cell ss:StyleID="'.$amountStyle.'"/>'
+                : $this->xmlAmount((float) $row['amount'], $amountStyle);
             $xml .= '</Row>';
         }
 
         return $xml.'</Table></Worksheet></Workbook>';
     }
 
-    private function xmlAmount(float $amount): string
+    private function xmlAmount(float $amount, string $style = 'Amount'): string
     {
-        return '<Cell ss:StyleID="Amount"><Data ss:Type="Number">'.number_format($amount, 2, '.', '').'</Data></Cell>';
+        return '<Cell ss:StyleID="'.$style.'"><Data ss:Type="Number">'.number_format($amount, 2, '.', '').'</Data></Cell>';
     }
 
     private function xmlEscape(string $value): string

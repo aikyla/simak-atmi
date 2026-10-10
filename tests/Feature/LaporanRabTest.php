@@ -176,6 +176,26 @@ class LaporanRabTest extends TestCase
             ->assertSee('Rp2.500');
     }
 
+    public function test_negative_ending_balance_uses_accounting_format_and_red_highlight(): void
+    {
+        Budget::create([
+            'id_deskripsi' => $this->expenseItem->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 500,
+            'minggu_2' => 0,
+            'minggu_3' => 0,
+            'minggu_4' => 0,
+        ]);
+        $this->recordTransaction('2026-09-03', $this->expenseItem, 1250000, 'Pembayaran operasional');
+
+        $this->get(route('laporan.rab', ['tahun' => 2026, 'bulan' => 9]))
+            ->assertOk()
+            ->assertSee('(Rp500)')
+            ->assertSee('(Rp1.250.000)')
+            ->assertSee('amount-negative');
+    }
+
     public function test_excel_export_contains_the_report_and_calculation_formulas(): void
     {
         Budget::create([
@@ -187,7 +207,17 @@ class LaporanRabTest extends TestCase
             'minggu_3' => 300,
             'minggu_4' => 400,
         ]);
+        Budget::create([
+            'id_deskripsi' => $this->expenseItem->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 150,
+            'minggu_2' => 0,
+            'minggu_3' => 0,
+            'minggu_4' => 0,
+        ]);
         $this->recordTransaction('2026-09-01', $this->incomeItem, 100, 'Penerimaan kuliah');
+        $this->recordTransaction('2026-09-03', $this->expenseItem, 200, 'Pembayaran operasional');
 
         $response = $this->get(route('laporan.rab.export', ['tahun' => 2026, 'bulan' => 9]));
         $response->assertOk()
@@ -204,6 +234,11 @@ class LaporanRabTest extends TestCase
             $this->assertSame('=SUM(B6:B6)', $sheet->getCell('B7')->getValue());
             $this->assertSame('=B7-B10', $sheet->getCell('B11')->getValue());
             $this->assertSame('=B11+D7-D10', $sheet->getCell('D11')->getValue());
+            $this->assertSame('FBAA19', $sheet->getStyle('A3')->getFill()->getStartColor()->getRGB());
+            $this->assertSame('E5E7EB', $sheet->getStyle('A5')->getFill()->getStartColor()->getRGB());
+            $this->assertSame('CBD5E1', $sheet->getStyle('A7')->getFill()->getStartColor()->getRGB());
+            $this->assertSame('FBAA19', $sheet->getStyle('A11')->getFill()->getStartColor()->getRGB());
+            $this->assertSame('"Rp" #,##0;[Red]("Rp" #,##0);-', $sheet->getStyle('B11')->getNumberFormat()->getFormatCode());
             $spreadsheet->disconnectWorksheets();
         } finally {
             if (is_file($path)) {

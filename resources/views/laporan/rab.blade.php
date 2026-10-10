@@ -38,11 +38,16 @@
     .report-period strong { color: #111827; }
     .table-container { width: 100%; overflow-x: auto; }
     .rab-table { width: 100%; min-width: 1040px; border-collapse: collapse; font-size: 13px; }
-    .rab-table th { border: 1.5px solid #000; padding: 10px; text-align: center; font-weight: 700; color: #000; background: #FFF; }
+    .rab-table th { border: 1.5px solid #000; padding: 10px; text-align: center; font-weight: 700; color: #111827; background: #FBAA19; }
     .rab-table td { border: 1.5px solid #000; padding: 8px 10px; color: #1F2937; }
-    .category-header-row { background: #F9FAFB; font-weight: 800; color: #000; }
-    .total-row { font-weight: 800; background: #FFF; }
-    .saldo-akhir-row { font-weight: 800; background: #EFEFEF; }
+    .category-header-row { background: #E5E7EB; font-weight: 800; color: #000; }
+    .category-header-row td { background: #E5E7EB; }
+    .total-row { font-weight: 800; background: #CBD5E1; }
+    .total-row td { background: #CBD5E1; }
+    .saldo-akhir-row { font-weight: 800; background: #FBAA19; }
+    .saldo-akhir-row td { background: #FBAA19; }
+    .saldo-akhir-row .amount-link { color: #166534; }
+    .saldo-akhir-row .amount-negative { color: #DC2626; font-weight: 800; }
     .coa-code { display: block; color: #6B7280; font-size: 11px; margin-bottom: 2px; }
     .amount-cell { text-align: right; white-space: nowrap; }
     .amount-link { color: #074768; font-weight: 700; text-decoration: underline dotted; text-underline-offset: 3px; }
@@ -60,6 +65,10 @@
     @media print {
         @page { size: landscape; margin: 12mm; }
         html, body { width: auto !important; min-height: 0 !important; height: auto !important; overflow: visible !important; background: #FFF !important; }
+        .rab-table th { background: #FBAA19 !important; color: #111827 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .rab-table .category-header-row td { background: #E5E7EB !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .rab-table .total-row td { background: #CBD5E1 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .rab-table .saldo-akhir-row td { background: #FBAA19 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .topbar, .sidebar, .hamburger-btn, .btn-action-row, .filter-bar { display: none !important; }
         .app-body, .main-content { display: block !important; width: auto !important; height: auto !important; min-height: 0 !important; overflow: visible !important; padding: 0 !important; }
         .header-section { margin: 0 0 12px !important; }
@@ -69,6 +78,8 @@
         .rab-table { min-width: 0 !important; font-size: 9px !important; }
         .rab-table th, .rab-table td { padding: 4px 5px !important; }
         .amount-link { color: #1F2937 !important; text-decoration: none !important; }
+        .saldo-akhir-row .amount-link { color: #166534 !important; }
+        .saldo-akhir-row .amount-negative { color: #DC2626 !important; font-weight: 800 !important; }
         .table-note { font-size: 8px !important; }
     }
 </style>
@@ -180,13 +191,21 @@
                     <td>SALDO AKHIR (KUMULATIF)</td>
                     @for($week = 0; $week < 4; $week++)
                         <td class="amount-cell">
-                            <a class="amount-link" href="{{ route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan]) }}">
-                                Rp{{ number_format($endingBalance['plan'][$week], 0, ',', '.') }}
+                            <a class="amount-link{{ $endingBalance['plan'][$week] < 0 ? ' amount-negative' : '' }}" href="{{ route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan]) }}">
+                                @if($endingBalance['plan'][$week] < 0)
+                                    (Rp{{ number_format(abs($endingBalance['plan'][$week]), 0, ',', '.') }})
+                                @else
+                                    Rp{{ number_format($endingBalance['plan'][$week], 0, ',', '.') }}
+                                @endif
                             </a>
                         </td>
                         <td class="amount-cell">
-                            <a class="amount-link" href="{{ route('laporan.rab.detail', ['tahun' => $tahun, 'bulan' => $bulan, 'minggu' => $week + 1]) }}">
-                                Rp{{ number_format($endingBalance['actual'][$week], 0, ',', '.') }}
+                            <a class="amount-link{{ $endingBalance['actual'][$week] < 0 ? ' amount-negative' : '' }}" href="{{ route('laporan.rab.detail', ['tahun' => $tahun, 'bulan' => $bulan, 'minggu' => $week + 1]) }}">
+                                @if($endingBalance['actual'][$week] < 0)
+                                    (Rp{{ number_format(abs($endingBalance['actual'][$week]), 0, ',', '.') }})
+                                @else
+                                    Rp{{ number_format($endingBalance['actual'][$week], 0, ',', '.') }}
+                                @endif
                             </a>
                         </td>
                     @endfor
