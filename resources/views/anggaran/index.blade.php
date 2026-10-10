@@ -89,6 +89,7 @@
 
     .anggaran-table {
         width: 100%;
+        min-width: 1120px;
         border-collapse: collapse;
         font-size: 13px;
     }
@@ -98,15 +99,15 @@
         padding: 10px;
         text-align: center;
         font-weight: 700;
-        color: #000000;
-        background-color: #FFFFFF;
+        color: #111827;
+        background-color: #FBAA19;
     }
 
     .anggaran-table th span.sub-header {
         display: block;
         font-size: 11px;
-        font-weight: 500;
-        color: #4B5563;
+        font-weight: 600;
+        color: #374151;
         margin-top: 2px;
     }
 
@@ -114,11 +115,14 @@
         border: 1.5px solid #000000;
         padding: 8px 10px;
         color: #1F2937;
+        vertical-align: middle;
     }
 
     .input-nominal {
         width: 100%;
-        padding: 6px 8px;
+        box-sizing: border-box;
+        display: block;
+        padding: 7px 8px;
         border: 1px solid #D1D5DB;
         border-radius: 6px;
         font-size: 13px;
@@ -132,20 +136,25 @@
     }
 
     .category-header-row {
-        background-color: #F3F4F6;
+        background-color: #E5E7EB;
         font-weight: 800;
         color: #000000;
     }
+    .category-header-row td { background-color: #E5E7EB; }
 
     .total-row {
         font-weight: 800;
-        background-color: #E5E7EB;
+        background-color: #CBD5E1;
     }
+    .total-row td { background-color: #CBD5E1; }
 
     .saldo-akhir-row {
         font-weight: 800;
-        background-color: #FEF3C7;
+        background-color: #FBAA19;
     }
+    .saldo-akhir-row td { background-color: #FBAA19; }
+    .saldo-amount { color: #166534 !important; }
+    .amount-negative { color: #DC2626 !important; font-weight: 800; }
 
     .btn-simpan-anggaran {
         background-color: #FBAA19;
@@ -436,10 +445,10 @@
 
                     <tr class="total-row">
                         <td colspan="2" style="text-align: right; padding-right: 16px;">TOTAL PENERIMAAN UANG TUNAI</td>
-                        <td style="text-align: right; padding-right: 10px;" id="totInM1">Rp0</td>
-                        <td style="text-align: right; padding-right: 10px;" id="totInM2">Rp0</td>
-                        <td style="text-align: right; padding-right: 10px;" id="totInM3">Rp0</td>
-                        <td style="text-align: right; padding-right: 10px;" id="totInM4">Rp0</td>
+                        <td class="amount-cell" id="totInM1">Rp0</td>
+                        <td class="amount-cell" id="totInM2">Rp0</td>
+                        <td class="amount-cell" id="totInM3">Rp0</td>
+                        <td class="amount-cell" id="totInM4">Rp0</td>
                         <td></td>
                     </tr>
 
@@ -497,19 +506,19 @@
 
                     <tr class="total-row">
                         <td colspan="2" style="text-align: right; padding-right: 16px;">TOTAL PENGELUARAN UANG TUNAI</td>
-                        <td style="text-align: right; padding-right: 10px;" id="totOutM1">Rp0</td>
-                        <td style="text-align: right; padding-right: 10px;" id="totOutM2">Rp0</td>
-                        <td style="text-align: right; padding-right: 10px;" id="totOutM3">Rp0</td>
-                        <td style="text-align: right; padding-right: 10px;" id="totOutM4">Rp0</td>
+                        <td class="amount-cell" id="totOutM1">Rp0</td>
+                        <td class="amount-cell" id="totOutM2">Rp0</td>
+                        <td class="amount-cell" id="totOutM3">Rp0</td>
+                        <td class="amount-cell" id="totOutM4">Rp0</td>
                         <td></td>
                     </tr>
 
                     <tr class="saldo-akhir-row">
                         <td colspan="2" style="text-align: right; padding-right: 16px;">SALDO AKHIR (CASH-IN MINUS CASH-OUT)</td>
-                        <td style="text-align: right; padding-right: 10px;" id="saldoM1">Rp0</td>
-                        <td style="text-align: right; padding-right: 10px;" id="saldoM2">Rp0</td>
-                        <td style="text-align: right; padding-right: 10px;" id="saldoM3">Rp0</td>
-                        <td style="text-align: right; padding-right: 10px;" id="saldoM4">Rp0</td>
+                        <td class="amount-cell saldo-amount" id="saldoM1">Rp0</td>
+                        <td class="amount-cell saldo-amount" id="saldoM2">Rp0</td>
+                        <td class="amount-cell saldo-amount" id="saldoM3">Rp0</td>
+                        <td class="amount-cell saldo-amount" id="saldoM4">Rp0</td>
                         <td></td>
                     </tr>
                 </tbody>
@@ -632,8 +641,17 @@
         window.location.href = `{{ route('anggaran.index') }}?tahun=${thn}&bulan=${bln}`;
     }
     function parseVal(str) { return !str ? 0 : parseFloat(str.replace(/\./g, '').replace(',', '.')) || 0; }
-    function formatRupiah(num) { return 'Rp' + Math.round(num).toLocaleString('id-ID'); }
+    function formatRupiah(num) {
+        const rounded = Math.round(num);
+        const formatted = Math.abs(rounded).toLocaleString('id-ID');
+        return rounded < 0 ? `(Rp${formatted})` : `Rp${formatted}`;
+    }
     function formatNominal(num) { return Math.round(num) > 0 ? Math.round(num).toLocaleString('id-ID') : '0'; }
+    function setFormattedAmount(id, amount) {
+        const element = document.getElementById(id);
+        element.innerText = formatRupiah(amount);
+        element.classList.toggle('amount-negative', amount < 0);
+    }
     function formatAndCalculate(inputObj) {
         let raw = inputObj.value.replace(/\D/g, '');
         inputObj.value = raw ? parseInt(raw, 10).toLocaleString('id-ID') : '0';
@@ -646,21 +664,21 @@
     }
     function calculateTotals() {
         const inM1 = sumClass('in-m1'), inM2 = sumClass('in-m2'), inM3 = sumClass('in-m3'), inM4 = sumClass('in-m4');
-        document.getElementById('totInM1').innerText = formatRupiah(inM1);
-        document.getElementById('totInM2').innerText = formatRupiah(inM2);
-        document.getElementById('totInM3').innerText = formatRupiah(inM3);
-        document.getElementById('totInM4').innerText = formatRupiah(inM4);
+        setFormattedAmount('totInM1', inM1);
+        setFormattedAmount('totInM2', inM2);
+        setFormattedAmount('totInM3', inM3);
+        setFormattedAmount('totInM4', inM4);
 
         const outM1 = sumClass('out-m1'), outM2 = sumClass('out-m2'), outM3 = sumClass('out-m3'), outM4 = sumClass('out-m4');
-        document.getElementById('totOutM1').innerText = formatRupiah(outM1);
-        document.getElementById('totOutM2').innerText = formatRupiah(outM2);
-        document.getElementById('totOutM3').innerText = formatRupiah(outM3);
-        document.getElementById('totOutM4').innerText = formatRupiah(outM4);
+        setFormattedAmount('totOutM1', outM1);
+        setFormattedAmount('totOutM2', outM2);
+        setFormattedAmount('totOutM3', outM3);
+        setFormattedAmount('totOutM4', outM4);
 
-        document.getElementById('saldoM1').innerText = formatRupiah(inM1 - outM1);
-        document.getElementById('saldoM2').innerText = formatRupiah(inM2 - outM2);
-        document.getElementById('saldoM3').innerText = formatRupiah(inM3 - outM3);
-        document.getElementById('saldoM4').innerText = formatRupiah(inM4 - outM4);
+        setFormattedAmount('saldoM1', inM1 - outM1);
+        setFormattedAmount('saldoM2', inM2 - outM2);
+        setFormattedAmount('saldoM3', inM3 - outM3);
+        setFormattedAmount('saldoM4', inM4 - outM4);
     }
     document.addEventListener('DOMContentLoaded', function() {
         document.querySelectorAll('input[name^="anggaran["]').forEach(el => {
