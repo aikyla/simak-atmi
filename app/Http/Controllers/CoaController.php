@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\ChartOfAccount;
 use Illuminate\Http\Request;
 
@@ -68,13 +69,15 @@ class CoaController extends Controller
 
         [$tipeAkun, $normalBalance] = $typeMap[$firstDigit] ?? ['ASSET', 'DEBIT'];
 
-        ChartOfAccount::create([
+        $coa = ChartOfAccount::create([
             'kode_akun'      => trim($request->kode_akun),
             'nama_akun'      => trim($request->nama_akun),
             'id_ortu'        => $request->id_ortu,
             'tipe_akun'      => $tipeAkun,
             'normal_balance' => $normalBalance,
         ]);
+
+        ActivityLog::record('create', "Menambahkan akun COA {$coa->nama_akun} dengan kode {$coa->kode_akun}.");
 
         return redirect()->route('coa.index')->with('success', 'Akun COA berhasil ditambahkan!');
     }
@@ -115,6 +118,11 @@ class CoaController extends Controller
             'normal_balance' => $normalBalance,
         ]);
 
+        ActivityLog::record(
+            'update',
+            "Memperbarui akun COA {$coa->nama_akun} dengan kode {$coa->kode_akun}."
+        );
+
         return redirect()->route('coa.index')->with('success', 'Akun COA berhasil diperbarui!');
     }
 
@@ -132,6 +140,11 @@ class CoaController extends Controller
         }
 
         $coa->delete();
+
+        ActivityLog::record(
+            'delete',
+            "Menghapus akun COA {$coa->nama_akun} dengan kode {$coa->kode_akun}."
+        );
 
         return redirect()->route('coa.index')->with('success', 'Akun COA berhasil dihapus!');
     }

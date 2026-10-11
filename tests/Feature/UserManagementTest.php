@@ -16,6 +16,7 @@ class UserManagementTest extends TestCase
     {
         parent::setUp();
 
+        Schema::dropIfExists('activity_logs');
         Schema::dropIfExists('users');
         Schema::create('users', function (Blueprint $table) {
             $table->id('id_user');
@@ -23,6 +24,14 @@ class UserManagementTest extends TestCase
             $table->string('username')->unique();
             $table->string('sandi');
             $table->string('peran');
+            $table->timestamps();
+        });
+        Schema::create('activity_logs', function (Blueprint $table) {
+            $table->id('id_log');
+            $table->unsignedBigInteger('id_user')->nullable();
+            $table->enum('tipe_aktivitas', ['create', 'update', 'delete']);
+            $table->text('deskripsi');
+            $table->string('ip_address', 45)->nullable();
             $table->timestamps();
         });
 
@@ -58,6 +67,11 @@ class UserManagementTest extends TestCase
         $this->assertSame('Pengguna Baru', $created->nama);
         $this->assertSame('Staff Finance', $created->peran);
         $this->assertTrue(Hash::check('password-rahasia', $created->sandi));
+        $this->assertDatabaseHas('activity_logs', [
+            'id_user' => $this->admin->id_user,
+            'tipe_aktivitas' => 'create',
+            'deskripsi' => 'Menambahkan pengguna Pengguna Baru dengan peran Staff Finance.',
+        ]);
     }
 
     public function test_admin_can_update_profile_and_leave_password_unchanged(): void
@@ -76,6 +90,11 @@ class UserManagementTest extends TestCase
         $this->assertSame('Finance Diperbarui', $user->nama);
         $this->assertSame('Kepala Bagian', $user->peran);
         $this->assertSame($originalHash, $user->sandi);
+        $this->assertDatabaseHas('activity_logs', [
+            'id_user' => $this->admin->id_user,
+            'tipe_aktivitas' => 'update',
+            'deskripsi' => 'Memperbarui pengguna Finance Diperbarui: nama dari Finance Satu menjadi Finance Diperbarui dan peran dari Staff Finance menjadi Kepala Bagian.',
+        ]);
     }
 
     public function test_username_must_be_unique_and_role_must_be_valid(): void
@@ -122,6 +141,11 @@ class UserManagementTest extends TestCase
             ->assertRedirect(route('users.index'));
 
         $this->assertDatabaseMissing('users', ['id_user' => $user->id_user]);
+        $this->assertDatabaseHas('activity_logs', [
+            'id_user' => $this->admin->id_user,
+            'tipe_aktivitas' => 'delete',
+            'deskripsi' => 'Menghapus pengguna Finance Satu dengan peran Staff Finance.',
+        ]);
     }
 
     private function createUser(string $name, string $username, string $role): User

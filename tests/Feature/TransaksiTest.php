@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivityLog;
 use App\Models\Budget;
 use App\Models\ChartOfAccount;
 use App\Models\DetailTransaksi;
@@ -168,7 +169,7 @@ class TransaksiTest extends TestCase
         $this->assertDatabaseHas('activity_logs', [
             'id_user' => $this->user->id_user,
             'tipe_aktivitas' => 'create',
-            'deskripsi' => 'Uang masuk • Kas • Penerimaan Kuliah • Rp 1.250 • 28/09/2026',
+            'deskripsi' => 'Membuat transaksi kas uang masuk sebesar Rp 1.250 untuk Penerimaan Kuliah pada 28/09/2026.',
         ]);
         $this->assertDatabaseMissing('activity_logs', [
             'deskripsi' => 'Membuat transaksi #'.$transaction->id_transaksi.': Penerimaan kuliah',
@@ -188,6 +189,119 @@ class TransaksiTest extends TestCase
         ]);
 
         $this->assertEquals(1001.00, (float) $budget->fresh()->total_anggaran);
+    }
+
+    public function test_coa_rab_and_budget_changes_are_written_to_activity_log(): void
+    {
+        $this->post(route('coa.store'), [
+            'kode_akun' => '5.900.010',
+            'nama_akun' => 'Beban Pelatihan',
+        ])->assertRedirect(route('coa.index'));
+
+        $coa = ChartOfAccount::where('kode_akun', '5.900.010')->firstOrFail();
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'create',
+            'deskripsi' => 'Menambahkan akun COA Beban Pelatihan dengan kode 5.900.010.',
+        ]);
+
+        $this->put(route('coa.update', $coa), [
+            'kode_akun' => '5.900.011',
+            'nama_akun' => 'Beban Pengembangan',
+        ])->assertRedirect(route('coa.index'));
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'update',
+            'deskripsi' => 'Memperbarui akun COA Beban Pengembangan dengan kode 5.900.011.',
+        ]);
+
+        $this->delete(route('coa.destroy', $coa))->assertRedirect(route('coa.index'));
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'delete',
+            'deskripsi' => 'Menghapus akun COA Beban Pengembangan dengan kode 5.900.011.',
+        ]);
+
+        $this->post(route('anggaran.storeDeskripsi'), [
+            'nama_deskripsi' => 'Kegiatan Sosialisasi',
+            'id_coa' => $this->revenueAccount->id_coa,
+            'kategori' => 'CASH_IN',
+        ])->assertRedirect();
+
+        $activityItem = MasterDeskripsi::where('nama_deskripsi', 'Kegiatan Sosialisasi')->firstOrFail();
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'create',
+            'deskripsi' => 'Menambahkan pos RAB Kegiatan Sosialisasi untuk uang masuk.',
+        ]);
+
+        $this->put(route('anggaran.deskripsi.update', $activityItem), [
+            'nama_deskripsi' => 'Seminar Sosialisasi',
+            'id_coa' => $this->revenueAccount->id_coa,
+            'kategori' => 'CASH_IN',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'update',
+            'deskripsi' => 'Mengubah nama pos RAB dari Kegiatan Sosialisasi menjadi Seminar Sosialisasi.',
+        ]);
+
+        $activityItem->refresh();
+        $this->delete(route('anggaran.deskripsi.destroy', $activityItem))->assertRedirect();
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'delete',
+            'deskripsi' => 'Menghapus pos RAB Seminar Sosialisasi.',
+        ]);
+
+        $budgetPayload = [
+            'tahun' => 2026,
+            'bulan' => 9,
+            'anggaran' => [
+                $this->incomeBudget->id_deskripsi => [
+                    'minggu_1' => '1000000',
+                    'minggu_2' => '500000',
+                    'minggu_3' => '0',
+                    'minggu_4' => '0',
+                ],
+            ],
+        ];
+        $this->post(route('anggaran.store'), $budgetPayload)->assertRedirect();
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'create',
+            'deskripsi' => 'Menambahkan anggaran RAB untuk Penerimaan Kuliah bulan September 2026 sebesar Rp 1.500.000.',
+        ]);
+
+        $budgetPayload['anggaran'][$this->incomeBudget->id_deskripsi]['minggu_1'] = '2000000';
+
+        $unchangedItem = MasterDeskripsi::create([
+            'id_coa' => $this->expenseAccount->id_coa,
+            'nama_deskripsi' => 'Biaya Operasional Tetap',
+            'kategori' => 'CASH_OUT',
+            'urutan' => 2,
+        ]);
+        Budget::create([
+            'id_deskripsi' => $unchangedItem->id_deskripsi,
+            'tahun' => 2026,
+            'bulan' => 9,
+            'minggu_1' => 750000,
+            'minggu_2' => 0,
+            'minggu_3' => 0,
+            'minggu_4' => 0,
+            'created_by' => $this->user->id_user,
+        ]);
+        $budgetPayload['anggaran'][$unchangedItem->id_deskripsi] = [
+            'minggu_1' => '750000',
+            'minggu_2' => '0',
+            'minggu_3' => '0',
+            'minggu_4' => '0',
+        ];
+
+        $this->post(route('anggaran.store'), $budgetPayload)->assertRedirect();
+        $this->assertDatabaseHas('activity_logs', [
+            'tipe_aktivitas' => 'update',
+            'deskripsi' => 'Memperbarui anggaran RAB untuk Penerimaan Kuliah bulan September 2026 sebesar Rp 2.500.000.',
+        ]);
+        $this->assertSame(
+            1,
+            ActivityLog::where('tipe_aktivitas', 'update')
+                ->where('deskripsi', 'like', 'Memperbarui anggaran RAB%')
+                ->count()
+        );
     }
 
     public function test_budget_item_with_transaction_history_cannot_be_deleted(): void

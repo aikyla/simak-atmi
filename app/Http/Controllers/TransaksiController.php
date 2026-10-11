@@ -7,6 +7,7 @@ use App\Models\ChartOfAccount;
 use App\Models\DetailTransaksi;
 use App\Models\MasterDeskripsi;
 use App\Models\Transaksi;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -363,17 +364,18 @@ class TransaksiController extends Controller
 
     private function activityDescription(array $row, ?string $budgetName): string
     {
-        $type = $row['type'] === 'income' ? 'Uang masuk' : 'Uang keluar';
-        $fund = $row['fund_type'] === 'cash' ? 'Kas' : 'Bank';
+        $type = $row['type'] === 'income' ? 'uang masuk' : 'uang keluar';
+        $fund = $row['fund_type'] === 'cash' ? 'kas' : 'bank';
         $note = trim($row['description']);
         $purpose = $budgetName ?: $note;
+        $purposeDescription = $purpose !== '' ? " untuk {$purpose}" : '';
         $additionalNote = $budgetName && mb_strtolower($note) !== mb_strtolower($budgetName)
-            ? " — Catatan: {$note}"
+            ? " dengan catatan {$note}"
             : '';
         $amount = number_format($row['amount'], 0, ',', '.');
-        $date = date('d/m/Y', strtotime($row['transaction_date']));
+        $date = CarbonImmutable::parse($row['transaction_date'])->format('d/m/Y');
 
-        return "{$type} • {$fund} • {$purpose}{$additionalNote} • Rp {$amount} • {$date}";
+        return "Membuat transaksi {$fund} {$type} sebesar Rp {$amount}{$purposeDescription}{$additionalNote} pada {$date}.";
     }
 
     private function counterpartAccounts()

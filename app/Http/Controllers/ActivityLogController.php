@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -19,10 +20,15 @@ class ActivityLogController extends Controller
         $activities = ActivityLog::query()
             ->with('user:id_user,nama,peran')
             ->when($filters['start_date'] ?? null, function ($query, $startDate) {
-                $query->whereDate('created_at', '>=', $startDate);
+                $start = CarbonImmutable::parse($startDate, 'Asia/Jakarta')->startOfDay()->utc();
+                $query->where('created_at', '>=', $start);
             })
             ->when($filters['end_date'] ?? null, function ($query, $endDate) {
-                $query->whereDate('created_at', '<=', $endDate);
+                $endExclusive = CarbonImmutable::parse($endDate, 'Asia/Jakarta')
+                    ->addDay()
+                    ->startOfDay()
+                    ->utc();
+                $query->where('created_at', '<', $endExclusive);
             })
             ->when($filters['search'] ?? null, function ($query, $search) {
                 $query->where(function ($query) use ($search) {

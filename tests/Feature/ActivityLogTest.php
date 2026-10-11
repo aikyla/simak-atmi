@@ -54,7 +54,7 @@ class ActivityLogTest extends TestCase
             ->assertOk()
             ->assertSee('Jane Doe')
             ->assertSee('Staff Finance')
-            ->assertSee('23/09/2026 09:15:22')
+            ->assertSee('23/09/2026 16:15:22')
             ->assertSee('Menambahkan transaksi SPP')
             ->assertDontSee('390 aktivitas');
     }

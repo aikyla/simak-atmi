@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -45,7 +46,12 @@ class UserController extends Controller
         ]);
         $data['sandi'] = Hash::make($data['sandi']);
 
-        User::create($data);
+        $user = User::create($data);
+
+        ActivityLog::record(
+            'create',
+            "Menambahkan pengguna {$user->nama} dengan peran {$user->peran}."
+        );
 
         return redirect()->route('users.index')->with('status', 'Pengguna berhasil ditambahkan.');
     }
@@ -58,6 +64,9 @@ class UserController extends Controller
             'sandi' => ['nullable', 'string', 'min:8', 'max:255'],
             'peran' => ['required', Rule::in(self::ROLES)],
         ]);
+
+        $previousName = $user->nama;
+        $previousRole = $user->peran;
 
         DB::transaction(function () use ($user, &$data) {
             $admins = User::query()->where('peran', 'Admin')->lockForUpdate()->get();
@@ -84,6 +93,22 @@ class UserController extends Controller
             $currentUser->update($data);
         });
 
+        $user->refresh();
+        $changes = [];
+        if ($previousName !== $user->nama) {
+            $changes[] = "nama dari {$previousName} menjadi {$user->nama}";
+        }
+        if ($previousRole !== $user->peran) {
+            $changes[] = "peran dari {$previousRole} menjadi {$user->peran}";
+        }
+
+        ActivityLog::record(
+            'update',
+            $changes === []
+                ? "Memperbarui data pengguna {$user->nama}."
+                : "Memperbarui pengguna {$user->nama}: ".implode(' dan ', $changes).'.'
+        );
+
         return redirect()->route('users.index')->with('status', 'Data pengguna berhasil diperbarui.');
     }
 
@@ -94,6 +119,9 @@ class UserController extends Controller
                 'user' => 'Akun yang sedang digunakan tidak dapat dihapus.',
             ]);
         }
+
+        $deletedName = $user->nama;
+        $deletedRole = $user->peran;
 
         DB::transaction(function () use ($user) {
             $admins = User::query()->where('peran', 'Admin')->lockForUpdate()->get();
@@ -107,6 +135,11 @@ class UserController extends Controller
 
             $currentUser->delete();
         });
+
+        ActivityLog::record(
+            'delete',
+            "Menghapus pengguna {$deletedName} dengan peran {$deletedRole}."
+        );
 
         return redirect()->route('users.index')->with('status', 'Pengguna berhasil dihapus.');
     }
