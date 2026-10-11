@@ -8,6 +8,8 @@ use App\Models\Transaksi;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use Tests\TestCase;
 
 class LabaRugiTest extends TestCase
@@ -110,7 +112,46 @@ class LabaRugiTest extends TestCase
             ->assertDontSee('Rp1.900');
     }
 
-    public function test_excel_export_contains_the_filtered_report_and_summary(): void
+    public function test_report_formats_losses_as_red_accounting_amounts_and_links_account_balances(): void
+    {
+        $this->addDetail('2026-09-10', $this->accounts['revenue'], 0, 10);
+        $this->addDetail('2026-09-10', $this->accounts['expense'], 20, 0);
+
+        $response = $this->get(route('laporan.laba-rugi', [
+            'bulan' => 9,
+            'tahun' => 2026,
+            'tanggal_mulai' => '2026-09-01',
+            'tanggal_akhir' => '2026-09-15',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('(Rp10)')
+            ->assertSee('amount-negative', false)
+            ->assertSee('coa_id='.$this->accounts['revenue']->id_coa, false)
+            ->assertSee('start_date=2026-09-01', false)
+            ->assertSee('end_date=2026-09-15', false);
+    }
+
+    public function test_metric_cards_abbreviate_large_nominal_values(): void
+    {
+        $this->addDetail('2026-09-10', $this->accounts['revenue'], 0, 16_560_000);
+        $this->addDetail('2026-09-10', $this->accounts['expense'], 25_750_000, 0);
+        $this->addDetail('2026-09-10', $this->accounts['other_income'], 0, 100_000);
+
+        $response = $this->get(route('laporan.laba-rugi', [
+            'bulan' => 9,
+            'tahun' => 2026,
+        ]));
+
+        $response->assertOk()
+            ->assertSee('Rp16,56jt')
+            ->assertSee('Rp25,75jt')
+            ->assertSee('Rp100rb')
+            ->assertSee('(Rp9,09jt)')
+            ->assertSee('Rp16.560.000');
+    }
+
+    public function test_excel_export_contains_formatted_report_and_account_drill_down_links(): void
     {
         $this->addDetail('2026-09-10', $this->accounts['revenue'], 0, 1000);
         $this->addDetail('2026-09-10', $this->accounts['cost'], 200, 0);
@@ -118,6 +159,7 @@ class LabaRugiTest extends TestCase
         $this->addDetail('2026-09-10', $this->accounts['tax'], 50, 0);
         $this->addDetail('2026-09-10', $this->accounts['other_income'], 0, 40);
         $this->addDetail('2026-09-10', $this->accounts['other_expense'], 10, 0);
+        $this->addDetail('2026-09-11', $this->accounts['expense'], 2000, 0);
 
         $response = $this->get(route('laporan.laba-rugi.export', [
             'bulan' => 9,
@@ -127,17 +169,51 @@ class LabaRugiTest extends TestCase
         ]));
 
         $response->assertOk()
-            ->assertHeader('Content-Type', 'application/vnd.ms-excel; charset=UTF-8')
-            ->assertHeader('Content-Disposition', 'attachment; filename="laba-rugi-2026-09.xls"')
-            ->assertSee('urn:schemas-microsoft-com:office:spreadsheet', false)
-            ->assertSee('Periode: 1–15 September 2026')
-            ->assertSee('680.00', false)
-            ->assertSee('<Borders>', false)
-            ->assertSee('<Column ss:Width="460"/>', false)
-            ->assertSee('#FDE68A', false)
-            ->assertSee('#D1D5DB', false)
-            ->assertSee('LABA / RUGI BERSIH SETELAH PAJAK')
-            ->assertDontSee('Total Pendapatan', false);
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->assertHeader('Content-Disposition', 'attachment; filename=laba-rugi-2026-09.xlsx');
+
+        $path = tempnam(sys_get_temp_dir(), 'laba-rugi-');
+        try {
+            file_put_contents($path, $response->streamedContent());
+            $sheet = IOFactory::load($path)->getActiveSheet();
+
+            $this->assertSame('Laporan Laba Rugi', $sheet->getCell('A1')->getValue());
+            $this->assertSame('Periode: 1–15 September 2026', $sheet->getCell('A2')->getValue());
+            $this->assertSame('Chart of Accounts', $sheet->getCell('A3')->getValue());
+            $this->assertSame('FBAA19', $sheet->getStyle('A3')->getFill()->getStartColor()->getRGB());
+            $this->assertNotSame(
+                Border::BORDER_NONE,
+                $sheet->getStyle('A3')->getBorders()->getAllBorders()->getBorderStyle()
+            );
+
+            $revenueRow = null;
+            for ($row = 4; $row <= $sheet->getHighestRow(); $row++) {
+                if ($sheet->getCell('A'.$row)->getValue() === 'Pendapatan Kuliah') {
+                    $revenueRow = $row;
+                    break;
+                }
+            }
+            $this->assertNotNull($revenueRow);
+            $this->assertSame(1000, (int) $sheet->getCell('B'.$revenueRow)->getValue());
+            $hyperlink = $sheet->getCell('B'.$revenueRow)->getHyperlink()->getUrl();
+            $this->assertStringContainsString('coa_id='.$this->accounts['revenue']->id_coa, $hyperlink);
+            $this->assertStringContainsString('start_date=2026-09-01', $hyperlink);
+            $this->assertStringContainsString('end_date=2026-09-15', $hyperlink);
+
+            $netIncomeRow = null;
+            for ($row = 4; $row <= $sheet->getHighestRow(); $row++) {
+                if ($sheet->getCell('A'.$row)->getValue() === 'LABA / RUGI BERSIH SETELAH PAJAK') {
+                    $netIncomeRow = $row;
+                    break;
+                }
+            }
+            $this->assertNotNull($netIncomeRow);
+            $this->assertSame(-1320, (int) $sheet->getCell('B'.$netIncomeRow)->getValue());
+            $this->assertSame('FFDC2626', $sheet->getStyle('B'.$netIncomeRow)->getFont()->getColor()->getARGB());
+            $this->assertStringContainsString('[Red]', $sheet->getStyle('B'.$netIncomeRow)->getNumberFormat()->getFormatCode());
+        } finally {
+            unlink($path);
+        }
     }
 
     public function test_report_table_uses_pagination_without_losing_the_selected_period(): void

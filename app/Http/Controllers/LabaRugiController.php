@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\LabaRugiExport;
 use App\Models\ChartOfAccount;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -9,7 +10,6 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpFoundation\Response;
 
 class LabaRugiController extends Controller
 {
@@ -37,16 +37,11 @@ class LabaRugiController extends Controller
         return view('laporan.laba-rugi', $report);
     }
 
-    public function exportExcel(Request $request): Response
+    public function exportExcel(Request $request, LabaRugiExport $export)
     {
         $report = $this->report($request);
-        $period = $report['period'];
-        $xml = $this->spreadsheetXml($report, $period);
 
-        return response($xml, 200, [
-            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="laba-rugi-'.$report['year'].'-'.str_pad((string) $report['month'], 2, '0', STR_PAD_LEFT).'.xls"',
-        ]);
+        return $export->download($report);
     }
 
     private function report(Request $request): array
@@ -181,7 +176,19 @@ class LabaRugiController extends Controller
 
         $rows[] = ['label' => 'TOTAL PENDAPATAN & BEBAN NON OPERASIONAL (NET)', 'amount' => $totals['net_other'], 'type' => 'total', 'depth' => 0];
         $rows[] = ['label' => 'LABA / RUGI BERSIH SEBELUM PAJAK (EBT)', 'amount' => $totals['income_before_tax'], 'type' => 'total', 'depth' => 0];
-        $rows[] = ['label' => 'Pajak Penghasilan (PPh Final)', 'amount' => $totals['tax'], 'type' => 'detail', 'depth' => 1];
+        if ($taxAccounts->isEmpty()) {
+            $rows[] = ['label' => 'Pajak Penghasilan (PPh Final)', 'amount' => $totals['tax'], 'type' => 'detail', 'depth' => 1];
+        } else {
+            foreach ($taxAccounts as $account) {
+                $rows[] = [
+                    'label' => $account->nama_akun,
+                    'amount' => $this->accountAmount($account, $accountAmounts, true),
+                    'type' => 'detail',
+                    'depth' => 1,
+                    'account_id' => $account->id_coa,
+                ];
+            }
+        }
         $rows[] = ['label' => 'LABA / RUGI BERSIH SETELAH PAJAK', 'amount' => $totals['net_income'], 'type' => 'final', 'depth' => 0];
 
         $years = DB::table('transaksi')
@@ -236,6 +243,7 @@ class LabaRugiController extends Controller
                 'amount' => $children->isEmpty() || $amount !== 0.0 ? $amount : null,
                 'type' => $children->isEmpty() ? 'detail' : 'group',
                 'depth' => min($depth, 6),
+                'account_id' => $children->isEmpty() || $amount !== 0.0 ? $account->id_coa : null,
             ];
 
             foreach ($children as $child) {
@@ -262,58 +270,5 @@ class LabaRugiController extends Controller
     private function isTaxAccount(string $accountCode): bool
     {
         return $accountCode === self::TAX_ACCOUNT_CODE || str_starts_with($accountCode, self::TAX_ACCOUNT_CODE.'.');
-    }
-
-    private function spreadsheetXml(array $report, string $period): string
-    {
-        $xml = '<?xml version="1.0" encoding="UTF-8"?>'.
-            '<?mso-application progid="Excel.Sheet"?>'.
-            '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" '.
-            'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'.
-            '<Styles>'.
-            '<Style ss:ID="Title"><Font ss:Bold="1" ss:Size="16"/><Alignment ss:Horizontal="Center"/></Style>'.
-            '<Style ss:ID="Period"><Font ss:Italic="1" ss:Color="#4B5563"/><Alignment ss:Horizontal="Center"/></Style>'.
-            '<Style ss:ID="Header"><Font ss:Bold="1"/><Interior ss:Color="#FDE68A" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '<Style ss:ID="Section"><Font ss:Bold="1"/><Interior ss:Color="#D1D5DB" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '<Style ss:ID="Group"><Font ss:Bold="1"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '<Style ss:ID="Total"><Font ss:Bold="1"/><Interior ss:Color="#D1D5DB" ss:Pattern="Solid"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '<Style ss:ID="Final"><Font ss:Bold="1"/><Interior ss:Color="#D1D5DB" ss:Pattern="Solid"/><NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red]-&quot;Rp&quot; #,##0.00"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '<Style ss:ID="Text"><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '<Style ss:ID="Amount"><NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red]-&quot;Rp&quot; #,##0.00"/><Alignment ss:Horizontal="Right"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>'.
-            '</Styles><Worksheet ss:Name="Laba Rugi"><Table><Column ss:Width="460"/><Column ss:Width="160"/>';
-        $xml .= '<Row><Cell ss:MergeAcross="1" ss:StyleID="Title"><Data ss:Type="String">Laporan Laba Rugi</Data></Cell></Row>';
-        $xml .= '<Row><Cell ss:MergeAcross="1" ss:StyleID="Period"><Data ss:Type="String">Periode: '.$this->xmlEscape($period).'</Data></Cell></Row>';
-        $xml .= '<Row><Cell ss:StyleID="Header"><Data ss:Type="String">Chart of Accounts</Data></Cell><Cell ss:StyleID="Header"><Data ss:Type="String">Nominal</Data></Cell></Row>';
-
-        foreach ($report['allRows'] as $row) {
-            $style = match ($row['type']) {
-                'section' => 'Section',
-                'group' => 'Group',
-                'subtotal', 'total' => 'Total',
-                'final' => 'Final',
-                default => 'Text',
-            };
-            $label = str_repeat('    ', $row['depth']).$row['label'];
-            $styleAttribute = ' ss:StyleID="'.$style.'"';
-            $xml .= '<Row><Cell'.$styleAttribute.'><Data ss:Type="String">'.$this->xmlEscape($label).'</Data></Cell>';
-            $xml .= $row['amount'] === null
-                ? '<Cell ss:StyleID="'.$style.'"/>'
-                : $this->xmlAmount((float) $row['amount'], $style === 'Final');
-            $xml .= '</Row>';
-        }
-
-        return $xml.'</Table></Worksheet></Workbook>';
-    }
-
-    private function xmlAmount(float $amount, bool $final = false): string
-    {
-        $style = $final ? ' ss:StyleID="Final"' : ' ss:StyleID="Amount"';
-
-        return '<Cell'.$style.'><Data ss:Type="Number">'.number_format($amount, 2, '.', '').'</Data></Cell>';
-    }
-
-    private function xmlEscape(string $value): string
-    {
-        return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
     }
 }

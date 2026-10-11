@@ -3,6 +3,45 @@
 @section('title', 'Laporan Laba Rugi - SIMAK ATMI')
 
 @section('content')
+@php
+    $formatAmount = fn ($amount) => $amount < 0
+        ? '(Rp'.number_format(abs($amount), 0, ',', '.').')'
+        : 'Rp'.number_format($amount, 0, ',', '.');
+    $formatMetricAmount = function ($amount) use ($formatAmount) {
+        $amount = (float) $amount;
+        $magnitude = abs($amount);
+        $units = [
+            ['threshold' => 1_000_000_000_000_000, 'scale' => 1_000_000_000_000_000, 'suffix' => 'kuadriliun'],
+            ['threshold' => 1_000_000_000_000, 'scale' => 1_000_000_000_000, 'suffix' => 't'],
+            ['threshold' => 1_000_000_000, 'scale' => 1_000_000_000, 'suffix' => 'm'],
+            ['threshold' => 1_000_000, 'scale' => 1_000_000, 'suffix' => 'jt'],
+            ['threshold' => 1_000, 'scale' => 1_000, 'suffix' => 'rb'],
+        ];
+
+        foreach ($units as $index => $unit) {
+            if ($magnitude < $unit['threshold']) {
+                continue;
+            }
+
+            $scaled = round($magnitude / $unit['scale'], 2);
+            if ($scaled >= 1000 && isset($units[$index - 1])) {
+                $promotedUnit = $units[$index - 1];
+                $promotedAmount = round($magnitude / $promotedUnit['scale'], 2);
+                if ($promotedAmount >= 1) {
+                    $unit = $promotedUnit;
+                    $scaled = $promotedAmount;
+                }
+            }
+
+            $formatted = rtrim(rtrim(number_format($scaled, 2, ',', '.'), '0'), ',');
+            $formatted = ($amount < 0 ? '(Rp' : 'Rp').$formatted.$unit['suffix'];
+
+            return $amount < 0 ? $formatted.')' : $formatted;
+        }
+
+        return $formatAmount($amount);
+    };
+@endphp
 <style>
     .header-section {
         margin-bottom: 24px;
@@ -188,6 +227,9 @@
     .text-val-red { color: #B91C1C; }
     .text-val-blue { color: #1D4ED8; }
     .text-val-amber { color: #B45309; }
+    .amount-negative { color: #DC2626 !important; font-weight: 700; }
+    .account-amount-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+    .account-amount-link:hover { color: #074768; }
 
     .table-container {
         width: 100%;
@@ -410,19 +452,19 @@
     <div class="metrics-grid-4">
         <div class="metric-item-card metric-card-green">
             <span class="metric-label metric-label-green">Total Pendapatan</span>
-            <div class="metric-val text-val-green">Rp{{ number_format($totals['revenue'], 0, ',', '.') }}</div>
+            <div class="metric-val {{ $totals['revenue'] < 0 ? 'amount-negative' : 'text-val-green' }}">{{ $formatMetricAmount($totals['revenue']) }}</div>
         </div>
         <div class="metric-item-card metric-card-red">
             <span class="metric-label metric-label-red">Total Beban Operasi</span>
-            <div class="metric-val text-val-red">Rp{{ number_format($totals['operating_expenses'], 0, ',', '.') }}</div>
+            <div class="metric-val {{ $totals['operating_expenses'] < 0 ? 'amount-negative' : 'text-val-red' }}">{{ $formatMetricAmount($totals['operating_expenses']) }}</div>
         </div>
         <div class="metric-item-card metric-card-blue">
             <span class="metric-label metric-label-blue">Net Pendapatan/Beban Lain-Lain</span>
-            <div class="metric-val text-val-blue">Rp{{ number_format($totals['net_other'], 0, ',', '.') }}</div>
+            <div class="metric-val {{ $totals['net_other'] < 0 ? 'amount-negative' : 'text-val-blue' }}">{{ $formatMetricAmount($totals['net_other']) }}</div>
         </div>
         <div class="metric-item-card metric-card-amber">
             <span class="metric-label metric-label-amber">Laba Bersih (Setelah Pajak)</span>
-            <div class="metric-val text-val-amber">Rp{{ number_format($totals['net_income'], 0, ',', '.') }}</div>
+            <div class="metric-val {{ $totals['net_income'] < 0 ? 'amount-negative' : 'text-val-green' }}">{{ $formatMetricAmount($totals['net_income']) }}</div>
         </div>
     </div>
 
@@ -445,7 +487,15 @@
                         default => 'row-detail',
                     } }}">
                         <td style="padding-left: {{ 12 + ($row['depth'] * 18) }}px">{{ $row['label'] }}</td>
-                        <td>{{ $row['amount'] === null ? '' : 'Rp'.number_format($row['amount'], 0, ',', '.') }}</td>
+                        <td>
+                            @if ($row['amount'] !== null)
+                                @if (isset($row['account_id']))
+                                    <a class="account-amount-link {{ $row['amount'] < 0 ? 'amount-negative' : '' }}" href="{{ route('buku-kas.index', ['coa_id' => $row['account_id'], 'start_date' => $tanggalMulai, 'end_date' => $tanggalAkhir]) }}">{{ $formatAmount($row['amount']) }}</a>
+                                @else
+                                    <span class="{{ $row['amount'] < 0 ? 'amount-negative' : '' }}">{{ $formatAmount($row['amount']) }}</span>
+                                @endif
+                            @endif
+                        </td>
                     </tr>
                 @endforeach
             </tbody>
@@ -460,7 +510,15 @@
                         default => 'row-detail',
                     } }}">
                         <td style="padding-left: {{ 12 + ($row['depth'] * 18) }}px">{{ $row['label'] }}</td>
-                        <td>{{ $row['amount'] === null ? '' : 'Rp'.number_format($row['amount'], 0, ',', '.') }}</td>
+                        <td>
+                            @if ($row['amount'] !== null)
+                                @if (isset($row['account_id']))
+                                    <a class="account-amount-link {{ $row['amount'] < 0 ? 'amount-negative' : '' }}" href="{{ route('buku-kas.index', ['coa_id' => $row['account_id'], 'start_date' => $tanggalMulai, 'end_date' => $tanggalAkhir]) }}">{{ $formatAmount($row['amount']) }}</a>
+                                @else
+                                    <span class="{{ $row['amount'] < 0 ? 'amount-negative' : '' }}">{{ $formatAmount($row['amount']) }}</span>
+                                @endif
+                            @endif
+                        </td>
                     </tr>
                 @endforeach
             </tbody>
