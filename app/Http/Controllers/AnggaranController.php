@@ -135,7 +135,7 @@ class AnggaranController extends Controller
                 $verb = $anggaranTersimpan ? 'Memperbarui' : 'Menambahkan';
                 ActivityLog::record(
                     $activityType,
-                    "{$verb} anggaran RAB untuk {$deskripsiNama->get($idDeskripsi)} bulan {$this->namaBulan($bulan)} {$tahun} sebesar Rp ".number_format($total, 0, ',', '.').'.'
+                    "{$verb} anggaran RAB untuk {$deskripsiNama->get($idDeskripsi)} sebesar Rp ".number_format($total, 0, ',', '.').'.'
                 );
 
                 $anggaranTersimpan ? $jumlahDiperbarui++ : $jumlahTersimpan++;
@@ -332,21 +332,4 @@ class AnggaranController extends Controller
         return redirect()->route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan]);
     }
 
-    private function namaBulan(int $bulan): string
-    {
-        return [
-            1 => 'Januari',
-            2 => 'Februari',
-            3 => 'Maret',
-            4 => 'April',
-            5 => 'Mei',
-            6 => 'Juni',
-            7 => 'Juli',
-            8 => 'Agustus',
-            9 => 'September',
-            10 => 'Oktober',
-            11 => 'November',
-            12 => 'Desember',
-        ][$bulan];
-    }
 }

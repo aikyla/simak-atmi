@@ -366,16 +366,11 @@ class TransaksiController extends Controller
     {
         $type = $row['type'] === 'income' ? 'uang masuk' : 'uang keluar';
         $fund = $row['fund_type'] === 'cash' ? 'kas' : 'bank';
-        $note = trim($row['description']);
-        $purpose = $budgetName ?: $note;
-        $purposeDescription = $purpose !== '' ? " untuk {$purpose}" : '';
-        $additionalNote = $budgetName && mb_strtolower($note) !== mb_strtolower($budgetName)
-            ? " dengan catatan {$note}"
-            : '';
+        $purpose = $budgetName;
+        $purposeDescription = $purpose ? " untuk {$purpose}" : '';
         $amount = number_format($row['amount'], 0, ',', '.');
-        $date = CarbonImmutable::parse($row['transaction_date'])->format('d/m/Y');
 
-        return "Membuat transaksi {$fund} {$type} sebesar Rp {$amount}{$purposeDescription}{$additionalNote} pada {$date}.";
+        return "Membuat transaksi {$fund} {$type} sebesar Rp {$amount}{$purposeDescription}.";
     }
 
     private function counterpartAccounts()

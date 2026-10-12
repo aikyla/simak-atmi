@@ -68,34 +68,41 @@ class ActivityLog extends Model
     {
         $description = (string) $this->deskripsi;
 
-        if (! preg_match(
+        if (preg_match('/^Membuat transaksi #\d+:/u', $description)) {
+            return 'Membuat transaksi.';
+        }
+
+        if (preg_match(
             '/^Uang (masuk|keluar)\s*•\s*(Kas|Bank)\s*•\s*(.*?)\s*•\s*Rp\s*([\d.,]+)\s*•\s*(\d{2}\/\d{2}\/\d{4})$/u',
             $description,
             $matches
         )) {
-            return $description;
+            $type = mb_strtolower($matches[1]);
+            $fund = mb_strtolower($matches[2]);
+            $purpose = trim($matches[3]);
+            $amount = $matches[4];
+
+            if (preg_match('/^(.*?)\s+—\s+Catatan:\s*.+$/u', $purpose, $detailMatches)) {
+                $purpose = trim($detailMatches[1]);
+            }
+
+            $description = "Membuat transaksi {$fund} uang {$type} sebesar Rp {$amount}";
+            if ($purpose !== '') {
+                $description .= " untuk {$purpose}";
+            }
+
+            return "{$description}.";
         }
 
-        $type = mb_strtolower($matches[1]);
-        $fund = mb_strtolower($matches[2]);
-        $purpose = trim($matches[3]);
-        $amount = $matches[4];
-        $date = $matches[5];
-        $note = null;
-
-        if (preg_match('/^(.*?)\s+—\s+Catatan:\s*(.+)$/u', $purpose, $detailMatches)) {
-            $purpose = trim($detailMatches[1]);
-            $note = trim($detailMatches[2]);
+        if (str_starts_with($description, 'Membuat transaksi ')) {
+            $description = preg_replace('/ dengan catatan .+?(?= pada \d{2}\/\d{2}\/\d{4}|$)/u', '', $description);
+            $description = preg_replace('/ pada \d{2}\/\d{2}\/\d{4}(?=\.)/u', '', $description);
         }
 
-        $description = "Membuat transaksi {$fund} uang {$type} sebesar Rp {$amount}";
-        if ($purpose !== '') {
-            $description .= " untuk {$purpose}";
-        }
-        if ($note !== null && $note !== '') {
-            $description .= " dengan catatan {$note}";
-        }
-
-        return "{$description} pada {$date}.";
+        return preg_replace(
+            '/ bulan (?:Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember) \d{4}(?= sebesar Rp )/u',
+            '',
+            $description
+        );
     }
 }

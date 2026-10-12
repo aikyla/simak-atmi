@@ -14,16 +14,39 @@ class ActivityLogDescriptionTest extends TestCase
         ]);
 
         $this->assertSame(
-            'Membuat transaksi kas uang keluar sebesar Rp 2.000.000 untuk Biaya Dormitory Mhs Tk. 1 dengan catatan testing #3 pada 10/10/2026.',
+            'Membuat transaksi kas uang keluar sebesar Rp 2.000.000 untuk Biaya Dormitory Mhs Tk. 1.',
             $activity->display_description
         );
     }
 
-    public function test_descriptions_already_in_sentence_format_are_preserved(): void
+    public function test_sentence_format_drops_legacy_notes_and_dates(): void
     {
-        $description = 'Membuat transaksi kas uang masuk sebesar Rp 1.250 pada 28/09/2026.';
-        $activity = new ActivityLog(['deskripsi' => $description]);
+        $activity = new ActivityLog([
+            'deskripsi' => 'Membuat transaksi kas uang masuk sebesar Rp 1.250 untuk SPP dengan catatan pembayaran susulan pada 28/09/2026.',
+        ]);
 
-        $this->assertSame($description, $activity->display_description);
+        $this->assertSame(
+            'Membuat transaksi kas uang masuk sebesar Rp 1.250 untuk SPP.',
+            $activity->display_description
+        );
+    }
+
+    public function test_legacy_transaction_ids_and_notes_are_hidden(): void
+    {
+        $activity = new ActivityLog(['deskripsi' => 'Membuat transaksi #28: testing #3']);
+
+        $this->assertSame('Membuat transaksi.', $activity->display_description);
+    }
+
+    public function test_legacy_budget_periods_are_hidden(): void
+    {
+        $activity = new ActivityLog([
+            'deskripsi' => 'Memperbarui anggaran RAB untuk Biaya Operasional bulan Oktober 2026 sebesar Rp 800.000.',
+        ]);
+
+        $this->assertSame(
+            'Memperbarui anggaran RAB untuk Biaya Operasional sebesar Rp 800.000.',
+            $activity->display_description
+        );
     }
 }

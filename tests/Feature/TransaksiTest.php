@@ -169,7 +169,7 @@ class TransaksiTest extends TestCase
         $this->assertDatabaseHas('activity_logs', [
             'id_user' => $this->user->id_user,
             'tipe_aktivitas' => 'create',
-            'deskripsi' => 'Membuat transaksi kas uang masuk sebesar Rp 1.250 untuk Penerimaan Kuliah pada 28/09/2026.',
+            'deskripsi' => 'Membuat transaksi kas uang masuk sebesar Rp 1.250 untuk Penerimaan Kuliah.',
         ]);
         $this->assertDatabaseMissing('activity_logs', [
             'deskripsi' => 'Membuat transaksi #'.$transaction->id_transaksi.': Penerimaan kuliah',
@@ -263,7 +263,7 @@ class TransaksiTest extends TestCase
         $this->post(route('anggaran.store'), $budgetPayload)->assertRedirect();
         $this->assertDatabaseHas('activity_logs', [
             'tipe_aktivitas' => 'create',
-            'deskripsi' => 'Menambahkan anggaran RAB untuk Penerimaan Kuliah bulan September 2026 sebesar Rp 1.500.000.',
+            'deskripsi' => 'Menambahkan anggaran RAB untuk Penerimaan Kuliah sebesar Rp 1.500.000.',
         ]);
 
         $budgetPayload['anggaran'][$this->incomeBudget->id_deskripsi]['minggu_1'] = '2000000';
@@ -294,7 +294,7 @@ class TransaksiTest extends TestCase
         $this->post(route('anggaran.store'), $budgetPayload)->assertRedirect();
         $this->assertDatabaseHas('activity_logs', [
             'tipe_aktivitas' => 'update',
-            'deskripsi' => 'Memperbarui anggaran RAB untuk Penerimaan Kuliah bulan September 2026 sebesar Rp 2.500.000.',
+            'deskripsi' => 'Memperbarui anggaran RAB untuk Penerimaan Kuliah sebesar Rp 2.500.000.',
         ]);
         $this->assertSame(
             1,
