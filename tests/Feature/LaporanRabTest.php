@@ -155,7 +155,21 @@ class LaporanRabTest extends TestCase
             ->assertSee('Biaya Operasional')
             ->assertSee('Rp250')
             ->assertSee('Rp425')
+            ->assertSee('49,00%')
+            ->assertSee('65,00%')
+            ->assertSee('Rp510')
+            ->assertSee('Rp35')
             ->assertDontSee('Rp999');
+    }
+
+    public function test_zero_budget_shows_zero_realization_percentage_without_dividing_by_zero(): void
+    {
+        $this->recordTransaction('2026-09-03', $this->expenseItem, 500, 'Pembayaran tanpa pagu');
+
+        $this->get(route('laporan.rab', ['tahun' => 2026, 'bulan' => 9]))
+            ->assertOk()
+            ->assertSee('0,00%')
+            ->assertSee('(Rp500)');
     }
 
     public function test_actual_amount_links_to_the_filtered_transaction_details(): void
@@ -234,11 +248,18 @@ class LaporanRabTest extends TestCase
             $this->assertSame('=SUM(B6:B6)', $sheet->getCell('B7')->getValue());
             $this->assertSame('=B7-B10', $sheet->getCell('B11')->getValue());
             $this->assertSame('=B11+D7-D10', $sheet->getCell('D11')->getValue());
+            $this->assertEquals(1000, $sheet->getCell('J6')->getValue());
+            $this->assertEquals(100, $sheet->getCell('K6')->getValue());
+            $this->assertEquals(900, $sheet->getCell('L6')->getValue());
+            $this->assertEquals(10, $sheet->getCell('M6')->getValue());
+            $this->assertEquals(-50, $sheet->getCell('L9')->getValue());
+            $this->assertEquals(133.33, $sheet->getCell('M9')->getValue());
             $this->assertSame('FBAA19', $sheet->getStyle('A3')->getFill()->getStartColor()->getRGB());
             $this->assertSame('E5E7EB', $sheet->getStyle('A5')->getFill()->getStartColor()->getRGB());
             $this->assertSame('CBD5E1', $sheet->getStyle('A7')->getFill()->getStartColor()->getRGB());
             $this->assertSame('FBAA19', $sheet->getStyle('A11')->getFill()->getStartColor()->getRGB());
             $this->assertSame('"Rp" #,##0;[Red]("Rp" #,##0);-', $sheet->getStyle('B11')->getNumberFormat()->getFormatCode());
+            $this->assertSame('0.00"%"', $sheet->getStyle('M6')->getNumberFormat()->getFormatCode());
             $spreadsheet->disconnectWorksheets();
         } finally {
             if (is_file($path)) {

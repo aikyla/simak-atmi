@@ -337,6 +337,12 @@ class TransaksiTest extends TestCase
         $this->assertDatabaseCount('transaksi', 2);
         $this->assertDatabaseCount('detail_transaksi', 4);
         $this->assertDatabaseCount('activity_logs', 2);
+        foreach (Transaksi::with('details')->get() as $transaction) {
+            $this->assertEquals(
+                (float) $transaction->details->sum('debit'),
+                (float) $transaction->details->sum('kredit')
+            );
+        }
         $this->assertDatabaseHas('transaksi', [
             'sumber_dana' => 'bank',
             'id_sumber_coa' => $this->bankAccount->id_coa,

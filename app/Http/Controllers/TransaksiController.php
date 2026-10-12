@@ -7,7 +7,6 @@ use App\Models\ChartOfAccount;
 use App\Models\DetailTransaksi;
 use App\Models\MasterDeskripsi;
 use App\Models\Transaksi;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -334,6 +333,26 @@ class TransaksiController extends Controller
             foreach ($rows as $row) {
                 $amount = $row['amount'];
                 $sourceIsDebit = $row['type'] === 'income';
+                $details = [
+                    [
+                        'id_coa' => $row['source_coa_id'],
+                        'debit' => $sourceIsDebit ? $amount : 0,
+                        'kredit' => $sourceIsDebit ? 0 : $amount,
+                    ],
+                    [
+                        'id_coa' => $row['counterpart_coa_id'],
+                        'debit' => $sourceIsDebit ? 0 : $amount,
+                        'kredit' => $sourceIsDebit ? $amount : 0,
+                    ],
+                ];
+                $totalDebit = array_sum(array_column($details, 'debit'));
+                $totalCredit = array_sum(array_column($details, 'kredit'));
+                if ($totalDebit !== $totalCredit) {
+                    throw ValidationException::withMessages([
+                        'transactions' => 'Total debit dan kredit setiap transaksi harus sama.',
+                    ]);
+                }
+
                 $transaksi = Transaksi::create([
                     'tgl_transaksi' => $row['transaction_date'],
                     'sumber_dana' => $row['fund_type'] === 'cash' ? 'kas' : 'bank',
@@ -343,18 +362,12 @@ class TransaksiController extends Controller
                     'created_by' => Auth::id(),
                 ]);
 
-                DetailTransaksi::create([
-                    'id_transaksi' => $transaksi->id_transaksi,
-                    'id_coa' => $row['source_coa_id'],
-                    'debit' => $sourceIsDebit ? $amount : 0,
-                    'kredit' => $sourceIsDebit ? 0 : $amount,
-                ]);
-                DetailTransaksi::create([
-                    'id_transaksi' => $transaksi->id_transaksi,
-                    'id_coa' => $row['counterpart_coa_id'],
-                    'debit' => $sourceIsDebit ? 0 : $amount,
-                    'kredit' => $sourceIsDebit ? $amount : 0,
-                ]);
+                foreach ($details as $detail) {
+                    DetailTransaksi::create([
+                        'id_transaksi' => $transaksi->id_transaksi,
+                        ...$detail,
+                    ]);
+                }
 
                 ActivityLog::create([
                     'id_user' => Auth::id(),

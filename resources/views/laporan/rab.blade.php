@@ -131,6 +131,10 @@
                     @for($week = 1; $week <= 4; $week++)
                         <th colspan="2">Minggu {{ $week }} ({{ $weekRanges[$week - 1][0] }}-{{ $weekRanges[$week - 1][1] }})</th>
                     @endfor
+                    <th rowspan="2" style="vertical-align: middle;">Total Pagu</th>
+                    <th rowspan="2" style="vertical-align: middle;">Total Realisasi</th>
+                    <th rowspan="2" style="vertical-align: middle;">Sisa Anggaran</th>
+                    <th rowspan="2" style="vertical-align: middle;">Persentase Realisasi</th>
                 </tr>
                 <tr>
                     @for($week = 1; $week <= 4; $week++)
@@ -145,7 +149,7 @@
                     'CASH_OUT' => 'Pengeluaran Uang Tunai (Cash-Out)'
                 ] as $category => $categoryLabel)
                     <tr class="category-header-row">
-                        <td colspan="9">{{ $categoryLabel }}</td>
+                        <td colspan="13">{{ $categoryLabel }}</td>
                     </tr>
                     @forelse($items[$category] as $item)
                         <tr>
@@ -167,9 +171,19 @@
                                     </a>
                                 </td>
                             @endfor
+                            <td class="amount-cell">Rp{{ number_format($item['budget_total'], 0, ',', '.') }}</td>
+                            <td class="amount-cell">Rp{{ number_format($item['realization_total'], 0, ',', '.') }}</td>
+                            <td class="amount-cell{{ $item['remaining_budget'] < 0 ? ' amount-negative' : '' }}">
+                                @if($item['remaining_budget'] < 0)
+                                    (Rp{{ number_format(abs($item['remaining_budget']), 0, ',', '.') }})
+                                @else
+                                    Rp{{ number_format($item['remaining_budget'], 0, ',', '.') }}
+                                @endif
+                            </td>
+                            <td class="amount-cell">{{ number_format($item['realization_percentage'], 2, ',', '.') }}%</td>
                         </tr>
                     @empty
-                        <tr><td colspan="9" class="empty-row">Belum ada pos anggaran untuk kategori ini.</td></tr>
+                        <tr><td colspan="13" class="empty-row">Belum ada pos anggaran untuk kategori ini.</td></tr>
                     @endforelse
                     <tr class="total-row">
                         <td>{{ $category === 'CASH_IN' ? 'TOTAL PENERIMAAN UANG TUNAI' : 'TOTAL PENGELUARAN UANG TUNAI' }}</td>
@@ -185,6 +199,16 @@
                                 </a>
                             </td>
                         @endfor
+                        <td class="amount-cell">Rp{{ number_format($totals[$category]['budget_total'], 0, ',', '.') }}</td>
+                        <td class="amount-cell">Rp{{ number_format($totals[$category]['realization_total'], 0, ',', '.') }}</td>
+                        <td class="amount-cell{{ $totals[$category]['remaining_budget'] < 0 ? ' amount-negative' : '' }}">
+                            @if($totals[$category]['remaining_budget'] < 0)
+                                (Rp{{ number_format(abs($totals[$category]['remaining_budget']), 0, ',', '.') }})
+                            @else
+                                Rp{{ number_format($totals[$category]['remaining_budget'], 0, ',', '.') }}
+                            @endif
+                        </td>
+                        <td class="amount-cell">{{ number_format($totals[$category]['realization_percentage'], 2, ',', '.') }}%</td>
                     </tr>
                 @endforeach
                 <tr class="saldo-akhir-row">

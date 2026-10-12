@@ -102,7 +102,7 @@ class NeracaController extends Controller
         $totals['equities'] = round($totals['posted_equities'] + $totals['current_earnings'], 2);
         $totals['liabilities_and_equities'] = round($totals['liabilities'] + $totals['equities'], 2);
         $totals['balance_difference'] = round($totals['assets'] - $totals['liabilities_and_equities'], 2);
-        $totals['is_balanced'] = abs($totals['balance_difference']) < 0.01;
+        $totals['is_balanced'] = $totals['balance_difference'] === 0.0;
 
         $rows = [
             ['label' => 'ASET (ASSETS)', 'amount' => null, 'type' => 'section', 'depth' => 0],
@@ -238,8 +238,7 @@ class NeracaController extends Controller
             '<Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>'.
             '<Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/>'.
             '</Borders>';
-        $cellStyle = fn (string $id, string $font = '', string $fill = '', string $alignment = '', string $numberFormat = '') =>
-            '<Style ss:ID="'.$id.'">'.$font.$fill.$alignment.$numberFormat.$borders.'</Style>';
+        $cellStyle = fn (string $id, string $font = '', string $fill = '', string $alignment = '', string $numberFormat = '') => '<Style ss:ID="'.$id.'">'.$font.$fill.$alignment.$numberFormat.$borders.'</Style>';
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'.
             '<?mso-application progid="Excel.Sheet"?>'.
             '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" '.

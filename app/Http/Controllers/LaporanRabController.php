@@ -53,9 +53,9 @@ class LaporanRabController extends Controller
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Laporan RAB');
-        $sheet->mergeCells('A1:I1');
+        $sheet->mergeCells('A1:M1');
         $sheet->setCellValue('A1', 'LAPORAN RENCANA ANGGARAN BIAYA');
-        $sheet->mergeCells('A2:I2');
+        $sheet->mergeCells('A2:M2');
         $sheet->setCellValue('A2', 'Periode laporan: '.self::MONTHS[$bulan].' '.$tahun);
         $sheet->mergeCells('A3:A4');
         $sheet->setCellValue('A3', 'COA / Pos Anggaran');
@@ -70,12 +70,21 @@ class LaporanRabController extends Controller
             $sheet->setCellValue("{$startLetter}4", 'Rencana');
             $sheet->setCellValue("{$endLetter}4", 'Realisasi');
         }
+        foreach ([
+            'J' => 'Total Pagu',
+            'K' => 'Total Realisasi',
+            'L' => 'Sisa Anggaran',
+            'M' => 'Persentase Realisasi',
+        ] as $column => $label) {
+            $sheet->mergeCells("{$column}3:{$column}4");
+            $sheet->setCellValue("{$column}3", $label);
+        }
 
         $row = 5;
         $categoryHeaderRows = [];
         $totalRows = [];
         foreach (['CASH_IN' => 'PENERIMAAN UANG TUNAI (CASH-IN)', 'CASH_OUT' => 'PENGELUARAN UANG TUNAI (CASH-OUT)'] as $category => $label) {
-            $sheet->mergeCells("A{$row}:I{$row}");
+            $sheet->mergeCells("A{$row}:M{$row}");
             $sheet->setCellValue("A{$row}", $label);
             $categoryHeaderRows[] = $row;
             $row++;
@@ -89,6 +98,10 @@ class LaporanRabController extends Controller
                     $sheet->setCellValue("{$planColumn}{$row}", $item['plan'][$week]);
                     $sheet->setCellValue("{$actualColumn}{$row}", $item['actual'][$week]);
                 }
+                $sheet->setCellValue("J{$row}", $item['budget_total']);
+                $sheet->setCellValue("K{$row}", $item['realization_total']);
+                $sheet->setCellValue("L{$row}", $item['remaining_budget']);
+                $sheet->setCellValue("M{$row}", $item['realization_percentage']);
                 $row++;
             }
 
@@ -100,6 +113,14 @@ class LaporanRabController extends Controller
                     $formula = $firstItemRow < $row ? "=SUM({$column}{$firstItemRow}:{$column}".($row - 1).')' : '=0';
                     $sheet->setCellValue("{$column}{$row}", $formula);
                 }
+            }
+            foreach ([
+                'J' => 'budget_total',
+                'K' => 'realization_total',
+                'L' => 'remaining_budget',
+                'M' => 'realization_percentage',
+            ] as $column => $key) {
+                $sheet->setCellValue("{$column}{$row}", $report['totals'][$category][$key]);
             }
             $row++;
         }
@@ -122,33 +143,40 @@ class LaporanRabController extends Controller
         }
 
         $noteRow = $saldoRow + 1;
-        $sheet->mergeCells("A{$noteRow}:I{$noteRow}");
+        $sheet->mergeCells("A{$noteRow}:M{$noteRow}");
         $sheet->setCellValue("A{$noteRow}", 'Saldo akhir dihitung kumulatif dari penerimaan dikurangi pengeluaran. Batas minggu: 1-9, 10-16, 17-23, dan 24 sampai akhir bulan.');
-        $sheet->getStyle('A1:I4')->getFont()->setBold(true);
-        $sheet->getStyle('A1:I1')->getFont()->setSize(15);
-        $sheet->getStyle('A3:I4')->getFont()->getColor()->setRGB('111827');
-        $sheet->getStyle('A3:I4')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle('A3:I4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
+        $sheet->getStyle('A1:M4')->getFont()->setBold(true);
+        $sheet->getStyle('A1:M1')->getFont()->setSize(15);
+        $sheet->getStyle('A3:M4')->getFont()->getColor()->setRGB('111827');
+        $sheet->getStyle('A3:M4')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle('A3:M4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
         foreach ($categoryHeaderRows as $headerRow) {
-            $sheet->getStyle("A{$headerRow}:I{$headerRow}")->getFont()->setBold(true);
-            $sheet->getStyle("A{$headerRow}:I{$headerRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E5E7EB');
+            $sheet->getStyle("A{$headerRow}:M{$headerRow}")->getFont()->setBold(true);
+            $sheet->getStyle("A{$headerRow}:M{$headerRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E5E7EB');
         }
         foreach ([$totalRows['CASH_IN'], $totalRows['CASH_OUT']] as $totalRow) {
-            $sheet->getStyle("A{$totalRow}:I{$totalRow}")->getFont()->setBold(true);
-            $sheet->getStyle("A{$totalRow}:I{$totalRow}")->getBorders()->getTop()->setBorderStyle(Border::BORDER_THIN);
-            $sheet->getStyle("A{$totalRow}:I{$totalRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CBD5E1');
+            $sheet->getStyle("A{$totalRow}:M{$totalRow}")->getFont()->setBold(true);
+            $sheet->getStyle("A{$totalRow}:M{$totalRow}")->getBorders()->getTop()->setBorderStyle(Border::BORDER_THIN);
+            $sheet->getStyle("A{$totalRow}:M{$totalRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CBD5E1');
         }
-        $sheet->getStyle("A{$saldoRow}:I{$saldoRow}")->getFont()->setBold(true);
-        $sheet->getStyle("A{$saldoRow}:I{$saldoRow}")->getBorders()->getTop()->setBorderStyle(Border::BORDER_THIN);
-        $sheet->getStyle("A{$saldoRow}:I{$saldoRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
+        $sheet->getStyle("A{$saldoRow}:M{$saldoRow}")->getFont()->setBold(true);
+        $sheet->getStyle("A{$saldoRow}:M{$saldoRow}")->getBorders()->getTop()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle("A{$saldoRow}:M{$saldoRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
         $sheet->getStyle("B5:I{$saldoRow}")->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]"Rp" -#,##0;-');
         $sheet->getStyle("B{$saldoRow}:I{$saldoRow}")->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);-');
+        $sheet->getStyle("J5:L{$saldoRow}")->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);-');
+        $sheet->getStyle("M5:M{$saldoRow}")->getNumberFormat()->setFormatCode('0.00"%"');
         $sheet->getStyle("B5:I{$saldoRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-        $sheet->getStyle("A3:I{$saldoRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle("J5:M{$saldoRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $sheet->getStyle("A3:M{$saldoRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
         $sheet->getColumnDimension('A')->setWidth(48);
         foreach (range('B', 'I') as $column) {
             $sheet->getColumnDimension($column)->setWidth(18);
         }
+        foreach (['J', 'K', 'L'] as $column) {
+            $sheet->getColumnDimension($column)->setWidth(20);
+        }
+        $sheet->getColumnDimension('M')->setWidth(22);
         $sheet->freezePane('B5');
         $sheet->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE);
         $sheet->getPageSetup()->setFitToWidth(1);
@@ -307,6 +335,8 @@ class LaporanRabController extends Controller
                 $plan[] = round((float) ($budget?->{"minggu_{$week}"} ?? 0), 2);
                 $actual[] = round((float) ($actualByItem[$item->id_deskripsi][$week - 1] ?? 0), 2);
             }
+            $budgetTotal = round(array_sum($plan), 2);
+            $realizationTotal = round(array_sum($actual), 2);
 
             $reportItems[$item->kategori][] = [
                 'id_deskripsi' => $item->id_deskripsi,
@@ -315,6 +345,12 @@ class LaporanRabController extends Controller
                 'nama_deskripsi' => $item->nama_deskripsi,
                 'plan' => $plan,
                 'actual' => $actual,
+                'budget_total' => $budgetTotal,
+                'realization_total' => $realizationTotal,
+                'remaining_budget' => round($budgetTotal - $realizationTotal, 2),
+                'realization_percentage' => $budgetTotal === 0.0
+                    ? 0.0
+                    : round(($realizationTotal / $budgetTotal) * 100, 2),
             ];
         }
 
@@ -327,6 +363,15 @@ class LaporanRabController extends Controller
                 $totals[$category]['plan'][$week] = round(array_sum(array_column($plannedItems, $week)), 2);
                 $totals[$category]['actual'][$week] = round(array_sum(array_column($actualItems, $week)), 2);
             }
+            $totals[$category]['budget_total'] = round(array_sum($totals[$category]['plan']), 2);
+            $totals[$category]['realization_total'] = round(array_sum($totals[$category]['actual']), 2);
+            $totals[$category]['remaining_budget'] = round(
+                $totals[$category]['budget_total'] - $totals[$category]['realization_total'],
+                2
+            );
+            $totals[$category]['realization_percentage'] = $totals[$category]['budget_total'] === 0.0
+                ? 0.0
+                : round(($totals[$category]['realization_total'] / $totals[$category]['budget_total']) * 100, 2);
         }
 
         $endingBalance = ['plan' => [], 'actual' => []];
