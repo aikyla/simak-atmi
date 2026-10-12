@@ -21,19 +21,32 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    Route::resource('/coa', CoaController::class)->except(['create', 'show', 'edit']);
+    Route::get('/coa', [CoaController::class, 'index'])->name('coa.index');
+    Route::middleware('can:manage-coa')->group(function () {
+        Route::post('/coa', [CoaController::class, 'store'])->name('coa.store');
+        Route::put('/coa/{coa}', [CoaController::class, 'update'])->name('coa.update');
+    });
+    Route::delete('/coa/{coa}', [CoaController::class, 'destroy'])
+        ->middleware('can:delete-coa')
+        ->name('coa.destroy');
 
     Route::get('/anggaran', [AnggaranController::class, 'index'])->name('anggaran.index');
-    Route::post('/anggaran', [AnggaranController::class, 'store'])->name('anggaran.store');
-    Route::post('/anggaran/deskripsi', [AnggaranController::class, 'storeDeskripsi'])->name('anggaran.storeDeskripsi');
-    Route::put('/anggaran/deskripsi/urutan', [AnggaranController::class, 'updateUrutan'])->name('anggaran.deskripsi.urutan');
-    Route::put('/anggaran/deskripsi/{id}', [AnggaranController::class, 'updateDeskripsi'])->name('anggaran.deskripsi.update');
-    Route::delete('/anggaran/deskripsi/{id}', [AnggaranController::class, 'destroyDeskripsi'])->name('anggaran.deskripsi.destroy');
+    Route::middleware('can:manage-anggaran')->group(function () {
+        Route::post('/anggaran', [AnggaranController::class, 'store'])->name('anggaran.store');
+        Route::post('/anggaran/deskripsi', [AnggaranController::class, 'storeDeskripsi'])->name('anggaran.storeDeskripsi');
+        Route::put('/anggaran/deskripsi/urutan', [AnggaranController::class, 'updateUrutan'])->name('anggaran.deskripsi.urutan');
+        Route::put('/anggaran/deskripsi/{id}', [AnggaranController::class, 'updateDeskripsi'])->name('anggaran.deskripsi.update');
+    });
+    Route::delete('/anggaran/deskripsi/{id}', [AnggaranController::class, 'destroyDeskripsi'])
+        ->middleware('can:delete-anggaran')
+        ->name('anggaran.deskripsi.destroy');
 
     Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
-    Route::post('/transaksi', [TransaksiController::class, 'store'])->name('transaksi.store');
-    Route::post('/transaksi/bulk', [TransaksiController::class, 'storeBulk'])->name('transaksi.bulk');
-    Route::post('/transaksi/import', [TransaksiController::class, 'import'])->name('transaksi.import');
+    Route::middleware('can:manage-transaksi')->group(function () {
+        Route::post('/transaksi', [TransaksiController::class, 'store'])->name('transaksi.store');
+        Route::post('/transaksi/bulk', [TransaksiController::class, 'storeBulk'])->name('transaksi.bulk');
+        Route::post('/transaksi/import', [TransaksiController::class, 'import'])->name('transaksi.import');
+    });
 
     Route::get('/buku-kas', [BukuKasController::class, 'index'])->name('buku-kas.index');
     Route::get('/buku-kas/cetak', [BukuKasController::class, 'print'])->name('buku-kas.print');
@@ -50,10 +63,12 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/laporan/rab/export', [LaporanRabController::class, 'export'])->name('laporan.rab.export');
     Route::get('/laporan/rab/detail', [LaporanRabController::class, 'detail'])->name('laporan.rab.detail');
 
-    Route::get('/users', [UserController::class, 'index'])->name('users.index');
-    Route::post('/users', [UserController::class, 'store'])->name('users.store');
-    Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
-    Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+    Route::middleware('can:manage-users')->group(function () {
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::post('/users', [UserController::class, 'store'])->name('users.store');
+        Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+    });
 
     Route::get('/log-activity', [ActivityLogController::class, 'index'])->name('activity-log.index');
 });

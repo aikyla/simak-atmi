@@ -54,6 +54,32 @@ class UserManagementTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_non_admin_roles_cannot_mutate_protected_modules(): void
+    {
+        $staf = $this->createUser('Staf Finance', 'staf', 'Staf');
+        $supervisor = $this->createUser('Supervisor', 'supervisor', 'Supervisor');
+
+        $this->actingAs($staf)
+            ->delete(route('coa.destroy', 1))
+            ->assertForbidden();
+
+        $this->get(route('users.index'))
+            ->assertForbidden();
+
+        $this->actingAs($supervisor)
+            ->post(route('coa.store'))
+            ->assertForbidden();
+
+        $this->post(route('anggaran.store'))
+            ->assertForbidden();
+
+        $this->post(route('transaksi.store'))
+            ->assertForbidden();
+
+        $this->post(route('users.store'))
+            ->assertForbidden();
+    }
+
     public function test_profile_dropdown_displays_the_authenticated_users_name_and_role(): void
     {
         $this->get(route('users.index'))

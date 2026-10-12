@@ -288,9 +288,11 @@
                 </div>
 
                 <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
+                  @can('manage-users')
                   <a href="{{ route('users.index') }}" class="user-card-menu-link">
                         Kelola Pengguna
                   </a>
+                  @endcan
 
                 <!-- RIWAYAT AKTIVITAS -->
                 <a href="{{ url('/log-activity') }}" class="user-card-menu-link">

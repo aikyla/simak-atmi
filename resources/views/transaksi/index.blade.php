@@ -321,6 +321,7 @@
     }
 </style>
 
+@can('manage-transaksi')
 <div class="header-section">
     <h1 class="page-title">Input Transaksi</h1>
     <div class="btn-action-row">
@@ -683,4 +684,10 @@
     if (oldMode === 'bulk') switchTab('bulk');
     if (oldMode === 'import') openImportModal();
 </script>
+@else
+<div class="header-section">
+    <h1 class="page-title">Input Transaksi</h1>
+    <p>Akses Anda hanya untuk melihat transaksi. Silakan buka <a href="{{ route('buku-kas.index') }}">Buku Kas &amp; Bank</a> untuk melihat catatan transaksi.</p>
+</div>
+@endcan
 @endsection

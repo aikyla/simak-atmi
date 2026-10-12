@@ -16,7 +16,7 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
-    private const ROLES = ['Admin', 'Staff Finance', 'Kepala Bagian'];
+    private const ROLES = ['Admin', 'Staf', 'Supervisor', 'Staff Finance', 'Kepala Bagian'];
 
     public function index(Request $request): View
     {
@@ -109,6 +109,7 @@ class UserController extends Controller
                 ? "Memperbarui data pengguna {$user->nama}."
                 : "Memperbarui pengguna {$user->nama}: ".implode(' dan ', $changes).'.'
         );
+
         return redirect()->route('users.index')->with('status', 'Data pengguna berhasil diperbarui.');
     }
 
@@ -140,6 +141,7 @@ class UserController extends Controller
             'delete',
             "Menghapus pengguna {$deletedName} dengan peran {$deletedRole}."
         );
+
         return redirect()->route('users.index')->with('status', 'Pengguna berhasil dihapus.');
     }
 }
