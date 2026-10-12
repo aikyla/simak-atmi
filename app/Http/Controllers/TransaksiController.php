@@ -72,9 +72,13 @@ class TransaksiController extends Controller
         }
 
         try {
-            $reader = IOFactory::createReaderForFile($request->file('file')->getRealPath());
+            $filePath = $request->file('file')->getRealPath();
+            $reader = IOFactory::createReaderForFile($filePath);
             $reader->setReadDataOnly(true);
-            $worksheetsInfo = $reader->listWorksheetInfo($request->file('file')->getRealPath());
+            $worksheetsInfo = call_user_func(
+                [$reader, 'listWorksheetInfo'],
+                $filePath
+            );
             $worksheetInfo = $worksheetsInfo[0] ?? null;
             if (
                 count($worksheetsInfo) !== 1
@@ -87,7 +91,8 @@ class TransaksiController extends Controller
                     'file' => 'File hanya boleh berisi maksimal 100 baris transaksi dan 8 kolom.',
                 ]);
             }
-            $spreadsheet = $reader->load($request->file('file')->getRealPath());
+
+            $spreadsheet = $reader->load($filePath);
             $sheetRows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
         } catch (ValidationException $exception) {
             throw $exception;

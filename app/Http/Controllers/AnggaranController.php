@@ -105,7 +105,6 @@ class AnggaranController extends Controller
                 $m2 = round((float) ($weeks['minggu_2'] ?? 0), 2);
                 $m3 = round((float) ($weeks['minggu_3'] ?? 0), 2);
                 $m4 = round((float) ($weeks['minggu_4'] ?? 0), 2);
-
                 if ($anggaranTersimpan && [
                     round((float) $anggaranTersimpan->minggu_1, 2),
                     round((float) $anggaranTersimpan->minggu_2, 2),
@@ -143,8 +142,6 @@ class AnggaranController extends Controller
         });
 
         $pesan = 'Rencana Anggaran Biaya (RAB) berhasil disimpan!';
-
-        
 
         return redirect()
             ->route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan])

@@ -33,8 +33,8 @@
     <table class="summary-table">
         <tr><td>Rekening</td><td>{{ $account->nama_akun }}</td></tr>
         <tr><td>Saldo Awal</td><td>Rp {{ number_format($openingBalance, 0, ',', '.') }}</td></tr>
-        <tr><td>Total Uang Masuk</td><td>Rp {{ number_format($totalIncome, 0, ',', '.') }}</td></tr>
-        <tr><td>Total Uang Keluar</td><td>Rp {{ number_format($totalExpense, 0, ',', '.') }}</td></tr>
+        <tr><td>{{ $generalLedger ? 'Total Debit' : 'Total Uang Masuk' }}</td><td>Rp {{ number_format($totalIncome, 0, ',', '.') }}</td></tr>
+        <tr><td>{{ $generalLedger ? 'Total Kredit' : 'Total Uang Keluar' }}</td><td>Rp {{ number_format($totalExpense, 0, ',', '.') }}</td></tr>
         <tr><td>Saldo saat ini</td><td><strong>Rp {{ number_format($currentBalance, 0, ',', '.') }}</strong></td></tr>
     </table>
     <table class="buku-table">

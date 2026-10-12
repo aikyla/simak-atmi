@@ -49,4 +49,12 @@ class ChartOfAccount extends Model
             ->whereHas('parent', fn (Builder $parent) => $parent->where('kode_akun', '1.120.200'))
             ->whereDoesntHave('children');
     }
+    public function getAccountingNormalBalanceAttribute(): string
+    {
+        return match (substr((string) $this->kode_akun, 0, 1)) {
+            '2', '3', '4' => 'CREDIT',
+            '1', '5', '6', '7', '8', '9' => 'DEBIT',
+            default => strtoupper(trim((string) $this->normal_balance)) === 'CREDIT' ? 'CREDIT' : 'DEBIT',
+        };
+    }
 }

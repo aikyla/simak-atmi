@@ -38,6 +38,7 @@ class ActivityLogTest extends TestCase
 
     public function test_activity_log_page_displays_database_records(): void
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'nama' => 'Jane Doe',
             'peran' => 'Staff Finance',
@@ -61,10 +62,12 @@ class ActivityLogTest extends TestCase
 
     public function test_date_range_and_search_filters_are_applied_together(): void
     {
+        /** @var User $jane */
         $jane = User::factory()->create([
             'nama' => 'Jane Doe',
             'peran' => 'Staff Finance',
         ]);
+        /** @var User $john */
         $john = User::factory()->create([
             'nama' => 'John Doe',
             'peran' => 'Admin',
@@ -101,7 +104,10 @@ class ActivityLogTest extends TestCase
 
     public function test_end_date_cannot_precede_start_date(): void
     {
-        $this->actingAs(User::factory()->create())->get('/log-activity?start_date=2026-09-23&end_date=2026-09-20')
+        /** @var User $user */
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get('/log-activity?start_date=2026-09-23&end_date=2026-09-20')
             ->assertRedirect()
             ->assertSessionHasErrors('end_date');
     }

@@ -275,26 +275,22 @@
         </div>
         
         <!-- USER PROFILE -->
+        @php($currentUser = auth()->user())
         <div class="user-profile-btn" onclick="toggleUserDropdown(event)">
-            <img src="https://ui-avatars.com/api/?name=Jane+Doe&background=random" class="user-avatar" alt="Avatar">
-            <span>Jane Doe</span>
+            <img src="https://ui-avatars.com/api/?name={{ rawurlencode($currentUser->nama) }}&background=random" class="user-avatar" alt="Avatar {{ $currentUser->nama }}">
+            <span>{{ $currentUser->nama }}</span>
             <!-- USER CARD MODAL  -->
             <div class="user-card-dropdown" id="userCard">
                 <div style="text-align: center; margin-bottom: 12px;">
-                    <img src="https://ui-avatars.com/api/?name=Jane+Doe&background=09354C&color=fff" style="width:60px; height:60px; border-radius:50%; margin-bottom:8px;">
-                    <h3 style="font-size:20px; font-weight:800; color:#000000; margin-bottom:4px;">Jane Doe</h3>
-                    <span class="role-badge" style="font-size:12px; padding:4px 12px; background:#C4C4C4; color:#FFFFFF; font-weight:600;">Staff Finance</span>
+                    <img src="https://ui-avatars.com/api/?name={{ rawurlencode($currentUser->nama) }}&background=09354C&color=fff" style="width:60px; height:60px; border-radius:50%; margin-bottom:8px;" alt="Avatar {{ $currentUser->nama }}">
+                    <h3 style="font-size:20px; font-weight:800; color:#000000; margin-bottom:4px;">{{ $currentUser->nama }}</h3>
+                    <span class="role-badge" style="font-size:12px; padding:4px 12px; background:#C4C4C4; color:#FFFFFF; font-weight:600;">{{ $currentUser->peran }}</span>
                 </div>
 
-                @if (auth()->check() && auth()->user()->peran === 'Admin')
-                    <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
-
-                    <a href="{{ route('users.index') }}" class="user-card-menu-link">
+                <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
+                  <a href="{{ route('users.index') }}" class="user-card-menu-link">
                         Kelola Pengguna
-                    </a>
-
-                    <hr style="margin: 0 -20px; border: none; border-top: 1px solid #E5E7EB;">
-                @endif
+                  </a>
 
                 <!-- RIWAYAT AKTIVITAS -->
                 <a href="{{ url('/log-activity') }}" class="user-card-menu-link">

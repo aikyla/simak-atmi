@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -78,7 +79,7 @@ class UserController extends Controller
                 ]);
             }
 
-            if ($currentUser->is(auth()->user()) && $data['peran'] !== 'Admin') {
+            if ($currentUser->is(Auth::user()) && $data['peran'] !== 'Admin') {
                 throw ValidationException::withMessages([
                     'peran' => 'Peran akun yang sedang digunakan tidak dapat diubah.',
                 ]);
@@ -108,13 +109,12 @@ class UserController extends Controller
                 ? "Memperbarui data pengguna {$user->nama}."
                 : "Memperbarui pengguna {$user->nama}: ".implode(' dan ', $changes).'.'
         );
-
         return redirect()->route('users.index')->with('status', 'Data pengguna berhasil diperbarui.');
     }
 
-    public function destroy(User $user): RedirectResponse
+    public function destroy(Request $request, User $user): RedirectResponse
     {
-        if ($user->is(auth()->user())) {
+        if ($user->is(Auth::user())) {
             throw ValidationException::withMessages([
                 'user' => 'Akun yang sedang digunakan tidak dapat dihapus.',
             ]);
@@ -140,7 +140,6 @@ class UserController extends Controller
             'delete',
             "Menghapus pengguna {$deletedName} dengan peran {$deletedRole}."
         );
-
         return redirect()->route('users.index')->with('status', 'Pengguna berhasil dihapus.');
     }
 }
