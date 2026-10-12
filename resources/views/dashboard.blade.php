@@ -15,13 +15,22 @@
     .content-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
+        align-items: flex-start;
         gap: 20px;
         width: 100%;
     }
 
     .table-responsive {
         width: 100%;
-        overflow-x: auto;
+        max-height: 270px;
+        overflow: auto;
+    }
+
+    .table-responsive thead {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: #FFFFFF;
     }
 
     .floating-card {
@@ -71,6 +80,14 @@
 
     .transactions-card {
         justify-content: flex-start;
+        align-self: flex-start;
+        max-height: 380px;
+        overflow: hidden;
+    }
+
+    .negative-amount {
+        color: #B91C1C !important;
+        font-weight: 800;
     }
 
     .transactions-summary {
@@ -125,7 +142,13 @@
         </div>
         <div class="card-footer-info">
             <span>Target: <b style="color: #065F46;">Rp{{ number_format($incomeBudget, 0, ',', '.') }}</b></span>
-            <span>Sisa: <b style="color: #065F46;">Rp{{ number_format($incomeRemaining, 0, ',', '.') }}</b></span>
+            <span>Sisa:
+                @if ($incomeRemaining < 0)
+                    <b class="negative-amount">(Rp{{ number_format(abs($incomeRemaining), 0, ',', '.') }})</b>
+                @else
+                    <b style="color: #065F46;">Rp{{ number_format($incomeRemaining, 0, ',', '.') }}</b>
+                @endif
+            </span>
         </div>
     </div>
 
@@ -138,7 +161,13 @@
         </div>
         <div class="card-footer-info">
             <span>Budget: <b style="color: #991B1B;">Rp{{ number_format($expenseBudget, 0, ',', '.') }}</b></span>
-            <span>Sisa: <b style="color: #991B1B;">Rp{{ number_format($expenseRemaining, 0, ',', '.') }}</b></span>
+            <span>Sisa:
+                @if ($expenseRemaining < 0)
+                    <b class="negative-amount">(Rp{{ number_format(abs($expenseRemaining), 0, ',', '.') }})</b>
+                @else
+                    <b style="color: #991B1B;">Rp{{ number_format($expenseRemaining, 0, ',', '.') }}</b>
+                @endif
+            </span>
         </div>
     </div>
 
@@ -150,8 +179,20 @@
             <h2 class="text-val-blue" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">{{ $totalBalanceCompact }}</h2>
         </div>
         <div class="card-footer-info">
-            <span>Kas: <b style="color: #1E40AF;">Rp{{ number_format($cashBalance, 0, ',', '.') }}</b></span>
-            <span>Bank: <b style="color: #1E40AF;">Rp{{ number_format($bankBalance, 0, ',', '.') }}</b></span>
+            <span>Kas:
+                @if ($cashBalance < 0)
+                    <b class="negative-amount">(Rp{{ number_format(abs($cashBalance), 0, ',', '.') }})</b>
+                @else
+                    <b style="color: #1E40AF;">Rp{{ number_format($cashBalance, 0, ',', '.') }}</b>
+                @endif
+            </span>
+            <span>Bank:
+                @if ($bankBalance < 0)
+                    <b class="negative-amount">(Rp{{ number_format(abs($bankBalance), 0, ',', '.') }})</b>
+                @else
+                    <b style="color: #1E40AF;">Rp{{ number_format($bankBalance, 0, ',', '.') }}</b>
+                @endif
+            </span>
         </div>
     </div>
 
