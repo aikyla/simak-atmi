@@ -49,12 +49,10 @@ class UserController extends Controller
 
         $user = User::create($data);
 
-    ActivityLog::create([
-        'id_user' => Auth::id(),
-        'tipe_aktivitas' => 'create',
-        'deskripsi' => "Menambahkan pengguna {$user->nama} dengan peran {$user->peran}.",
-        'ip_address' => $request->ip(),
-    ]);
+        ActivityLog::record(
+            'create',
+            "Menambahkan pengguna {$user->nama} dengan peran {$user->peran}."
+        );
 
         return redirect()->route('users.index')->with('status', 'Pengguna berhasil ditambahkan.');
     }
@@ -105,14 +103,12 @@ class UserController extends Controller
             $changes[] = "peran dari {$previousRole} menjadi {$user->peran}";
         }
 
-        ActivityLog::create([
-            'id_user' => Auth::id(),
-            'tipe_aktivitas' => 'update',
-            'deskripsi' => $changes === []
+        ActivityLog::record(
+            'update',
+            $changes === []
                 ? "Memperbarui data pengguna {$user->nama}."
-                : "Memperbarui pengguna {$user->nama}: ".implode(' dan ', $changes).'.',
-            'ip_address' => $request->ip(),
-        ]);
+                : "Memperbarui pengguna {$user->nama}: ".implode(' dan ', $changes).'.'
+        );
         return redirect()->route('users.index')->with('status', 'Data pengguna berhasil diperbarui.');
     }
 
@@ -140,12 +136,10 @@ class UserController extends Controller
             $currentUser->delete();
         });
 
-        ActivityLog::create([
-            'id_user' => Auth::id(),
-            'tipe_aktivitas' => 'delete',
-            'deskripsi' => "Menghapus pengguna {$deletedName} dengan peran {$deletedRole}.",
-            'ip_address' => $request->ip(),
-        ]);
+        ActivityLog::record(
+            'delete',
+            "Menghapus pengguna {$deletedName} dengan peran {$deletedRole}."
+        );
         return redirect()->route('users.index')->with('status', 'Pengguna berhasil dihapus.');
     }
 }

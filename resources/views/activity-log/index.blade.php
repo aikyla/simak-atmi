@@ -298,7 +298,7 @@
                             <span class="badge-action {{ $activity->action_badge_class }}">
                                 <i class="fa-solid {{ $activity->action_icon }}"></i> {{ $activity->action_label }}
                             </span>
-                            {{ $activity->deskripsi }}
+                            {{ $activity->display_description }}
                         </td>
                     </tr>
                 @empty
