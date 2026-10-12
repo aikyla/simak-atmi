@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivityLog;
 use App\Models\Budget;
 use App\Models\ChartOfAccount;
 use App\Models\DetailTransaksi;
@@ -167,7 +168,7 @@ class TransaksiTest extends TestCase
         $this->assertDatabaseHas('activity_logs', [
             'id_user' => $this->user->id_user,
             'tipe_aktivitas' => 'create',
-            'deskripsi' => 'Uang masuk • Kas • Penerimaan Kuliah • Rp 1.250 • 28/09/2026',
+            'deskripsi' => 'Membuat transaksi kas uang masuk sebesar Rp 1.250 untuk Penerimaan Kuliah.',
         ]);
         $this->assertDatabaseMissing('activity_logs', [
             'deskripsi' => 'Membuat transaksi #'.$transaction->id_transaksi.': Penerimaan kuliah',
@@ -261,15 +262,45 @@ class TransaksiTest extends TestCase
         $this->post(route('anggaran.store'), $budgetPayload)->assertRedirect();
         $this->assertDatabaseHas('activity_logs', [
             'tipe_aktivitas' => 'create',
-            'deskripsi' => 'Menambahkan anggaran RAB untuk Penerimaan Kuliah bulan September 2026 sebesar Rp 1.500.000.',
+            'deskripsi' => 'Menambahkan anggaran RAB untuk Penerimaan Kuliah sebesar Rp 1.500.000.',
         ]);
 
         $budgetPayload['anggaran'][$this->incomeBudget->id_deskripsi]['minggu_1'] = '2000000';
+
+        $unchangedItem = MasterDeskripsi::create([
+            'id_coa' => $this->expenseAccount->id_coa,
+            'nama_deskripsi' => 'Biaya Operasional Tetap',
+            'kategori' => 'CASH_OUT',
+            'urutan' => 2,
+        ]);
+        Budget::create([
+            'id_deskripsi' => $unchangedItem->id_deskripsi,
+            'tahun' => 2026,
+            'bulan' => 9,
+            'minggu_1' => 750000,
+            'minggu_2' => 0,
+            'minggu_3' => 0,
+            'minggu_4' => 0,
+            'created_by' => $this->user->id_user,
+        ]);
+        $budgetPayload['anggaran'][$unchangedItem->id_deskripsi] = [
+            'minggu_1' => '750000',
+            'minggu_2' => '0',
+            'minggu_3' => '0',
+            'minggu_4' => '0',
+        ];
+
         $this->post(route('anggaran.store'), $budgetPayload)->assertRedirect();
         $this->assertDatabaseHas('activity_logs', [
             'tipe_aktivitas' => 'update',
-            'deskripsi' => 'Memperbarui anggaran RAB untuk Penerimaan Kuliah bulan September 2026 sebesar Rp 2.500.000.',
+            'deskripsi' => 'Memperbarui anggaran RAB untuk Penerimaan Kuliah sebesar Rp 2.500.000.',
         ]);
+        $this->assertSame(
+            1,
+            ActivityLog::where('tipe_aktivitas', 'update')
+                ->where('deskripsi', 'like', 'Memperbarui anggaran RAB%')
+                ->count()
+        );
     }
 
     public function test_budget_item_with_transaction_history_cannot_be_deleted(): void
