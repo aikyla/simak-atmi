@@ -28,4 +28,15 @@ class User extends Authenticatable
     {
         return $this->sandi;
     }
+
+    public function hasRole(string ...$roles): bool
+    {
+        $role = match ($this->peran) {
+            'Staff Finance' => 'Staf',
+            'Kepala Bagian' => 'Supervisor',
+            default => $this->peran,
+        };
+
+        return in_array($role, $roles, true);
+    }
 }

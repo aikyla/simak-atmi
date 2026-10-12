@@ -15,7 +15,7 @@ class UserFactory extends Factory
             'nama' => fake()->name(),
             'username' => fake()->unique()->userName(),
             'sandi' => static::$password ??= Hash::make('password'),
-            'peran' => fake()->randomElement(['Admin', 'Staff Finance', 'Kepala Bagian']),
+            'peran' => fake()->randomElement(['Admin', 'Staf', 'Supervisor']),
         ];
     }
 
@@ -26,11 +26,11 @@ class UserFactory extends Factory
 
     public function staffFinance(): static
     {
-        return $this->state(fn (array $attributes) => ['peran' => 'Staff Finance']);
+        return $this->state(fn (array $attributes) => ['peran' => 'Staf']);
     }
 
     public function kepalaBagian(): static
     {
-        return $this->state(fn (array $attributes) => ['peran' => 'Kepala Bagian']);
+        return $this->state(fn (array $attributes) => ['peran' => 'Supervisor']);
     }
 }

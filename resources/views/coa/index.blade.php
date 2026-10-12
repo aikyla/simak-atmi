@@ -309,12 +309,14 @@
 <div class="header-section">
     <h1 class="page-title">Chart of Accounts</h1>
     <div class="btn-action-row">
+        @can('manage-coa')
         <button class="btn-import-excel" onclick="openImportModal()">
             <i class="fa-solid fa-file-excel"></i> Import Excel
         </button>
         <button class="btn-add-coa" onclick="openFormModal('add')">
             <i class="fa-solid fa-circle-plus"></i> Tambah COA Baru
         </button>
+        @endcan
     </div>
 </div>
 
@@ -385,12 +387,16 @@
                         <td style="text-align: center;">{{ $targetLaporan }}</td>
                         <td style="text-align: center;">{{ $isHeader ? 'Header' : 'Detail' }}</td>
                         <td style="text-align: center;">
+                            @can('manage-coa')
                             <button type="button" class="btn-action-edit" onclick="openFormModal('edit', '{{ $coa->id_coa }}', '{{ $coa->kode_akun }}', '{{ $coa->nama_akun }}', '{{ $coa->id_ortu }}')">
                                 <i class="fa-regular fa-pen-to-square"></i>
                             </button>
+                            @endcan
+                            @can('delete-coa')
                             <button type="button" class="btn-action-delete" onclick="openDeleteModal('{{ route('coa.destroy', $coa->id_coa) }}')">
                                 <i class="fa-regular fa-trash-can"></i>
                             </button>
+                            @endcan
                         </td>
                     </tr>
                 @empty
@@ -421,6 +427,7 @@
 </div>
 
 <!-- MODAL TAMBAH / EDIT COA -->
+@can('manage-coa')
 <div class="modal-overlay" id="formModal">
     <div class="modal-box">
         <h3 class="modal-title" id="formModalTitle">Tambah COA Baru</h3>
@@ -480,6 +487,8 @@
 </div>
 
 <!-- MODAL WARNING HAPUS -->
+@endcan
+@can('delete-coa')
 <div class="modal-overlay" id="deleteModal">
     <div class="delete-modal-box">
         <div class="delete-modal-text">
@@ -495,6 +504,7 @@
         </form>
     </div>
 </div>
+@endcan
 
 <script>
     function toggleFilterDropdown(event) {

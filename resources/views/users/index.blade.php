@@ -355,9 +355,11 @@
             <i class="fa-solid fa-magnifying-glass"></i>
             <input type="search" name="search" class="search-input" value="{{ $search }}" placeholder="Cari pengguna">
         </form>
+        @can('manage-users')
         <button type="button" class="btn-tambah-pengguna" onclick="openUserModal('add')">
             <i class="fa-solid fa-circle-plus"></i> Tambah Pengguna
         </button>
+        @endcan
     </div>
 </div>
 
@@ -368,6 +370,7 @@
             <div class="user-card-name">{{ $user->nama }}</div>
             <span class="user-card-role">{{ $user->peran }}</span>
             <div class="card-actions-row">
+                @can('manage-users')
                 <button type="button" class="btn-action-wrapper" aria-label="Edit {{ $user->nama }}"
                     data-name="{{ $user->nama }}" data-username="{{ $user->username }}" data-role="{{ $user->peran }}"
                     data-update-url="{{ route('users.update', $user) }}" onclick="openUserModal('edit', this)">
@@ -381,6 +384,7 @@
                         <span class="action-label">Hapus</span>
                     </button>
                 @endif
+                @endcan
             </div>
         </div>
     @empty
@@ -390,6 +394,7 @@
 
 <div class="mt-4">{{ $users->links() }}</div>
 
+@can('manage-users')
 <div class="modal-overlay" id="userFormModal" aria-hidden="true">
     <div class="modal-box-user" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
         <h3 class="modal-user-title" id="userModalTitle">Tambah Pengguna</h3>
@@ -415,8 +420,8 @@
                 <select class="input-modal-gray" id="selectPeran" name="peran" required>
                     <option value="" disabled {{ old('peran') ? '' : 'selected' }}>Pilih Peran Pengguna</option>
                     <option value="Admin" {{ old('peran') === 'Admin' ? 'selected' : '' }}>Admin</option>
-                    <option value="Staff Finance" {{ old('peran') === 'Staff Finance' ? 'selected' : '' }}>Staff Finance</option>
-                    <option value="Kepala Bagian" {{ old('peran') === 'Kepala Bagian' ? 'selected' : '' }}>Kepala Bagian</option>
+                    <option value="Staf" {{ old('peran') === 'Staf' ? 'selected' : '' }}>Staf</option>
+                    <option value="Supervisor" {{ old('peran') === 'Supervisor' ? 'selected' : '' }}>Supervisor</option>
                 </select>
             </div>
             <div class="modal-footer-actions">
@@ -440,6 +445,7 @@
         </form>
     </div>
 </div>
+@endcan
 
 <script>
     function openUserModal(mode, trigger = null) {

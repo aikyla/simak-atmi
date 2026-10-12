@@ -307,9 +307,11 @@
 <div class="header-section">
     <h1 class="page-title">Input Anggaran</h1>
     <div class="btn-action-row">
+        @can('manage-anggaran')
         <button type="button" class="btn-add-deskripsi" onclick="openDeskripsiModal('add')">
             <i class="fa-solid fa-plus"></i> Tambah Pos Kegiatan
         </button>
+        @endcan
     </div>
 </div>
 
@@ -413,11 +415,12 @@
                                     <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
                                 @endif
                             </td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal in-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal in-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal in-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal in-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal in-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal in-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal in-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal in-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
                             <td style="text-align: center; white-space: nowrap;">
+                                @can('manage-anggaran')
                                 <button type="button" class="btn-row-edit" title="Edit Pos" onclick="openDeskripsiModal('edit', this)"
                                     data-id="{{ $item->id_deskripsi }}"
                                     data-nama="{{ $item->nama_deskripsi }}"
@@ -431,10 +434,13 @@
                                 <button type="button" class="btn-row-down" title="Turunkan Urutan" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last) disabled @endif>
                                     <i class="fa-solid fa-arrow-down"></i>
                                 </button>
+                                @endcan
+                                @can('delete-anggaran')
                                 <button type="button" class="btn-row-delete" title="Hapus Pos" onclick="openDeleteDeskripsiModal('{{ route('anggaran.deskripsi.destroy', $item->id_deskripsi) }}', this.dataset.nama)"
                                     data-nama="{{ $item->nama_deskripsi }}">
                                     <i class="fa-regular fa-trash-can"></i>
                                 </button>
+                                @endcan
                             </td>
                         </tr>
                     @empty
@@ -474,11 +480,12 @@
                                     <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
                                 @endif
                             </td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal out-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal out-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal out-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal out-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)"></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal out-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal out-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal out-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal out-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
                             <td style="text-align: center; white-space: nowrap;">
+                                @can('manage-anggaran')
                                 <button type="button" class="btn-row-edit" title="Edit Pos" onclick="openDeskripsiModal('edit', this)"
                                     data-id="{{ $item->id_deskripsi }}"
                                     data-nama="{{ $item->nama_deskripsi }}"
@@ -492,10 +499,13 @@
                                 <button type="button" class="btn-row-down" title="Turunkan Urutan" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last) disabled @endif>
                                     <i class="fa-solid fa-arrow-down"></i>
                                 </button>
+                                @endcan
+                                @can('delete-anggaran')
                                 <button type="button" class="btn-row-delete" title="Hapus Pos" onclick="openDeleteDeskripsiModal('{{ route('anggaran.deskripsi.destroy', $item->id_deskripsi) }}', this.dataset.nama)"
                                     data-nama="{{ $item->nama_deskripsi }}">
                                     <i class="fa-regular fa-trash-can"></i>
                                 </button>
+                                @endcan
                             </td>
                         </tr>
                     @empty
@@ -526,12 +536,15 @@
         </div>
 
         <div style="display: flex; justify-content: flex-end;">
+            @can('manage-anggaran')
             <button type="submit" class="btn-simpan-anggaran">Simpan Anggaran</button>
+            @endcan
         </div>
     </form>
 </div>
 
 <!-- MODAL TAMBAH / EDIT DESKRIPSI -->
+@can('manage-anggaran')
 <div class="modal-overlay" id="deskripsiModal">
     <div class="modal-box">
         <h3 style="font-size: 18px; font-weight: 800; color: #111827; margin-bottom: 16px;" id="deskripsiModalTitle">Tambah Pos Kegiatan Baru</h3>
@@ -573,6 +586,9 @@
 </div>
 
 <!-- MODAL KONFIRMASI HAPUS -->
+@endcan
+
+@can('delete-anggaran')
 <div class="modal-overlay" id="deleteDeskripsiModal">
     <div class="delete-modal-box">
         <div class="delete-modal-text">Anda yakin akan menghapus pos ini?</div>
@@ -592,6 +608,7 @@
         </form>
     </div>
 </div>
+@endcan
 
 <script>
     function closeModal(modalId) { document.getElementById(modalId).classList.remove('active'); }
