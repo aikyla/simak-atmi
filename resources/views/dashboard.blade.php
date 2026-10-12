@@ -81,8 +81,14 @@
     .transactions-card {
         justify-content: flex-start;
         align-self: flex-start;
+        height: 380px;
         max-height: 380px;
         overflow: hidden;
+    }
+
+    .chart-card {
+        height: 380px;
+        justify-content: flex-start;
     }
 
     .negative-amount {
@@ -252,7 +258,7 @@
         </div>
     </div>
 
-    <div class="floating-card">
+    <div class="floating-card chart-card">
         <h3 style="font-size: 14px; font-weight: 700; margin-bottom: 16px; color: #374151;">
             Komparasi Anggaran RAB vs Realisasi Pengeluaran per Bulan ({{ $monthName }})
         </h3>
