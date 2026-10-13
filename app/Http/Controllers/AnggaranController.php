@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class AnggaranController extends Controller
 {
@@ -40,6 +43,25 @@ class AnggaranController extends Controller
             ];
         }
 
+        // Fitur "Salin Struktur Bulan Lalu": jika diminta, muat nilai anggaran dari bulan/tahun sebelumnya
+        // sebagai nilai awal tabel (belum tersimpan sampai user menekan Simpan Anggaran).
+        if ($request->filled('copy_from_bulan') && $request->filled('copy_from_tahun')) {
+            $sourceBudgets = Budget::where('tahun', (int) $request->get('copy_from_tahun'))
+                ->where('bulan', (int) $request->get('copy_from_bulan'))
+                ->get();
+
+            foreach ($sourceBudgets as $b) {
+                if (! isset($existingBudgets[$b->id_deskripsi])) {
+                    $existingBudgets[$b->id_deskripsi] = [
+                        'minggu_1' => $b->minggu_1,
+                        'minggu_2' => $b->minggu_2,
+                        'minggu_3' => $b->minggu_3,
+                        'minggu_4' => $b->minggu_4,
+                    ];
+                }
+            }
+        }
+
         $coas = ChartOfAccount::whereNotNull('id_ortu')
             ->where('kode_akun', '!=', '1.120.250')
             ->orderBy('kode_akun', 'asc')
@@ -53,6 +75,148 @@ class AnggaranController extends Controller
             'bulan',
             'coas'
         ));
+    }
+
+    public function downloadTemplate()
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+
+        // Sheet contoh "Oktober" sebagai panduan struktur multi-sheet per bulan
+        $sheet->setTitle('Oktober');
+        $sheet->fromArray([
+            ['Deskripsi / Pos Kegiatan Operasional', 'Minggu 1', 'Minggu 2', 'Minggu 3', 'Minggu 4'],
+            ['Tuition Mahasiswa', 0, 0, 0, 0],
+            ['Kegiatan Operasional', 0, 0, 0, 0],
+        ], null, 'A1');
+
+        foreach (range('A', 'E') as $col) {
+            $sheet->getColumnDimension($col)->setWidth(38);
+        }
+        foreach (range(1, 2) as $row) {
+            $sheet->getStyle("A{$row}:E{$row}")->getFont()->setBold(true);
+        }
+
+        $fileName = 'Template-RAB-Anggaran.xlsx';
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file'  => 'required|file|mimes:xlsx,xls|max:5120',
+            'tahun' => 'required|numeric|digits:4',
+        ]);
+
+        $tahun = (int) $request->input('tahun');
+        $uploaded = $request->file('file');
+        $spreadsheet = IOFactory::load($uploaded->getPathname());
+
+        $monthMap = [
+            'januari' => 1, 'jan' => 1, 'februari' => 2, 'feb' => 2,
+            'maret' => 3, 'mar' => 3, 'april' => 4, 'apr' => 4,
+            'mei' => 5, 'juni' => 6, 'jun' => 6, 'juli' => 7, 'jul' => 7,
+            'agustus' => 8, 'agu' => 8, 'agt' => 8, 'september' => 9, 'sep' => 9,
+            'oktober' => 10, 'okt' => 10, 'november' => 11, 'nop' => 11, 'nov' => 11,
+            'desember' => 12, 'des' => 12,
+        ];
+
+        $createdPos = [];
+        $updatedBudgets = 0;
+        $skippedRows = 0;
+        $unmatched = [];
+
+        DB::transaction(function () use ($spreadsheet, $monthMap, $tahun, &$createdPos, &$updatedBudgets, &$skippedRows, &$unmatched) {
+            foreach ($spreadsheet->getWorksheetIterator() as $sheet) {
+                $bulan = $monthMap[strtolower(trim($sheet->getTitle()))] ?? null;
+                if (! $bulan) {
+                    continue; // sheet bukan nama bulan -> dilewati
+                }
+
+                $rows = $sheet->toArray(null, true, true, false);
+                if (empty($rows)) {
+                    continue;
+                }
+
+                foreach ($rows as $index => $row) {
+                    $nama = isset($row[0]) ? trim((string) $row[0]) : '';
+                    if ($nama === '' || $index === 0 || stripos($nama, 'Deskripsi') === 0 || stripos($nama, 'Pos Kegiatan') === 0) {
+                        continue; // baris kosong / header
+                    }
+
+                    // Auto-match nama pos ke master_deskripsi (case-insensitive)
+                    $deskripsi = MasterDeskripsi::whereRaw('LOWER(nama_deskripsi) = ?', [strtolower($nama)])->first();
+
+                    if (! $deskripsi) {
+                        // Pos baru: butuh COA penampung. Cari COA default yang tersedia.
+                        $defaultCoa = ChartOfAccount::whereNotNull('id_ortu')->orderBy('kode_akun', 'asc')->first();
+                        if (! $defaultCoa) {
+                            $unmatched[] = $nama;
+                            continue;
+                        }
+                        $maxUrutan = (int) (MasterDeskripsi::max('urutan') ?? 0);
+                        $deskripsi = MasterDeskripsi::create([
+                            'id_coa'         => $defaultCoa->id_coa,
+                            'nama_deskripsi' => $nama,
+                            'kategori'       => 'CASH_OUT',
+                            'urutan'         => $maxUrutan + 1,
+                        ]);
+                        $createdPos[] = $nama;
+                    }
+
+                    $m1 = $this->toNominal($row[1] ?? 0);
+                    $m2 = $this->toNominal($row[2] ?? 0);
+                    $m3 = $this->toNominal($row[3] ?? 0);
+                    $m4 = $this->toNominal($row[4] ?? 0);
+
+                    if ($m1 === 0.0 && $m2 === 0.0 && $m3 === 0.0 && $m4 === 0.0) {
+                        $skippedRows++;
+                        continue;
+                    }
+
+                    Budget::updateOrCreate(
+                        [
+                            'id_deskripsi' => $deskripsi->id_deskripsi,
+                            'tahun'        => $tahun,
+                            'bulan'        => $bulan,
+                        ],
+                        [
+                            'minggu_1'    => $m1,
+                            'minggu_2'    => $m2,
+                            'minggu_3'    => $m3,
+                            'minggu_4'    => $m4,
+                            'created_by'  => Auth::id() ?? 1,
+                        ]
+                    );
+                    $updatedBudgets++;
+                }
+            }
+        });
+
+        ActivityLog::record(
+            'update',
+            "Import Excel RAB tahun {$tahun}: {$updatedBudgets} baris anggaran diperbarui"
+            . (count($createdPos) ? ', ' . count($createdPos) . ' pos baru dibuat' : '') . '.'
+        );
+
+        $messages = ["Import Excel berhasil. {$updatedBudgets} baris anggaran diperbarui."];
+        if (count($createdPos)) {
+            $messages[] = count($createdPos) . ' pos kegiatan baru didaftarkan otomatis (COA default).';
+        }
+        if (count($unmatched)) {
+            $messages[] = count($unmatched) . ' baris dilewati (tidak ada COA penampung): ' . implode(', ', array_slice($unmatched, 0, 5));
+        }
+        if ($skippedRows) {
+            $messages[] = "{$skippedRows} baris dilewati karena seluruh nominal kosong.";
+        }
+
+        return $this->redirectToAnggaran($request)->with('success', implode(' ', $messages));
     }
 
     public function store(Request $request)

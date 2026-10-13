@@ -36,6 +36,8 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('can:create-anggaran')->group(function () {
         Route::post('/anggaran', [AnggaranController::class, 'store'])->name('anggaran.store');
         Route::post('/anggaran/deskripsi', [AnggaranController::class, 'storeDeskripsi'])->name('anggaran.storeDeskripsi');
+        Route::get('/anggaran/template', [AnggaranController::class, 'downloadTemplate'])->name('anggaran.template');
+        Route::post('/anggaran/import', [AnggaranController::class, 'import'])->name('anggaran.import');
     });
     Route::middleware('can:manage-anggaran')->group(function () {
         Route::put('/anggaran/deskripsi/urutan', [AnggaranController::class, 'updateUrutan'])->name('anggaran.deskripsi.urutan');
