@@ -156,7 +156,7 @@
         text-align: center;
         font-weight: 700;
         color: #000000;
-        background-color: #FFFFFF;
+        background-color: #FBAA19;
     }
 
     .coa-table td {
@@ -356,6 +356,10 @@
 
     <!-- TABEL COA DINAMIS -->
     <div class="table-container">
+        @php
+            $showCoaActions = $coas->isNotEmpty()
+                && auth()->user()->canAny(['manage-coa', 'delete-coa']);
+        @endphp
         <table class="coa-table">
             <thead>
                 <tr>
@@ -364,7 +368,9 @@
                     <th style="width: 140px;">Tipe Akun</th>
                     <th style="width: 140px;">Target Laporan</th>
                     <th style="width: 100px;">Sifat</th>
+                    @if ($showCoaActions)
                     <th style="width: 100px;">Aksi</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -386,6 +392,7 @@
                         <td style="text-align: center;">{{ $coa->tipe_akun }}</td>
                         <td style="text-align: center;">{{ $targetLaporan }}</td>
                         <td style="text-align: center;">{{ $isHeader ? 'Header' : 'Detail' }}</td>
+                        @if ($showCoaActions)
                         <td style="text-align: center;">
                             @can('manage-coa')
                             <button type="button" class="btn-action-edit" onclick="openFormModal('edit', '{{ $coa->id_coa }}', '{{ $coa->kode_akun }}', '{{ $coa->nama_akun }}', '{{ $coa->id_ortu }}')">
@@ -398,10 +405,11 @@
                             </button>
                             @endcan
                         </td>
+                        @endif
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" style="text-align: center; padding: 20px;">Data Chart of Accounts tidak ditemukan.</td>
+                        <td colspan="{{ $showCoaActions ? 6 : 5 }}" style="text-align: center; padding: 20px;">Data Chart of Accounts tidak ditemukan.</td>
                     </tr>
                 @endforelse
             </tbody>

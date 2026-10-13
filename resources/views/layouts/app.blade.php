@@ -330,19 +330,21 @@
                 </div>
             </a>
 
-            <a href="{{ url('/anggaran') }}" class="nav-item {{ request()->is('anggaran*') ? 'active' : '' }}">
-                <div class="nav-item-content">
-                    <i class="fa-solid fa-file-pen nav-icon"></i>
-                    <span class="menu-text">Input Anggaran</span>
-                </div>
-            </a>
+            @can('access-input-pages')
+                <a href="{{ url('/anggaran') }}" class="nav-item {{ request()->is('anggaran*') ? 'active' : '' }}">
+                    <div class="nav-item-content">
+                        <i class="fa-solid fa-file-pen nav-icon"></i>
+                        <span class="menu-text">Input Anggaran</span>
+                    </div>
+                </a>
 
-            <a href="{{ url('/transaksi') }}" class="nav-item {{ request()->is('transaksi*') ? 'active' : '' }}">
-                <div class="nav-item-content">
-                    <i class="fa-solid fa-arrow-right-arrow-left nav-icon"></i>
-                    <span class="menu-text">Input Transaksi</span>
-                </div>
-            </a>
+                <a href="{{ url('/transaksi') }}" class="nav-item {{ request()->is('transaksi*') ? 'active' : '' }}">
+                    <div class="nav-item-content">
+                        <i class="fa-solid fa-arrow-right-arrow-left nav-icon"></i>
+                        <span class="menu-text">Input Transaksi</span>
+                    </div>
+                </a>
+            @endcan
 
             <a href="{{ url('/buku-kas') }}" class="nav-item {{ request()->is('buku-kas*') ? 'active' : '' }}">
                 <div class="nav-item-content">

@@ -3,6 +3,8 @@
 @section('title', 'Input Anggaran - SIMAK ATMI')
 
 @section('content')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/css/tom-select.css">
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/js/tom-select.complete.min.js"></script>
 <style>
     /* HEADER SECTION */
     .header-section {
@@ -304,10 +306,14 @@
 </style>
 
 <!-- HEADER PAGE & TOMBOL DUA FITUR -->
+@php
+    $showBudgetActions = ($cashInItems->isNotEmpty() || $cashOutItems->isNotEmpty())
+        && auth()->user()->canAny(['manage-anggaran', 'delete-anggaran']);
+@endphp
 <div class="header-section">
     <h1 class="page-title">Input Anggaran</h1>
     <div class="btn-action-row">
-        @can('manage-anggaran')
+        @can('create-anggaran')
         <button type="button" class="btn-add-deskripsi" onclick="openDeskripsiModal('add')">
             <i class="fa-solid fa-plus"></i> Tambah Pos Kegiatan
         </button>
@@ -368,6 +374,7 @@
 
     <form action="{{ route('anggaran.deskripsi.urutan') }}" method="POST" id="formUrutan" style="display: none;">
         @csrf
+        @method('PUT')
         <input type="hidden" name="id" id="urutanId">
         <input type="hidden" name="arah" id="urutanArah">
         <input type="hidden" name="tahun" value="{{ $tahun }}">
@@ -389,13 +396,15 @@
                         <th style="width: 140px;">Minggu 2<span class="sub-header">Planing</span></th>
                         <th style="width: 140px;">Minggu 3<span class="sub-header">Planing</span></th>
                         <th style="width: 140px;">Minggu 4<span class="sub-header">Planing</span></th>
-                        <th style="width: 150px;">Aksi</th>
+                        @if ($showBudgetActions)
+                            <th style="width: 150px;">Aksi</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
                     <!-- PENERIMAAN UANG TUNAI (CASH-IN) -->
                     <tr class="category-header-row">
-                        <td colspan="7">PENERIMAAN UANG TUNAI (CASH-IN)</td>
+                        <td colspan="{{ $showBudgetActions ? 7 : 6 }}">PENERIMAAN UANG TUNAI (CASH-IN)</td>
                     </tr>
                     
                     @forelse($cashInItems as $item)
@@ -415,10 +424,11 @@
                                     <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
                                 @endif
                             </td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal in-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal in-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal in-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal in-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal in-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal in-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal in-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal in-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
+                            @if ($showBudgetActions)
                             <td style="text-align: center; white-space: nowrap;">
                                 @can('manage-anggaran')
                                 <button type="button" class="btn-row-edit" title="Edit Pos" onclick="openDeskripsiModal('edit', this)"
@@ -442,10 +452,11 @@
                                 </button>
                                 @endcan
                             </td>
+                            @endif
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" style="text-align: center; color: #9CA3AF; font-style: italic;">Belum ada pos penerimaan (Cash-In).</td>
+                            <td colspan="{{ $showBudgetActions ? 7 : 6 }}" style="text-align: center; color: #9CA3AF; font-style: italic;">Belum ada pos penerimaan (Cash-In).</td>
                         </tr>
                     @endforelse
 
@@ -455,12 +466,12 @@
                         <td class="amount-cell" id="totInM2">Rp0</td>
                         <td class="amount-cell" id="totInM3">Rp0</td>
                         <td class="amount-cell" id="totInM4">Rp0</td>
-                        <td></td>
+                        @if ($showBudgetActions)<td></td>@endif
                     </tr>
 
                     <!-- PENGELUARAN UANG TUNAI (CASH-OUT) -->
                     <tr class="category-header-row">
-                        <td colspan="7">PENGELUARAN UANG TUNAI (CASH-OUT)</td>
+                        <td colspan="{{ $showBudgetActions ? 7 : 6 }}">PENGELUARAN UANG TUNAI (CASH-OUT)</td>
                     </tr>
 
                     @forelse($cashOutItems as $item)
@@ -480,10 +491,11 @@
                                     <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
                                 @endif
                             </td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal out-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal out-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal out-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal out-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @cannot('manage-anggaran') readonly @endcannot></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal out-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal out-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal out-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal out-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
+                            @if ($showBudgetActions)
                             <td style="text-align: center; white-space: nowrap;">
                                 @can('manage-anggaran')
                                 <button type="button" class="btn-row-edit" title="Edit Pos" onclick="openDeskripsiModal('edit', this)"
@@ -507,10 +519,11 @@
                                 </button>
                                 @endcan
                             </td>
+                            @endif
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" style="text-align: center; color: #9CA3AF; font-style: italic;">Belum ada pos pengeluaran (Cash-Out).</td>
+                            <td colspan="{{ $showBudgetActions ? 7 : 6 }}" style="text-align: center; color: #9CA3AF; font-style: italic;">Belum ada pos pengeluaran (Cash-Out).</td>
                         </tr>
                     @endforelse
 
@@ -520,7 +533,7 @@
                         <td class="amount-cell" id="totOutM2">Rp0</td>
                         <td class="amount-cell" id="totOutM3">Rp0</td>
                         <td class="amount-cell" id="totOutM4">Rp0</td>
-                        <td></td>
+                        @if ($showBudgetActions)<td></td>@endif
                     </tr>
 
                     <tr class="saldo-akhir-row">
@@ -529,14 +542,14 @@
                         <td class="amount-cell saldo-amount" id="saldoM2">Rp0</td>
                         <td class="amount-cell saldo-amount" id="saldoM3">Rp0</td>
                         <td class="amount-cell saldo-amount" id="saldoM4">Rp0</td>
-                        <td></td>
+                        @if ($showBudgetActions)<td></td>@endif
                     </tr>
                 </tbody>
             </table>
         </div>
 
         <div style="display: flex; justify-content: flex-end;">
-            @can('manage-anggaran')
+            @can('create-anggaran')
             <button type="submit" class="btn-simpan-anggaran">Simpan Anggaran</button>
             @endcan
         </div>
@@ -544,7 +557,7 @@
 </div>
 
 <!-- MODAL TAMBAH / EDIT DESKRIPSI -->
-@can('manage-anggaran')
+@can('create-anggaran')
 <div class="modal-overlay" id="deskripsiModal">
     <div class="modal-box">
         <h3 style="font-size: 18px; font-weight: 800; color: #111827; margin-bottom: 16px;" id="deskripsiModalTitle">Tambah Pos Kegiatan Baru</h3>
@@ -560,11 +573,11 @@
             </div>
 
             <div style="margin-bottom: 14px;">
-                <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Pilih Akun Penampung (COA)</label>
+                <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Pilih Akun (COA)</label>
                 <select name="id_coa" id="inputIdCoa" class="input-nominal" style="text-align:left; width:100%; padding:8px;" required>
                     <option value="">-- Pilih COA Detail --</option>
                     @foreach($coas as $c)
-                        <option value="{{ $c->id_coa }}">{{ $c->kode_akun }} - {{ $c->nama_akun }}</option>
+                        <option value="{{ $c->id_coa }}" @selected(old('id_coa') == $c->id_coa)>{{ $c->kode_akun }} - {{ $c->nama_akun }}</option>
                     @endforeach
                 </select>
             </div>
@@ -613,12 +626,18 @@
 <script>
     function closeModal(modalId) { document.getElementById(modalId).classList.remove('active'); }
 
+    const inputCoaSelector = new TomSelect('#inputIdCoa', {
+        create: false,
+        maxOptions: null,
+        placeholder: 'Ketik kode atau nama COA...',
+        searchField: ['text'],
+    });
+
     function openDeskripsiModal(mode, el = null) {
         const form = document.getElementById('formDeskripsi');
         const methodInput = document.getElementById('deskripsiMethod');
         const title = document.getElementById('deskripsiModalTitle');
         const inputNama = document.getElementById('inputNamaDeskripsi');
-        const inputCoa = document.getElementById('inputIdCoa');
         const inputKategori = document.getElementById('inputKategori');
 
         if (mode === 'edit' && el) {
@@ -626,14 +645,14 @@
             form.action = `/anggaran/deskripsi/${el.dataset.id}`;
             methodInput.value = 'PUT';
             inputNama.value = el.dataset.nama;
-            inputCoa.value = el.dataset.coa || '';
+            inputCoaSelector.setValue(el.dataset.coa || '');
             inputKategori.value = el.dataset.kategori;
         } else {
             title.innerText = 'Tambah Pos Kegiatan Baru';
             form.action = '{{ route('anggaran.storeDeskripsi') }}';
             methodInput.value = 'POST';
             inputNama.value = '';
-            inputCoa.value = '';
+            inputCoaSelector.clear();
             inputKategori.value = 'CASH_IN';
         }
 

@@ -47,6 +47,7 @@ class ChartOfAccount extends Model
         return $query
             ->whereNotNull('id_ortu')
             ->whereHas('parent', fn (Builder $parent) => $parent->where('kode_akun', '1.120.200'))
+            ->where('kode_akun', '!=', '1.120.250')
             ->whereDoesntHave('children');
     }
 

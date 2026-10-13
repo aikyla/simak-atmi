@@ -19,7 +19,7 @@
     /* TAB PILIHAN KAS & BANK */
     .sumber-dana-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
         gap: 12px;
         margin-bottom: 24px;
     }
@@ -28,14 +28,16 @@
         background: #FFFFFF;
         border: 1px solid #D1D5DB;
         border-radius: 12px;
-        padding: 10px 24px;
-        font-size: 13.5px;
+        padding: 8px 12px;
+        font-size: 12.5px;
         font-weight: 700;
         color: #374151;
         cursor: pointer;
         box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.08);
         transition: all 0.2s ease;
         min-width: 0;
+        max-width: 220px;
+        width: 100%;
         text-align: center;
         text-decoration: none;
         display: flex;
@@ -254,6 +256,62 @@
     }
 
     .text-red-600 { color: #DC2626 !important; }
+    .btn-ledger-action {
+        border: 0;
+        border-radius: 6px;
+        padding: 6px 8px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .btn-ledger-edit { background: #DBEAFE; color: #1D4ED8; }
+    .btn-ledger-delete { background: #FEE2E2; color: #B91C1C; }
+    .transaction-modal {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 3000;
+        padding: 20px;
+        background: rgba(17, 24, 39, 0.55);
+        align-items: center;
+        justify-content: center;
+    }
+    .transaction-modal.active { display: flex; }
+    .transaction-modal-box {
+        width: min(100%, 480px);
+        padding: 24px;
+        background: #FFFFFF;
+        border-radius: 12px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+    }
+    .transaction-modal-box label {
+        display: block;
+        margin: 0 0 5px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+    .transaction-modal-box input {
+        width: 100%;
+        margin-bottom: 14px;
+        padding: 9px 10px;
+        border: 1px solid #D1D5DB;
+        border-radius: 7px;
+    }
+    .alert-success {
+        margin-bottom: 18px;
+        padding: 12px 16px;
+        border-radius: 8px;
+        background: #DEF7EC;
+        color: #03543F;
+        font-weight: 600;
+    }
+    @media print {
+        .no-print { display: none !important; }
+    }
     .deficit-badge {
         display: inline-block;
         margin-left: 8px;
@@ -360,7 +418,7 @@
         @foreach (collect([['key' => 'cash', 'name' => 'Buku Kas']])->concat(
             $bankAccounts->map(fn ($bank) => [
                 'key' => (string) $bank->id_coa,
-                'name' => preg_replace('/\s*\([^)]*\d[^)]*\)/u', '', $bank->nama_akun),
+                'name' => $bank->nama_akun,
             ])
         ) as $book)
             <a class="btn-sumber-dana {{ $accountKey === $book['key'] ? 'active' : '' }}"
@@ -371,6 +429,10 @@
         @endforeach
     </div>
 </div>
+
+@if (session('success'))
+    <div class="alert-success">{{ session('success') }}</div>
+@endif
 
 <div class="action-export-row">
     <button class="btn-cetak-pdf" type="button" onclick="window.print()">
@@ -441,13 +503,19 @@
                 <td>:</td>
                 <td class="font-weight-bold {{ $currentBalance < 0 ? 'text-red-600' : '' }}" style="font-weight: 800; font-size: 15px;">
                     {{ $formatSaldo($currentBalance) }}
-                    @if ($currentBalance < 0)<span class="deficit-badge">Defisit / Overdrawn</span>@endif
+                    @if ($currentBalance < 0)<span class="deficit-badge">Defisit</span>@endif
                 </td>
             </tr>
         </table>
     </div>
 
     <div class="table-container">
+        @php
+            $showTransactionActions = ! $generalLedger
+                && auth()->user()->can('manage-bank-transactions')
+                && $transactions->getCollection()->isNotEmpty();
+            $ledgerColumnCount = $showTransactionActions ? 8 : 7;
+        @endphp
         <table class="buku-table">
             <thead>
                 <tr>
@@ -458,6 +526,9 @@
                     <th style="width: 140px;">Debit</th>
                     <th style="width: 140px;">Kredit</th>
                     <th style="width: 150px;">Saldo</th>
+                    @if ($showTransactionActions)
+                        <th class="no-print" style="width: 145px;">Aksi</th>
+                    @endif
                 </tr>
             </thead>
             <tbody class="screen-ledger-rows">
@@ -470,9 +541,33 @@
                         <td style="text-align: right;">{{ $transaction->debit ? 'Rp '.number_format(abs($transaction->debit), 0, ',', '.') : '-' }}</td>
                         <td style="text-align: right;">{{ $transaction->credit ? 'Rp '.number_format(abs($transaction->credit), 0, ',', '.') : '-' }}</td>
                         <td style="text-align: right; font-weight: 700;" class="{{ $transaction->balance < 0 ? 'text-red-600' : '' }}">{{ $formatSaldo($transaction->balance) }}</td>
+                        @if ($showTransactionActions)
+                            <td class="no-print" style="text-align: center; white-space: nowrap;">
+                                <button type="button" class="btn-ledger-action btn-ledger-edit" title="Edit transaksi"
+                                    onclick="openTransactionModal(this)"
+                                    data-url="{{ route('buku-kas.transactions.update', $transaction->transactionId) }}"
+                                    data-date="{{ $transaction->transactionDate }}"
+                                    data-description="{{ $transaction->description }}"
+                                    data-amount="{{ $transaction->amount }}">
+                                    <i class="fa-regular fa-pen-to-square"></i>
+                                </button>
+                                <form action="{{ route('buku-kas.transactions.destroy', $transaction->transactionId) }}" method="POST" style="display:inline" class="delete-transaction-form">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="account" value="{{ $accountKey }}">
+                                    <input type="hidden" name="month" value="{{ $month }}">
+                                    <input type="hidden" name="year" value="{{ $year }}">
+                                    <input type="hidden" name="q" value="{{ $search }}">
+                                    <button type="button" class="btn-ledger-action btn-ledger-delete" title="Hapus transaksi"
+                                        onclick="openDeleteConfirm(this)" data-reference="{{ $transaction->reference }}">
+                                        <i class="fa-regular fa-trash-can"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        @endif
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="empty-state">Tidak ada transaksi untuk periode dan pencarian ini.</td></tr>
+                    <tr><td colspan="{{ $ledgerColumnCount }}" class="empty-state">Tidak ada transaksi untuk periode dan pencarian ini.</td></tr>
                 @endforelse
             </tbody>
             <tbody class="print-ledger-rows">
@@ -496,6 +591,7 @@
                     <td>Rp {{ number_format(abs($totalIncome), 0, ',', '.') }}</td>
                     <td>Rp {{ number_format(abs($totalExpense), 0, ',', '.') }}</td>
                     <td class="{{ $currentBalance < 0 ? 'text-red-600' : '' }}">{{ $formatSaldo($currentBalance) }}</td>
+                    @if ($showTransactionActions)<td class="no-print"></td>@endif
                 </tr>
             </tfoot>
         </table>
@@ -506,4 +602,82 @@
     </div>
     <div class="pagination-links">{{ $transactions->links() }}</div>
 </div>
+
+@if ($showTransactionActions)
+    <div class="transaction-modal" id="editTransactionModal" role="dialog" aria-modal="true" aria-labelledby="editTransactionTitle">
+        <div class="transaction-modal-box">
+            <h2 id="editTransactionTitle" style="font-size:18px; margin-bottom:16px;">Edit Transaksi {{ $accountKey === 'cash' ? 'Buku Kas' : 'Buku Bank' }}</h2>
+            <form id="editTransactionForm" method="POST">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="account" value="{{ $accountKey }}">
+                <input type="hidden" name="month" value="{{ $month }}">
+                <input type="hidden" name="year" value="{{ $year }}">
+                <input type="hidden" name="q" value="{{ $search }}">
+                <label for="editTransactionDate">Tanggal</label>
+                <input id="editTransactionDate" type="date" name="transaction_date" required>
+                <label for="editTransactionDescription">Deskripsi</label>
+                <input id="editTransactionDescription" type="text" name="description" maxlength="2000" required>
+                <label for="editTransactionAmount">Nominal (Rp)</label>
+                <input id="editTransactionAmount" type="number" name="amount" min="1" max="9999999999999" step="1" required>
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn-ledger-action" style="background:#E5E7EB; color:#374151;" onclick="closeTransactionModal()">Batal</button>
+                    <button type="submit" class="btn-ledger-action btn-ledger-edit">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="transaction-modal" id="deleteTransactionModal" role="dialog" aria-modal="true" aria-labelledby="deleteTransactionTitle">
+        <div class="transaction-modal-box" style="text-align: center;">
+            <h2 id="deleteTransactionTitle" style="font-size:18px; margin-bottom:12px;">Anda yakin akan menghapus transaksi ini?</h2>
+            <p style="font-size:13px; color:#6B7280; margin-bottom:24px;">
+                <strong id="deleteTransactionReference"></strong><br>
+                Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div style="display:flex; justify-content:center; gap:16px;">
+                <button type="button" onclick="closeDeleteConfirm()"
+                    style="background:#FFFFFF; color:#FB1919; border:1.5px solid #FB1919; padding:10px 32px; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer; width:120px;">
+                    Batal
+                </button>
+                <button type="button" onclick="submitDeleteConfirm()"
+                    style="background:#FB1919; color:#FFFFFF; border:1.5px solid #FB1919; padding:10px 32px; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer; width:120px;">
+                    Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+    <script>
+        function openTransactionModal(button) {
+            const form = document.getElementById('editTransactionForm');
+            form.action = button.dataset.url;
+            document.getElementById('editTransactionDate').value = button.dataset.date;
+            document.getElementById('editTransactionDescription').value = button.dataset.description;
+            document.getElementById('editTransactionAmount').value = button.dataset.amount;
+            document.getElementById('editTransactionModal').classList.add('active');
+        }
+
+        function closeTransactionModal() {
+            document.getElementById('editTransactionModal').classList.remove('active');
+        }
+
+        let pendingDeleteForm = null;
+
+        function openDeleteConfirm(button) {
+            pendingDeleteForm = button.closest('form');
+            document.getElementById('deleteTransactionReference').innerText = button.dataset.reference || '';
+            document.getElementById('deleteTransactionModal').classList.add('active');
+        }
+
+        function closeDeleteConfirm() {
+            document.getElementById('deleteTransactionModal').classList.remove('active');
+            pendingDeleteForm = null;
+        }
+
+        function submitDeleteConfirm() {
+            if (pendingDeleteForm) {
+                pendingDeleteForm.submit();
+            }
+        }
+    </script>
+@endif
 @endsection

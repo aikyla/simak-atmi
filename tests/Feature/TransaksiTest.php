@@ -175,6 +175,82 @@ class TransaksiTest extends TestCase
         ]);
     }
 
+    public function test_bank_ledger_displays_each_transaction_as_debit_or_credit_and_admin_can_manage_it(): void
+    {
+        $this->post(route('transaksi.bulk'), [
+            'transactions' => [
+                [
+                    'transaction_date' => '2026-09-28',
+                    'fund_type' => 'bank',
+                    'source_coa_id' => $this->bankAccount->id_coa,
+                    'type' => 'income',
+                    'counterpart_coa_id' => $this->revenueAccount->id_coa,
+                    'description' => 'Setoran bank',
+                    'amount' => '10000',
+                ],
+                [
+                    'transaction_date' => '2026-09-29',
+                    'fund_type' => 'bank',
+                    'source_coa_id' => $this->bankAccount->id_coa,
+                    'type' => 'expense',
+                    'counterpart_coa_id' => $this->expenseAccount->id_coa,
+                    'description' => 'Biaya bank',
+                    'amount' => '2500',
+                ],
+            ],
+        ])->assertRedirect(route('transaksi.index'));
+
+        $income = Transaksi::where('deskripsi', 'Setoran bank')->firstOrFail();
+        $expense = Transaksi::where('deskripsi', 'Biaya bank')->firstOrFail();
+        $ledgerUrl = route('buku-kas.index', [
+            'account' => $this->bankAccount->id_coa,
+            'month' => 9,
+            'year' => 2026,
+        ]);
+
+        $this->get($ledgerUrl)
+            ->assertOk()
+            ->assertSee('Aksi')
+            ->assertSee('Edit')
+            ->assertSee('Hapus')
+            ->assertViewHas('transactions', function ($transactions) use ($income, $expense) {
+                $rows = $transactions->getCollection()->keyBy('transactionId');
+
+                return $rows[$income->id_transaksi]->debit === 10000.0
+                    && $rows[$income->id_transaksi]->credit === 0.0
+                    && $rows[$expense->id_transaksi]->debit === 0.0
+                    && $rows[$expense->id_transaksi]->credit === 2500.0;
+            });
+
+        $this->put(route('buku-kas.transactions.update', $income), [
+            'account' => $this->bankAccount->id_coa,
+            'month' => 9,
+            'year' => 2026,
+            'transaction_date' => '2026-09-30',
+            'description' => 'Setoran bank diperbarui',
+            'amount' => '12500',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('transaksi', [
+            'id_transaksi' => $income->id_transaksi,
+            'deskripsi' => 'Setoran bank diperbarui',
+            'tgl_transaksi' => '2026-09-30',
+        ]);
+        $this->assertDatabaseHas('detail_transaksi', [
+            'id_transaksi' => $income->id_transaksi,
+            'id_coa' => $this->bankAccount->id_coa,
+            'debit' => 12500,
+            'kredit' => 0,
+        ]);
+
+        $this->delete(route('buku-kas.transactions.destroy', $expense), [
+            'account' => $this->bankAccount->id_coa,
+            'month' => 9,
+            'year' => 2026,
+        ])->assertRedirect();
+        $this->assertDatabaseMissing('transaksi', ['id_transaksi' => $expense->id_transaksi]);
+        $this->assertDatabaseHas('transaksi', ['id_transaksi' => $income->id_transaksi]);
+    }
+
     public function test_budget_total_is_derived_from_weekly_amounts(): void
     {
         $budget = Budget::create([
@@ -188,6 +264,78 @@ class TransaksiTest extends TestCase
         ]);
 
         $this->assertEquals(1001.00, (float) $budget->fresh()->total_anggaran);
+    }
+
+    public function test_staf_can_create_budgets_but_cannot_change_existing_budget_values(): void
+    {
+        $existingBudget = Budget::create([
+            'id_deskripsi' => $this->incomeBudget->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 100,
+            'minggu_2' => 0,
+            'minggu_3' => 0,
+            'minggu_4' => 0,
+            'created_by' => $this->user->id_user,
+        ]);
+        $newBudgetItem = MasterDeskripsi::create([
+            'id_coa' => $this->expenseAccount->id_coa,
+            'nama_deskripsi' => 'Biaya operasional baru',
+            'kategori' => 'CASH_OUT',
+            'urutan' => 2,
+        ]);
+        $this->user->update(['peran' => 'Staf']);
+
+        $this->get(route('anggaran.index', ['tahun' => 2026, 'bulan' => 9]))
+            ->assertOk()
+            ->assertDontSee('Edit Pos')
+            ->assertDontSee('Hapus Pos');
+
+        $this->post(route('anggaran.store'), [
+            'tahun' => 2026,
+            'bulan' => 9,
+            'anggaran' => [
+                $this->incomeBudget->id_deskripsi => [
+                    'minggu_1' => '100',
+                    'minggu_2' => '0',
+                    'minggu_3' => '0',
+                    'minggu_4' => '0',
+                ],
+                $newBudgetItem->id_deskripsi => [
+                    'minggu_1' => '50',
+                    'minggu_2' => '0',
+                    'minggu_3' => '0',
+                    'minggu_4' => '0',
+                ],
+            ],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('budgets', [
+            'id_deskripsi' => $newBudgetItem->id_deskripsi,
+            'minggu_1' => 50,
+        ]);
+
+        $this->from(route('anggaran.index', ['tahun' => 2026, 'bulan' => 9]))
+            ->post(route('anggaran.store'), [
+                'tahun' => 2026,
+                'bulan' => 9,
+                'anggaran' => [
+                    $this->incomeBudget->id_deskripsi => [
+                        'minggu_1' => '200',
+                        'minggu_2' => '0',
+                        'minggu_3' => '0',
+                        'minggu_4' => '0',
+                    ],
+                    $newBudgetItem->id_deskripsi => [
+                        'minggu_1' => '50',
+                        'minggu_2' => '0',
+                        'minggu_3' => '0',
+                        'minggu_4' => '0',
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('anggaran');
+        $this->assertSame(100.0, (float) $existingBudget->fresh()->minggu_1);
     }
 
     public function test_coa_rab_and_budget_changes_are_written_to_activity_log(): void
@@ -328,6 +476,7 @@ class TransaksiTest extends TestCase
             ->assertSee('Buku Bank')
             ->assertSee('1.120.210 - BCA Beasiswa (8731323232)')
             ->assertSee('1.120.270 - Bank Mandiri (156-00-2389724-4)')
+            ->assertDontSee('BNI (5778577872)')
             ->assertSee('1.110.210 - Kas Besar Politeknik')
             ->assertSee('1.110.220 - Advance Kas Besar Politeknik')
             ->assertSee('Kode & Nama COA', false)

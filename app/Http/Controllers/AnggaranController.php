@@ -9,6 +9,8 @@ use App\Models\ChartOfAccount;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class AnggaranController extends Controller
 {
@@ -39,6 +41,7 @@ class AnggaranController extends Controller
         }
 
         $coas = ChartOfAccount::whereNotNull('id_ortu')
+            ->where('kode_akun', '!=', '1.120.250')
             ->orderBy('kode_akun', 'asc')
             ->get();
 
@@ -78,6 +81,39 @@ class AnggaranController extends Controller
             'anggaran.*.minggu_3' => 'nullable|numeric|min:0',
             'anggaran.*.minggu_4' => 'nullable|numeric|min:0',
         ]);
+
+        if (Gate::denies('manage-anggaran')) {
+            foreach ($request->anggaran as $idDeskripsi => $weeks) {
+                $existingBudget = Budget::query()
+                    ->where('id_deskripsi', $idDeskripsi)
+                    ->where('tahun', $request->tahun)
+                    ->where('bulan', $request->bulan)
+                    ->first();
+
+                if (! $existingBudget) {
+                    continue;
+                }
+
+                $submittedWeeks = [
+                    round((float) ($weeks['minggu_1'] ?? 0), 2),
+                    round((float) ($weeks['minggu_2'] ?? 0), 2),
+                    round((float) ($weeks['minggu_3'] ?? 0), 2),
+                    round((float) ($weeks['minggu_4'] ?? 0), 2),
+                ];
+                $savedWeeks = [
+                    round((float) $existingBudget->minggu_1, 2),
+                    round((float) $existingBudget->minggu_2, 2),
+                    round((float) $existingBudget->minggu_3, 2),
+                    round((float) $existingBudget->minggu_4, 2),
+                ];
+
+                if ($submittedWeeks !== $savedWeeks) {
+                    throw ValidationException::withMessages([
+                        'anggaran' => 'Staf hanya dapat menambahkan anggaran baru dan tidak dapat mengubah anggaran yang sudah tersimpan.',
+                    ]);
+                }
+            }
+        }
 
         $tahun = (int) $request->tahun;
         $bulan = (int) $request->bulan;

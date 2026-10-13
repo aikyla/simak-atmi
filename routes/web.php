@@ -30,10 +30,14 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('can:delete-coa')
         ->name('coa.destroy');
 
-    Route::get('/anggaran', [AnggaranController::class, 'index'])->name('anggaran.index');
-    Route::middleware('can:manage-anggaran')->group(function () {
+    Route::get('/anggaran', [AnggaranController::class, 'index'])
+        ->middleware('can:access-input-pages')
+        ->name('anggaran.index');
+    Route::middleware('can:create-anggaran')->group(function () {
         Route::post('/anggaran', [AnggaranController::class, 'store'])->name('anggaran.store');
         Route::post('/anggaran/deskripsi', [AnggaranController::class, 'storeDeskripsi'])->name('anggaran.storeDeskripsi');
+    });
+    Route::middleware('can:manage-anggaran')->group(function () {
         Route::put('/anggaran/deskripsi/urutan', [AnggaranController::class, 'updateUrutan'])->name('anggaran.deskripsi.urutan');
         Route::put('/anggaran/deskripsi/{id}', [AnggaranController::class, 'updateDeskripsi'])->name('anggaran.deskripsi.update');
     });
@@ -41,7 +45,9 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('can:delete-anggaran')
         ->name('anggaran.deskripsi.destroy');
 
-    Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
+    Route::get('/transaksi', [TransaksiController::class, 'index'])
+        ->middleware('can:access-input-pages')
+        ->name('transaksi.index');
     Route::middleware('can:manage-transaksi')->group(function () {
         Route::post('/transaksi', [TransaksiController::class, 'store'])->name('transaksi.store');
         Route::post('/transaksi/bulk', [TransaksiController::class, 'storeBulk'])->name('transaksi.bulk');
@@ -51,6 +57,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/buku-kas', [BukuKasController::class, 'index'])->name('buku-kas.index');
     Route::get('/buku-kas/cetak', [BukuKasController::class, 'print'])->name('buku-kas.print');
     Route::get('/buku-kas/ekspor', [BukuKasController::class, 'export'])->name('buku-kas.export');
+    Route::middleware('can:manage-bank-transactions')->group(function () {
+        Route::put('/buku-kas/transaksi/{transaction}', [BukuKasController::class, 'updateTransaction'])->name('buku-kas.transactions.update');
+        Route::delete('/buku-kas/transaksi/{transaction}', [BukuKasController::class, 'destroyTransaction'])->name('buku-kas.transactions.destroy');
+    });
 
     // Modul Laporan Keuangan
     Route::get('/laporan/laba-rugi', [LabaRugiController::class, 'index'])->name('laporan.laba-rugi');

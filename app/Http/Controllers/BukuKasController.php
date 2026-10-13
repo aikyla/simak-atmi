@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\ChartOfAccount;
 use App\Models\Transaksi;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -186,18 +187,120 @@ class BukuKasController extends Controller
         ]);
     }
 
+    public function updateTransaction(Request $request, Transaksi $transaction)
+    {
+        $validated = $request->validate([
+            'account' => ['required', 'string', Rule::in($this->transactionAccountKeys())],
+            'month' => ['sometimes', 'integer', 'between:1,12'],
+            'year' => ['sometimes', 'integer', 'between:2000,2100'],
+            'q' => ['nullable', 'string', 'max:200'],
+            'transaction_date' => ['required', 'date_format:Y-m-d'],
+            'description' => ['required', 'string', 'max:2000'],
+            'amount' => ['required', 'regex:/^\d+$/', 'numeric', 'min:1', 'max:9999999999999'],
+        ]);
+        $this->assertTransactionInAccount($transaction, $validated['account']);
+
+        $details = $transaction->details()->get();
+        $sourceDetail = $details->firstWhere('id_coa', $transaction->id_sumber_coa);
+        $counterpartDetails = $details->where('id_coa', '!=', $transaction->id_sumber_coa);
+        abort_unless($sourceDetail && $counterpartDetails->count() === 1, 409, 'Transaksi tidak memiliki pasangan jurnal yang dapat diedit.');
+
+        $amount = (int) $validated['amount'];
+        $sourceIsDebit = (float) $sourceDetail->debit > 0;
+        $counterpartDetail = $counterpartDetails->first();
+
+        DB::transaction(function () use ($transaction, $sourceDetail, $counterpartDetail, $sourceIsDebit, $amount, $validated) {
+            $transaction->update([
+                'tgl_transaksi' => $validated['transaction_date'],
+                'deskripsi' => trim($validated['description']),
+            ]);
+            $sourceDetail->update([
+                'debit' => $sourceIsDebit ? $amount : 0,
+                'kredit' => $sourceIsDebit ? 0 : $amount,
+            ]);
+            $counterpartDetail->update([
+                'debit' => $sourceIsDebit ? 0 : $amount,
+                'kredit' => $sourceIsDebit ? $amount : 0,
+            ]);
+            ActivityLog::record(
+                'update',
+                'Memperbarui transaksi '.$this->transactionFundLabel($transaction).' TRX-'.str_pad((string) $transaction->id_transaksi, 6, '0', STR_PAD_LEFT).'.'
+            );
+        });
+
+        return redirect()->route('buku-kas.index', $request->only(['account', 'month', 'year', 'q']))
+            ->with('success', 'Transaksi '.$this->transactionBookLabel($transaction).' berhasil diperbarui.');
+    }
+
+    public function destroyTransaction(Request $request, Transaksi $transaction)
+    {
+        $validated = $request->validate([
+            'account' => ['required', 'string', Rule::in($this->transactionAccountKeys())],
+            'month' => ['sometimes', 'integer', 'between:1,12'],
+            'year' => ['sometimes', 'integer', 'between:2000,2100'],
+            'q' => ['nullable', 'string', 'max:200'],
+        ]);
+        $this->assertTransactionInAccount($transaction, $validated['account']);
+
+        DB::transaction(function () use ($transaction) {
+            ActivityLog::record(
+                'delete',
+                'Menghapus transaksi '.($transaction->sumber_dana === 'kas' ? 'kas' : 'bank').' TRX-'.str_pad((string) $transaction->id_transaksi, 6, '0', STR_PAD_LEFT).'.'
+            );
+            $transaction->delete();
+        });
+
+        return redirect()->route('buku-kas.index', $request->only(['account', 'month', 'year', 'q']))
+            ->with('success', 'Transaksi '.($transaction->sumber_dana === 'kas' ? 'Buku Kas' : 'Buku Bank').' berhasil dihapus.');
+    }
+
+    private function transactionAccountKeys(): array
+    {
+        return array_merge(
+            ['cash'],
+            ChartOfAccount::query()->bankSources()->pluck('id_coa')->map(fn ($id) => (string) $id)->all()
+        );
+    }
+
+    private function assertTransactionInAccount(Transaksi $transaction, string $accountKey): void
+    {
+        if ($accountKey === 'cash') {
+            abort_unless(
+                $transaction->sumber_dana === 'kas'
+                    && ChartOfAccount::query()->cashSources()->where('id_coa', $transaction->id_sumber_coa)->exists(),
+                404
+            );
+
+            return;
+        }
+
+        $accountId = (int) $accountKey;
+        abort_unless(
+            $transaction->sumber_dana === 'bank'
+                && (int) $transaction->id_sumber_coa === $accountId
+                && ChartOfAccount::query()->bankSources()->where('id_coa', $accountId)->exists(),
+            404
+        );
+    }
+
+    private function transactionFundLabel(Transaksi $transaction): string
+    {
+        return $transaction->sumber_dana === 'kas' ? 'kas' : 'bank';
+    }
+
+    private function transactionBookLabel(Transaksi $transaction): string
+    {
+        return $transaction->sumber_dana === 'kas' ? 'Buku Kas' : 'Buku Bank';
+    }
+
     private function ledgerData(Request $request): array
     {
         $cashAccounts = ChartOfAccount::query()
-            ->whereNotNull('id_ortu')
-            ->whereHas('parent', fn ($query) => $query->whereIn('kode_akun', ['1.110.100', '1.110.200']))
-            ->whereDoesntHave('children')
+            ->cashSources()
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);
         $bankAccounts = ChartOfAccount::query()
-            ->whereNotNull('id_ortu')
-            ->whereHas('parent', fn ($query) => $query->where('kode_akun', '1.120.200'))
-            ->whereDoesntHave('children')
+            ->bankSources()
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);
 
@@ -507,14 +610,20 @@ class BukuKasController extends Controller
             $counterpart = $transaction->details->first(
                 fn ($detail) => ! in_array((int) $detail->id_coa, $targetIds, true)
             )?->coa;
+            $sourceDetail = $transaction->details->firstWhere('id_coa', $transaction->id_sumber_coa);
+            $sourceDebit = (float) ($sourceDetail?->debit ?? 0);
+            $sourceCredit = (float) ($sourceDetail?->kredit ?? 0);
 
             return (object) [
+                'transactionId' => $transaction->id_transaksi,
                 'reference' => 'TRX-'.str_pad((string) $transaction->id_transaksi, 6, '0', STR_PAD_LEFT),
                 'date' => $transaction->tgl_transaksi->format('d/m/Y'),
+                'transactionDate' => $transaction->tgl_transaksi->format('Y-m-d'),
                 'counterpartCode' => $counterpart?->kode_akun ?? '-',
                 'description' => $transaction->deskripsi,
-                'debit' => $debit,
-                'credit' => $credit,
+                'debit' => max($debit - $credit, 0),
+                'credit' => max($credit - $debit, 0),
+                'amount' => abs($sourceDebit - $sourceCredit),
                 'balance' => $balance,
             ];
         });
