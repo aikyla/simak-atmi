@@ -6,7 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\MasterDeskripsi;
 use App\Models\Budget;
 use App\Models\ChartOfAccount;
-use App\Imports\RabImport;
+use App\Imports\AnggaranMultiSheetImport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -179,32 +179,31 @@ class AnggaranController extends Controller
 
         $tahun = (int) $request->input('tahun');
 
-        $import = new RabImport($tahun);
+        $import = new AnggaranMultiSheetImport($tahun);
         Excel::import($import, $request->file('file'));
 
-        $updatedBudgets = $import->updatedBudgets;
-        $createdPos = $import->createdPos;
-        $unmatched = $import->unmatched;
-        $skippedRows = $import->skippedRows;
+        $import->collectResults();
+
+        $totalUpdated = $import->totalUpdated;
+        $totalSheets = $import->totalSheets;
+
+        $sheetDetails = [];
+        foreach ($import->sheetResults as $sheetName => $count) {
+            if ($count > 0) {
+                $sheetDetails[] = "{$sheetName}: {$count} baris";
+            }
+        }
+
+        $detailMsg = $sheetDetails ? ' (' . implode(', ', $sheetDetails) . ')' : '';
 
         ActivityLog::record(
             'update',
-            "Import Excel RAB tahun {$tahun}: {$updatedBudgets} baris anggaran diperbarui"
-            . (count($createdPos) ? ', ' . count($createdPos) . ' pos baru dibuat' : '') . '.'
+            "Import Excel RAB tahun {$tahun}: {$totalUpdated} baris anggaran diperbarui{$detailMsg}."
         );
 
-        $messages = ["Import Excel berhasil. {$updatedBudgets} baris anggaran diperbarui."];
-        if (count($createdPos)) {
-            $messages[] = count($createdPos) . ' pos kegiatan baru didaftarkan otomatis (COA default).';
-        }
-        if (count($unmatched)) {
-            $messages[] = count($unmatched) . ' baris dilewati (tidak ada COA penampung): ' . implode(', ', array_slice($unmatched, 0, 5));
-        }
-        if ($skippedRows) {
-            $messages[] = "{$skippedRows} baris dilewati karena seluruh nominal kosong.";
-        }
+        $message = "Import Excel berhasil. {$totalUpdated} baris anggaran diperbarui dari {$totalSheets} sheet{$detailMsg}.";
 
-        return $this->redirectToAnggaran($request)->with('success', implode(' ', $messages));
+        return $this->redirectToAnggaran($request)->with('success', $message);
     }
 
     public function store(Request $request)
