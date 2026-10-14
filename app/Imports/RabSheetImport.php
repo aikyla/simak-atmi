@@ -6,6 +6,7 @@ use App\Models\Budget;
 use App\Models\ChartOfAccount;
 use App\Models\MasterDeskripsi;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToCollection;
@@ -13,8 +14,6 @@ use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
 /**
- * Import satu sheet (satu bulan) pada file RAB.
- *
  * @property-read int    $bulan
  * @property-read int    $tahun
  * @property-read RabImport $parent
@@ -87,7 +86,7 @@ class RabSheetImport implements ToCollection, WithHeadingRow, WithChunkReading, 
                         'minggu_2'   => $m2,
                         'minggu_3'   => $m3,
                         'minggu_4'   => $m4,
-                        'created_by' => auth()->id() ?? 1,
+                        'created_by' => Auth::id() ?? 1,
                     ]
                 );
                 $this->parent->updatedBudgets++;
