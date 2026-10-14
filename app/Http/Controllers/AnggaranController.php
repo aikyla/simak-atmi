@@ -81,18 +81,83 @@ class AnggaranController extends Controller
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
 
-        $sheet->setTitle('Oktober');
-        $sheet->fromArray([
-            ['Deskripsi / Pos Kegiatan Operasional', 'Minggu 1', 'Minggu 2', 'Minggu 3', 'Minggu 4'],
+        $sheet->setTitle('RAB Template');
+
+        $header = [
+            'Deskripsi / Pos Kegiatan Operasional',
+            'Minggu 1 Planing',
+            'Minggu 2 Planing',
+            'Minggu 3 Planing',
+            'Minggu 4 Planing'
+        ];
+
+        $data = [
+            $header,
+            ['SALDO', 0, 0, 0, 0],
+            ['PENERIMAAN UANG TUNAI (CASH-IN)', '', '', '', ''],
             ['Tuition Mahasiswa', 0, 0, 0, 0],
             ['Kegiatan Operasional', 0, 0, 0, 0],
-        ], null, 'A1');
+            ['Lain-lain', 0, 0, 0, 0],
+            ['TOTAL PENERIMAAN UANG TUNAI', 0, 0, 0, 0],
+            ['PENGELUARAN UANG TUNAI (CASH OUT)', '', '', '', ''],
+            ['Gaji & Honorarium', 0, 0, 0, 0],
+            ['Operasional Kantor', 0, 0, 0, 0],
+            ['Pembelian Aset', 0, 0, 0, 0],
+            ['Lain-lain', 0, 0, 0, 0],
+            ['TOTAL PENGELUARAN UANG TUNAI', 0, 0, 0, 0],
+            ['SALDO AKHIR', 0, 0, 0, 0],
+        ];
+
+        $sheet->fromArray($data, null, 'A1');
 
         foreach (range('A', 'E') as $col) {
-            $sheet->getColumnDimension($col)->setWidth(38);
+            $sheet->getColumnDimension($col)->setWidth(40);
         }
-        foreach (range(1, 2) as $row) {
-            $sheet->getStyle("A{$row}:E{$row}")->getFont()->setBold(true);
+        $sheet->getColumnDimension('A')->setWidth(50);
+
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '2F5496']],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A1:E1')->applyFromArray($headerStyle);
+
+        $subHeaderStyle = [
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D6E4F0']],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A3:E3')->applyFromArray($subHeaderStyle);
+        $sheet->getStyle('A8:E8')->applyFromArray($subHeaderStyle);
+
+        $totalStyle = [
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FFF2CC']],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A7:E7')->applyFromArray($totalStyle);
+        $sheet->getStyle('A12:E12')->applyFromArray($totalStyle);
+
+        $saldoStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '548235']],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A2:E2')->applyFromArray($saldoStyle);
+        $sheet->getStyle('A13:E13')->applyFromArray($saldoStyle);
+
+        $dataStyle = [
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A4:E6')->applyFromArray($dataStyle);
+        $sheet->getStyle('A9:E11')->applyFromArray($dataStyle);
+
+        for ($row = 4; $row <= 6; $row++) {
+            $sheet->getStyle("B{$row}:E{$row}")->getNumberFormat()->setFormatCode('#,##0');
+        }
+        for ($row = 9; $row <= 11; $row++) {
+            $sheet->getStyle("B{$row}:E{$row}")->getNumberFormat()->setFormatCode('#,##0');
         }
 
         $fileName = 'Template-RAB-Anggaran.xlsx';
