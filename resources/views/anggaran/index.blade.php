@@ -317,6 +317,12 @@
         <button type="button" class="btn-add-deskripsi" onclick="openDeskripsiModal('add')">
             <i class="fa-solid fa-plus"></i> Tambah Pos Kegiatan
         </button>
+        <button type="button" class="btn-import-excel" style="background:#007B42;" onclick="document.getElementById('importExcelModal').classList.add('active')">
+            <i class="fa-solid fa-file-import"></i> Import Excel
+        </button>
+        <a href="{{ route('anggaran.template') }}" class="btn-import-excel" style="background:#09354C;">
+            <i class="fa-solid fa-file-arrow-down"></i> Download Template
+        </a>
         @endcan
     </div>
 </div>
@@ -387,6 +393,16 @@
         <input type="hidden" name="bulan" value="{{ $bulan }}">
 
         <div class="table-container">
+            <div style="margin-bottom: 12px; display: flex; align-items: center; gap: 10px;">
+                <div style="position: relative; flex: 1; max-width: 380px;">
+                    <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #6B7280;"></i>
+                    <input type="text" id="anggaranSearch" placeholder="Cari nama pos / kode COA..." autocomplete="off"
+                        style="width: 100%; box-sizing: border-box; padding: 9px 12px 9px 34px; border: 1px solid #D1D5DB; border-radius: 8px; font-size: 13px;">
+                </div>
+                <button type="button" class="btn-add-deskripsi" style="background:#09354C;" onclick="copyPreviousMonthStructure()">
+                    <i class="fa-solid fa-copy"></i> Salin Struktur Bulan Lalu
+                </button>
+            </div>
             <table class="anggaran-table">
                 <thead>
                     <tr>
@@ -414,7 +430,7 @@
                             $m3 = $existingBudgets[$item->id_deskripsi]['minggu_3'] ?? 0;
                             $m4 = $existingBudgets[$item->id_deskripsi]['minggu_4'] ?? 0;
                         @endphp
-                        <tr>
+                        <tr class="budget-row" data-search="{{ strtolower(($item->coa->kode_akun ?? '') . ' ' . $item->nama_deskripsi . ' ' . ($item->coa->nama_akun ?? '')) }}">
                             <td style="text-align: center; font-weight: 700; color: #4B5563;">
                                 {{ $item->coa->kode_akun ?? '-' }}
                             </td>
@@ -481,7 +497,7 @@
                             $m3 = $existingBudgets[$item->id_deskripsi]['minggu_3'] ?? 0;
                             $m4 = $existingBudgets[$item->id_deskripsi]['minggu_4'] ?? 0;
                         @endphp
-                        <tr>
+                        <tr class="budget-row" data-search="{{ strtolower(($item->coa->kode_akun ?? '') . ' ' . $item->nama_deskripsi . ' ' . ($item->coa->nama_akun ?? '')) }}">
                             <td style="text-align: center; font-weight: 700; color: #4B5563;">
                                 {{ $item->coa->kode_akun ?? '-' }}
                             </td>
@@ -555,6 +571,34 @@
         </div>
     </form>
 </div>
+
+<!-- MODAL IMPORT EXCEL RAB MULTI-SHEET -->
+@can('create-anggaran')
+<div class="modal-overlay" id="importExcelModal">
+    <div class="modal-box" style="max-width: 480px;">
+        <h3 style="font-size: 18px; font-weight: 800; color: #111827; margin-bottom: 8px;" id="importModalTitle">Import Excel RAB</h3>
+        <p style="font-size: 12.5px; color: #6B7280; margin-bottom: 16px; line-height: 1.5;">
+            Unggah file Excel (.xlsx) dengan <strong>multi-sheet per bulan</strong> (contoh: sheet <em>Agustus</em>, <em>September</em>).
+            Nama sheet otomatis menjadi bulan anggaran. Kolom wajib hanya <strong>Deskripsi/Pos Kegiatan</strong> dan nominal
+            <strong>Minggu 1–4</strong> — kode COA tidak wajib (dicocokkan otomatis).
+        </p>
+        <form action="{{ route('anggaran.import') }}" method="POST" enctype="multipart/form-data" id="formImportExcel">
+            @csrf
+            <input type="hidden" name="tahun" value="{{ $tahun }}">
+            <div style="margin-bottom: 14px;">
+                <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">File Excel (.xlsx)</label>
+                <input type="file" name="file" accept=".xlsx,.xls" class="input-nominal" style="text-align:left; width:100%; padding:8px;" required>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                <button type="button" class="btn-add-deskripsi" style="background:#E5E7EB; color:#374151;" onclick="document.getElementById('importExcelModal').classList.remove('active')">Batal</button>
+                <button type="submit" class="btn-import-excel" style="background:#007B42;">
+                    <i class="fa-solid fa-file-import"></i> Import Sekarang
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+@endcan
 
 <!-- MODAL TAMBAH / EDIT DESKRIPSI -->
 @can('create-anggaran')
@@ -728,6 +772,86 @@
         btn.disabled = true;
         btn.innerText = 'Menyimpan...';
     });
+
+    // ===== REAL-TIME CLIENT-SIDE SEARCH (nama pos / kode COA) =====
+    const searchInput = document.getElementById('anggaranSearch');
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            const q = this.value.toLowerCase().trim();
+            const rows = document.querySelectorAll('.anggaran-table tbody tr.budget-row');
+            const categoryRows = document.querySelectorAll('.anggaran-table tbody tr.category-header-row');
+            rows.forEach(function (row) {
+                const haystack = row.getAttribute('data-search') || '';
+                row.style.display = (!q || haystack.indexOf(q) !== -1) ? '' : 'none';
+            });
+            // Sembunyikan header kategori bila seluruh barisnya terfilter
+            categoryRows.forEach(function (catRow) {
+                let hasVisible = false;
+                let next = catRow.nextElementSibling;
+                while (next && !next.classList.contains('category-header-row')) {
+                    if (next.classList.contains('budget-row') && next.style.display !== 'none') {
+                        hasVisible = true;
+                        break;
+                    }
+                    next = next.nextElementSibling;
+                }
+                catRow.style.display = hasVisible ? '' : 'none';
+            });
+        });
+    }
+
+    // ===== KEYBOARD NAVIGATION ALA EXCEL (↑ ↓ ← →, Tab, Enter) =====
+    function getNominalGrid() {
+        const rows = Array.from(document.querySelectorAll('.anggaran-table tbody tr.budget-row'))
+            .filter(function (r) { return r.style.display !== 'none'; });
+        return rows.map(function (row) {
+            return Array.from(row.querySelectorAll('input.input-nominal'))
+                .filter(function (inp) { return /minggu_[1-4]/.test(inp.name); });
+        }).filter(function (cells) { return cells.length > 0; });
+    }
+
+    document.addEventListener('keydown', function (e) {
+        const target = e.target;
+        if (!target.matches || !target.matches('input.input-nominal[name*="minggu_"]')) return;
+
+        const grid = getNominalGrid();
+        let r = -1, c = -1;
+        for (let i = 0; i < grid.length; i++) {
+            const idx = grid[i].indexOf(target);
+            if (idx !== -1) { r = i; c = idx; break; }
+        }
+        if (r === -1) return;
+
+        let nr = r, nc = c;
+        switch (e.key) {
+            case 'ArrowUp':    nr = Math.max(0, r - 1); break;
+            case 'ArrowDown':  nr = Math.min(grid.length - 1, r + 1); break;
+            case 'ArrowLeft':  if (target.selectionStart === 0 || target.selectionStart === target.selectionEnd) nc = Math.max(0, c - 1); else return; break;
+            case 'ArrowRight': if (target.selectionStart === target.value.length) nc = Math.min(grid[r].length - 1, c + 1); else return; break;
+            case 'Enter':      nr = Math.min(grid.length - 1, r + 1); break;
+            default: return;
+        }
+        const dest = grid[nr] && grid[nr][nc];
+        if (dest && !(nr === r && nc === c)) {
+            e.preventDefault();
+            dest.focus();
+            if (typeof dest.select === 'function') dest.select();
+        }
+    });
+
+    // ===== SALIN STRUKTUR BULAN LALU =====
+    function copyPreviousMonthStructure() {
+        const bulanSekarang = {{ (int) $bulan }};
+        const tahun = {{ (int) $tahun }};
+        let prevBulan = bulanSekarang - 1;
+        let prevTahun = tahun;
+        if (prevBulan < 1) { prevBulan = 12; prevTahun = tahun - 1; }
+
+        if (!confirm('Salin struktur pos kegiatan dari bulan lalu (bulan ' + prevBulan + '/' + prevTahun + ')? Anggaran bulan lalu akan dimuat ke tabel ini.')) {
+            return;
+        }
+        window.location.href = `{{ route('anggaran.index') }}?tahun=${tahun}&bulan=${bulanSekarang}&copy_from_bulan=${prevBulan}&copy_from_tahun=${prevTahun}`;
+    }
 
     window.addEventListener('click', function(e) {
         if (e.target.classList.contains('modal-overlay')) {
