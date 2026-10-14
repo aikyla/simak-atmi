@@ -12,6 +12,13 @@ use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
+/**
+ * Import satu sheet (satu bulan) pada file RAB.
+ *
+ * @property-read int    $bulan
+ * @property-read int    $tahun
+ * @property-read RabImport $parent
+ */
 class RabSheetImport implements ToCollection, WithHeadingRow, WithChunkReading, SkipsEmptyRows
 {
     public int $bulan;

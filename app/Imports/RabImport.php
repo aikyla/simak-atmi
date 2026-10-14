@@ -7,6 +7,15 @@ use Maatwebsite\Excel\Concerns\Importable;
 use Maatwebsite\Excel\Concerns\SkipsUnknownSheets;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
+/**
+ * Import RAB multi-sheet (nama sheet = bulan).
+ *
+ * @property int   $tahun
+ * @property array<int, string> $createdPos
+ * @property int   $updatedBudgets
+ * @property array<int, string> $unmatched
+ * @property int   $skippedRows
+ */
 class RabImport implements Import, WithMultipleSheets, SkipsUnknownSheets
 {
     use Importable;
