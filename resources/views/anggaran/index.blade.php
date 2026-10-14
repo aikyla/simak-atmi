@@ -432,9 +432,11 @@
                     <input type="text" id="anggaranSearch" placeholder="Cari nama pos / kode COA..." autocomplete="off"
                         style="width: 100%; box-sizing: border-box; padding: 9px 12px 9px 34px; border: 1px solid #D1D5DB; border-radius: 8px; font-size: 13px;">
                 </div>
+                @can('create-anggaran')
                 <button type="button" class="btn-add-deskripsi" style="background:#09354C;" onclick="copyPreviousMonthStructure()">
                     <i class="fa-solid fa-copy"></i> Salin Struktur Bulan Lalu
                 </button>
+                @endcan
             </div>
             <table class="anggaran-table">
                 <thead>
@@ -699,6 +701,8 @@
 </div>
 @endcan
 
+<!-- MODAL KONFIRMASI SALIN STRUKTUR BULAN LALU -->
+@can('create-anggaran')
 <div class="modal-overlay" id="copyStructureModal" role="dialog" aria-modal="true" aria-labelledby="copyStructureTitle">
     <div class="delete-modal-box">
         <div class="delete-modal-text" id="copyStructureTitle">Anda yakin akan menyalin struktur bulan lalu?</div>
@@ -712,6 +716,7 @@
         </div>
     </div>
 </div>
+@endcan
 
 <script>
     function closeModal(modalId) { document.getElementById(modalId).classList.remove('active'); }

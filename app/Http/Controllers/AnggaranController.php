@@ -44,7 +44,7 @@ class AnggaranController extends Controller
             ];
         }
 
-        if ($request->filled('copy_from_bulan') && $request->filled('copy_from_tahun')) {
+        if ($request->filled('copy_from_bulan') && $request->filled('copy_from_tahun') && Gate::allows('create-anggaran')) {
             $sourceBudgets = Budget::where('tahun', (int) $request->get('copy_from_tahun'))
                 ->where('bulan', (int) $request->get('copy_from_bulan'))
                 ->get();
