@@ -338,6 +338,44 @@ class TransaksiTest extends TestCase
         $this->assertSame(100.0, (float) $existingBudget->fresh()->minggu_1);
     }
 
+    public function test_supervisor_cannot_see_or_use_copy_previous_month_structure(): void
+    {
+        Budget::create([
+            'id_deskripsi' => $this->incomeBudget->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 100,
+            'minggu_2' => 0,
+            'minggu_3' => 0,
+            'minggu_4' => 0,
+            'created_by' => $this->user->id_user,
+        ]);
+
+        $this->user->update(['peran' => 'Supervisor']);
+
+        // Supervisor bersifat read-only: halaman anggaran tidak dapat diakses sama sekali.
+        $this->get(route('anggaran.index', ['tahun' => 2026, 'bulan' => 10]))
+            ->assertForbidden();
+
+        // Pencegahan di sisi server: parameter copy tidak berlaku walau URL ditulis manual.
+        $this->get(route('anggaran.index', [
+            'tahun' => 2026,
+            'bulan' => 10,
+            'copy_from_bulan' => 9,
+            'copy_from_tahun' => 2026,
+        ]))->assertForbidden();
+    }
+
+    public function test_staf_can_see_copy_previous_month_structure_button(): void
+    {
+        $this->user->update(['peran' => 'Staf']);
+
+        $this->get(route('anggaran.index', ['tahun' => 2026, 'bulan' => 10]))
+            ->assertOk()
+            ->assertSee('Salin Struktur Bulan Lalu')
+            ->assertSee('copyStructureModal');
+    }
+
     public function test_coa_rab_and_budget_changes_are_written_to_activity_log(): void
     {
         $this->post(route('coa.store'), [

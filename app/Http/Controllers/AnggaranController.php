@@ -6,7 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\MasterDeskripsi;
 use App\Models\Budget;
 use App\Models\ChartOfAccount;
-use App\Imports\RabImport;
+use App\Imports\AnggaranMultiSheetImport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -44,7 +44,7 @@ class AnggaranController extends Controller
             ];
         }
 
-        if ($request->filled('copy_from_bulan') && $request->filled('copy_from_tahun')) {
+        if ($request->filled('copy_from_bulan') && $request->filled('copy_from_tahun') && Gate::allows('create-anggaran')) {
             $sourceBudgets = Budget::where('tahun', (int) $request->get('copy_from_tahun'))
                 ->where('bulan', (int) $request->get('copy_from_bulan'))
                 ->get();
@@ -81,18 +81,83 @@ class AnggaranController extends Controller
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
 
-        $sheet->setTitle('Oktober');
-        $sheet->fromArray([
-            ['Deskripsi / Pos Kegiatan Operasional', 'Minggu 1', 'Minggu 2', 'Minggu 3', 'Minggu 4'],
+        $sheet->setTitle('RAB Template');
+
+        $header = [
+            'Deskripsi / Pos Kegiatan Operasional',
+            'Minggu 1 Planing',
+            'Minggu 2 Planing',
+            'Minggu 3 Planing',
+            'Minggu 4 Planing'
+        ];
+
+        $data = [
+            $header,
+            ['SALDO', 0, 0, 0, 0],
+            ['PENERIMAAN UANG TUNAI (CASH-IN)', '', '', '', ''],
             ['Tuition Mahasiswa', 0, 0, 0, 0],
             ['Kegiatan Operasional', 0, 0, 0, 0],
-        ], null, 'A1');
+            ['Lain-lain', 0, 0, 0, 0],
+            ['TOTAL PENERIMAAN UANG TUNAI', 0, 0, 0, 0],
+            ['PENGELUARAN UANG TUNAI (CASH OUT)', '', '', '', ''],
+            ['Gaji & Honorarium', 0, 0, 0, 0],
+            ['Operasional Kantor', 0, 0, 0, 0],
+            ['Pembelian Aset', 0, 0, 0, 0],
+            ['Lain-lain', 0, 0, 0, 0],
+            ['TOTAL PENGELUARAN UANG TUNAI', 0, 0, 0, 0],
+            ['SALDO AKHIR', 0, 0, 0, 0],
+        ];
+
+        $sheet->fromArray($data, null, 'A1');
 
         foreach (range('A', 'E') as $col) {
-            $sheet->getColumnDimension($col)->setWidth(38);
+            $sheet->getColumnDimension($col)->setWidth(40);
         }
-        foreach (range(1, 2) as $row) {
-            $sheet->getStyle("A{$row}:E{$row}")->getFont()->setBold(true);
+        $sheet->getColumnDimension('A')->setWidth(50);
+
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '2F5496']],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A1:E1')->applyFromArray($headerStyle);
+
+        $subHeaderStyle = [
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D6E4F0']],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A3:E3')->applyFromArray($subHeaderStyle);
+        $sheet->getStyle('A8:E8')->applyFromArray($subHeaderStyle);
+
+        $totalStyle = [
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FFF2CC']],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A7:E7')->applyFromArray($totalStyle);
+        $sheet->getStyle('A12:E12')->applyFromArray($totalStyle);
+
+        $saldoStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '548235']],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A2:E2')->applyFromArray($saldoStyle);
+        $sheet->getStyle('A13:E13')->applyFromArray($saldoStyle);
+
+        $dataStyle = [
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A4:E6')->applyFromArray($dataStyle);
+        $sheet->getStyle('A9:E11')->applyFromArray($dataStyle);
+
+        for ($row = 4; $row <= 6; $row++) {
+            $sheet->getStyle("B{$row}:E{$row}")->getNumberFormat()->setFormatCode('#,##0');
+        }
+        for ($row = 9; $row <= 11; $row++) {
+            $sheet->getStyle("B{$row}:E{$row}")->getNumberFormat()->setFormatCode('#,##0');
         }
 
         $fileName = 'Template-RAB-Anggaran.xlsx';
@@ -114,32 +179,31 @@ class AnggaranController extends Controller
 
         $tahun = (int) $request->input('tahun');
 
-        $import = new RabImport($tahun);
+        $import = new AnggaranMultiSheetImport($tahun);
         Excel::import($import, $request->file('file'));
 
-        $updatedBudgets = $import->updatedBudgets;
-        $createdPos = $import->createdPos;
-        $unmatched = $import->unmatched;
-        $skippedRows = $import->skippedRows;
+        $import->collectResults();
+
+        $totalUpdated = $import->totalUpdated;
+        $totalSheets = $import->totalSheets;
+
+        $sheetDetails = [];
+        foreach ($import->sheetResults as $sheetName => $count) {
+            if ($count > 0) {
+                $sheetDetails[] = "{$sheetName}: {$count} baris";
+            }
+        }
+
+        $detailMsg = $sheetDetails ? ' (' . implode(', ', $sheetDetails) . ')' : '';
 
         ActivityLog::record(
             'update',
-            "Import Excel RAB tahun {$tahun}: {$updatedBudgets} baris anggaran diperbarui"
-            . (count($createdPos) ? ', ' . count($createdPos) . ' pos baru dibuat' : '') . '.'
+            "Import Excel RAB tahun {$tahun}: {$totalUpdated} baris anggaran diperbarui{$detailMsg}."
         );
 
-        $messages = ["Import Excel berhasil. {$updatedBudgets} baris anggaran diperbarui."];
-        if (count($createdPos)) {
-            $messages[] = count($createdPos) . ' pos kegiatan baru didaftarkan otomatis (COA default).';
-        }
-        if (count($unmatched)) {
-            $messages[] = count($unmatched) . ' baris dilewati (tidak ada COA penampung): ' . implode(', ', array_slice($unmatched, 0, 5));
-        }
-        if ($skippedRows) {
-            $messages[] = "{$skippedRows} baris dilewati karena seluruh nominal kosong.";
-        }
+        $message = "Import Excel berhasil. {$totalUpdated} baris anggaran diperbarui dari {$totalSheets} sheet{$detailMsg}.";
 
-        return $this->redirectToAnggaran($request)->with('success', implode(' ', $messages));
+        return $this->redirectToAnggaran($request)->with('success', $message);
     }
 
     public function store(Request $request)

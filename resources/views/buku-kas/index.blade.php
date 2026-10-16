@@ -408,8 +408,8 @@
 
 @php
     $formatSaldo = fn ($amount) => $amount < 0
-        ? '(Rp '.number_format(abs($amount), 0, ',', '.').')'
-        : 'Rp '.number_format($amount, 0, ',', '.');
+        ? '(Rp'.number_format(abs($amount), 0, ',', '.').')'
+        : 'Rp'.number_format($amount, 0, ',', '.');
 @endphp
 
 <div class="header-section">
@@ -491,12 +491,12 @@
             <tr>
                 <td class="label">{{ $generalLedger ? 'Total Debit' : 'Total Uang Masuk' }}</td>
                 <td>:</td>
-                <td style="color: #059669; font-weight: 600;">Rp {{ number_format(abs($totalIncome), 0, ',', '.') }}</td>
+                <td style="color: #059669; font-weight: 600;">Rp{{ number_format(abs($totalIncome), 0, ',', '.') }}</td>
             </tr>
             <tr>
                 <td class="label">{{ $generalLedger ? 'Total Kredit' : 'Total Uang Keluar' }}</td>
                 <td>:</td>
-                <td style="color: #DC2626; font-weight: 600;">Rp {{ number_format(abs($totalExpense), 0, ',', '.') }}</td>
+                <td style="color: #DC2626; font-weight: 600;">Rp{{ number_format(abs($totalExpense), 0, ',', '.') }}</td>
             </tr>
             <tr>
                 <td class="label">Saldo saat ini</td>
@@ -538,8 +538,8 @@
                         <td style="text-align: center;">{{ $transaction->date }}</td>
                         <td style="text-align: center; font-weight: 600;">{{ $transaction->counterpartCode }}</td>
                         <td>{{ $transaction->description }}</td>
-                        <td style="text-align: right;">{{ $transaction->debit ? 'Rp '.number_format(abs($transaction->debit), 0, ',', '.') : '-' }}</td>
-                        <td style="text-align: right;">{{ $transaction->credit ? 'Rp '.number_format(abs($transaction->credit), 0, ',', '.') : '-' }}</td>
+                        <td style="text-align: right;">{{ $transaction->debit ? 'Rp'.number_format(abs($transaction->debit), 0, ',', '.') : '-' }}</td>
+                        <td style="text-align: right;">{{ $transaction->credit ? 'Rp'.number_format(abs($transaction->credit), 0, ',', '.') : '-' }}</td>
                         <td style="text-align: right; font-weight: 700;" class="{{ $transaction->balance < 0 ? 'text-red-600' : '' }}">{{ $formatSaldo($transaction->balance) }}</td>
                         @if ($showTransactionActions)
                             <td class="no-print" style="text-align: center; white-space: nowrap;">
@@ -577,8 +577,8 @@
                         <td style="text-align: center;">{{ $transaction->date }}</td>
                         <td style="text-align: center; font-weight: 600;">{{ $transaction->counterpartCode }}</td>
                         <td>{{ $transaction->description }}</td>
-                        <td style="text-align: right;">{{ $transaction->debit ? 'Rp '.number_format(abs($transaction->debit), 0, ',', '.') : '-' }}</td>
-                        <td style="text-align: right;">{{ $transaction->credit ? 'Rp '.number_format(abs($transaction->credit), 0, ',', '.') : '-' }}</td>
+                        <td style="text-align: right;">{{ $transaction->debit ? 'Rp'.number_format(abs($transaction->debit), 0, ',', '.') : '-' }}</td>
+                        <td style="text-align: right;">{{ $transaction->credit ? 'Rp'.number_format(abs($transaction->credit), 0, ',', '.') : '-' }}</td>
                         <td style="text-align: right; font-weight: 700;" class="{{ $transaction->balance < 0 ? 'text-red-600' : '' }}">{{ $formatSaldo($transaction->balance) }}</td>
                     </tr>
                 @empty
@@ -588,8 +588,8 @@
             <tfoot>
                 <tr>
                     <td colspan="4">TOTAL MUTASI PERIODE INI</td>
-                    <td>Rp {{ number_format(abs($totalIncome), 0, ',', '.') }}</td>
-                    <td>Rp {{ number_format(abs($totalExpense), 0, ',', '.') }}</td>
+                    <td>Rp{{ number_format(abs($totalIncome), 0, ',', '.') }}</td>
+                    <td>Rp{{ number_format(abs($totalExpense), 0, ',', '.') }}</td>
                     <td class="{{ $currentBalance < 0 ? 'text-red-600' : '' }}">{{ $formatSaldo($currentBalance) }}</td>
                     @if ($showTransactionActions)<td class="no-print"></td>@endif
                 </tr>

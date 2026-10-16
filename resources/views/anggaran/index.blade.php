@@ -303,6 +303,39 @@
         cursor: pointer;
         width: 120px;
     }
+
+    .btn-modal-cancel-primary {
+        background: #FFFFFF;
+        border: 1.5px solid #074768;
+        color: #074768;
+        padding: 10px 32px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        width: 120px;
+        transition: opacity 0.2s;
+    }
+    .btn-modal-cancel-primary:hover { opacity: 0.85; }
+
+    .btn-modal-confirm-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        background: #074768;
+        border: 1.5px solid #074768;
+        color: #FFFFFF;
+        padding: 10px 16px; 
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        min-width: 120px; 
+        box-sizing: border-box; 
+        transition: opacity 0.2s;
+    }
+    .btn-modal-confirm-primary:hover { opacity: 0.9; }
 </style>
 
 <!-- HEADER PAGE & TOMBOL DUA FITUR -->
@@ -399,9 +432,11 @@
                     <input type="text" id="anggaranSearch" placeholder="Cari nama pos / kode COA..." autocomplete="off"
                         style="width: 100%; box-sizing: border-box; padding: 9px 12px 9px 34px; border: 1px solid #D1D5DB; border-radius: 8px; font-size: 13px;">
                 </div>
+                @can('create-anggaran')
                 <button type="button" class="btn-add-deskripsi" style="background:#09354C;" onclick="copyPreviousMonthStructure()">
                     <i class="fa-solid fa-copy"></i> Salin Struktur Bulan Lalu
                 </button>
+                @endcan
             </div>
             <table class="anggaran-table">
                 <thead>
@@ -642,7 +677,6 @@
     </div>
 </div>
 
-<!-- MODAL KONFIRMASI HAPUS -->
 @endcan
 
 @can('delete-anggaran')
@@ -663,6 +697,23 @@
                 <button type="submit" class="btn-modal-delete">Hapus</button>
             </div>
         </form>
+    </div>
+</div>
+@endcan
+
+<!-- MODAL KONFIRMASI SALIN STRUKTUR BULAN LALU -->
+@can('create-anggaran')
+<div class="modal-overlay" id="copyStructureModal" role="dialog" aria-modal="true" aria-labelledby="copyStructureTitle">
+    <div class="delete-modal-box">
+        <div class="delete-modal-text" id="copyStructureTitle">Anda yakin akan menyalin struktur bulan lalu?</div>
+        <div class="delete-modal-hint">
+            <strong id="copyStructurePeriod"></strong><br>
+            Seluruh pos kegiatan beserta nominalnya akan dimuat ke tabel periode ini.
+        </div>
+        <div class="delete-modal-actions">
+            <button type="button" class="btn-modal-cancel-primary" onclick="closeCopyStructureModal()">Batal</button>
+            <button type="button" class="btn-modal-confirm-primary" onclick="submitCopyStructureModal()">Konfirmasi</button>
+        </div>
     </div>
 </div>
 @endcan
@@ -773,7 +824,6 @@
         btn.innerText = 'Menyimpan...';
     });
 
-    // ===== REAL-TIME CLIENT-SIDE SEARCH (nama pos / kode COA) =====
     const searchInput = document.getElementById('anggaranSearch');
     if (searchInput) {
         searchInput.addEventListener('input', function () {
@@ -784,7 +834,6 @@
                 const haystack = row.getAttribute('data-search') || '';
                 row.style.display = (!q || haystack.indexOf(q) !== -1) ? '' : 'none';
             });
-            // Sembunyikan header kategori bila seluruh barisnya terfilter
             categoryRows.forEach(function (catRow) {
                 let hasVisible = false;
                 let next = catRow.nextElementSibling;
@@ -800,7 +849,6 @@
         });
     }
 
-    // ===== KEYBOARD NAVIGATION ALA EXCEL (↑ ↓ ← →, Tab, Enter) =====
     function getNominalGrid() {
         const rows = Array.from(document.querySelectorAll('.anggaran-table tbody tr.budget-row'))
             .filter(function (r) { return r.style.display !== 'none'; });
@@ -839,7 +887,8 @@
         }
     });
 
-    // ===== SALIN STRUKTUR BULAN LALU =====
+    let copyStructureUrl = null;
+
     function copyPreviousMonthStructure() {
         const bulanSekarang = {{ (int) $bulan }};
         const tahun = {{ (int) $tahun }};
@@ -847,10 +896,23 @@
         let prevTahun = tahun;
         if (prevBulan < 1) { prevBulan = 12; prevTahun = tahun - 1; }
 
-        if (!confirm('Salin struktur pos kegiatan dari bulan lalu (bulan ' + prevBulan + '/' + prevTahun + ')? Anggaran bulan lalu akan dimuat ke tabel ini.')) {
-            return;
+        document.getElementById('copyStructurePeriod').innerText =
+            'Struktur pos kegiatan dari bulan ' + prevBulan + '/' + prevTahun + ' akan dimuat ke tabel periode ini.';
+
+        copyStructureUrl = `{{ route('anggaran.index') }}?tahun=${tahun}&bulan=${bulanSekarang}&copy_from_bulan=${prevBulan}&copy_from_tahun=${prevTahun}`;
+
+        document.getElementById('copyStructureModal').classList.add('active');
+    }
+
+    function closeCopyStructureModal() {
+        document.getElementById('copyStructureModal').classList.remove('active');
+        copyStructureUrl = null;
+    }
+
+    function submitCopyStructureModal() {
+        if (copyStructureUrl) {
+            window.location.href = copyStructureUrl;
         }
-        window.location.href = `{{ route('anggaran.index') }}?tahun=${tahun}&bulan=${bulanSekarang}&copy_from_bulan=${prevBulan}&copy_from_tahun=${prevTahun}`;
     }
 
     window.addEventListener('click', function(e) {
