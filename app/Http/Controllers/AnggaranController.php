@@ -12,7 +12,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Maatwebsite\Excel\Cache\CacheManager;
+use Maatwebsite\Excel\Excel as ExcelReader;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Settings;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -179,8 +182,18 @@ class AnggaranController extends Controller
 
         $tahun = (int) $request->input('tahun');
 
+        $cacheManager = app(CacheManager::class);
+        $cacheManager->forgetDrivers();
+        $cellCache = $cacheManager->driver(CacheManager::DRIVER_MEMORY);
+        $cellCache->clear();
+        Settings::setCache($cellCache);
+
         $import = new AnggaranMultiSheetImport($tahun);
-        Excel::import($import, $request->file('file'));
+        $readerType = strtolower($request->file('file')->getClientOriginalExtension()) === 'xlsx'
+            ? ExcelReader::XLSX
+            : ExcelReader::XLS;
+
+        Excel::import($import, $request->file('file'), null, $readerType);
 
         $import->collectResults();
 
@@ -319,9 +332,23 @@ class AnggaranController extends Controller
 
                 $activityType = $anggaranTersimpan ? 'update' : 'create';
                 $verb = $anggaranTersimpan ? 'Memperbarui' : 'Menambahkan';
+                $periode = "bulan {$this->namaBulan($bulan)} {$tahun}";
+                $rincianBaru = $this->formatRincianMingguan([$m1, $m2, $m3, $m4]);
+                $rincianLama = $anggaranTersimpan
+                    ? $this->formatRincianMingguan([
+                        (float) $anggaranTersimpan->minggu_1,
+                        (float) $anggaranTersimpan->minggu_2,
+                        (float) $anggaranTersimpan->minggu_3,
+                        (float) $anggaranTersimpan->minggu_4,
+                    ])
+                    : null;
+                $detailPerubahan = $rincianLama
+                    ? " dari {$rincianLama} menjadi {$rincianBaru}"
+                    : " dengan rincian {$rincianBaru}";
                 ActivityLog::record(
                     $activityType,
-                    "{$verb} anggaran RAB untuk {$deskripsiNama->get($idDeskripsi)} sebesar Rp ".number_format($total, 0, ',', '.').'.'
+                    "{$verb} anggaran RAB {$periode} untuk {$deskripsiNama->get($idDeskripsi)}"
+                    ." sebesar Rp ".number_format($total, 0, ',', '.').$detailPerubahan.'.'
                 );
 
                 $anggaranTersimpan ? $jumlahDiperbarui++ : $jumlahTersimpan++;
@@ -357,6 +384,34 @@ class AnggaranController extends Controller
         }
 
         return round((float) $value, 2);
+    }
+
+    private function namaBulan(int $bulan): string
+    {
+        return [
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
+        ][$bulan] ?? (string) $bulan;
+    }
+
+    private function formatRincianMingguan(array $mingguan): string
+    {
+        $rincian = [];
+        foreach ($mingguan as $index => $nilai) {
+            $rincian[] = 'M'.($index + 1).' Rp'.number_format((float) $nilai, 0, ',', '.');
+        }
+
+        return implode(', ', $rincian);
     }
 
     public function storeDeskripsi(Request $request)

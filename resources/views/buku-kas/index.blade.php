@@ -270,6 +270,16 @@
     }
     .btn-ledger-edit { background: #DBEAFE; color: #1D4ED8; }
     .btn-ledger-delete { background: #FEE2E2; color: #B91C1C; }
+    .btn-ledger-action.btn-ledger-edit,
+    .btn-ledger-action.btn-ledger-delete {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border-radius: 6px;
+        justify-content: center;
+        font-size: 13px;
+        margin-right: 4px;
+    }
     .transaction-modal {
         display: none;
         position: fixed;

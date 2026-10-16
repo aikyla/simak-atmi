@@ -170,6 +170,9 @@ class CoaController extends Controller
         if (count($import->errors) > 0) {
             $messages[] = count($import->errors) . ' baris gagal: ' . implode('; ', array_slice($import->errors, 0, 5));
         }
+        if ($messages === []) {
+            $messages[] = '0 akun COA diproses. Pastikan file memiliki kolom Kode COA dan Nama Akun.';
+        }
 
         ActivityLog::record(
             'update',
