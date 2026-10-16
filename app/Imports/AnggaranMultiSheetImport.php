@@ -5,8 +5,9 @@ namespace App\Imports;
 use Maatwebsite\Excel\Concerns\Import;
 use Maatwebsite\Excel\Concerns\Importable;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
+use Maatwebsite\Excel\Concerns\SkipsUnknownSheets;
 
-class AnggaranMultiSheetImport implements Import, WithMultipleSheets
+class AnggaranMultiSheetImport implements Import, WithMultipleSheets, SkipsUnknownSheets
 {
     use Importable;
 
@@ -46,6 +47,11 @@ class AnggaranMultiSheetImport implements Import, WithMultipleSheets
         }
 
         return $sheets;
+    }
+
+    public function onUnknownSheet(string|int $sheetName): void
+    {
+        // Silently skip sheets that don't match month names
     }
 
     public function collectResults(): void

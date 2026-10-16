@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\ChartOfAccount;
+use App\Imports\CoaImport;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class CoaController extends Controller
 {
@@ -147,5 +149,33 @@ class CoaController extends Controller
         );
 
         return redirect()->route('coa.index')->with('success', 'Akun COA berhasil dihapus!');
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls|extensions:xlsx,xls,csv|max:5120',
+        ]);
+
+        $import = new CoaImport();
+        Excel::import($import, $request->file('file'));
+
+        $messages = [];
+        if ($import->created > 0) {
+            $messages[] = "{$import->created} akun COA baru dibuat.";
+        }
+        if ($import->updated > 0) {
+            $messages[] = "{$import->updated} akun COA diperbarui.";
+        }
+        if (count($import->errors) > 0) {
+            $messages[] = count($import->errors) . ' baris gagal: ' . implode('; ', array_slice($import->errors, 0, 5));
+        }
+
+        ActivityLog::record(
+            'update',
+            "Import COA: {$import->created} dibuat, {$import->updated} diperbarui."
+        );
+
+        return redirect()->route('coa.index')->with('success', implode(' ', $messages));
     }
 }

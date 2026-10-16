@@ -24,6 +24,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/coa', [CoaController::class, 'index'])->name('coa.index');
     Route::middleware('can:manage-coa')->group(function () {
         Route::post('/coa', [CoaController::class, 'store'])->name('coa.store');
+        Route::post('/coa/import', [CoaController::class, 'import'])->name('coa.import');
         Route::put('/coa/{coa}', [CoaController::class, 'update'])->name('coa.update');
     });
     Route::delete('/coa/{coa}', [CoaController::class, 'destroy'])
