@@ -26,35 +26,13 @@ class AnggaranMultiSheetImport implements Import, WithMultipleSheets, SkipsUnkno
     {
         $this->sheetImports = [];
 
-        $monthMap = [
-            'JANUARI'   => 1,
-            'FEBRUARI'  => 2,
-            'MARET'     => 3,
-            'APRIL'     => 4,
-            'MEI'       => 5,
-            'JUNI'      => 6,
-            'JULI'      => 7,
-            'AGUSTUS'   => 8,
-            'SEPTEMBER' => 9,
-            'OKTOBER'   => 10,
-            'NOVEMBER'  => 11,
-            'DESEMBER'  => 12,
-        ];
-
         $sheets = [];
-        foreach (array_values($monthMap) as $index => $bulan) {
+        $urutanBulan = [8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7];
+        foreach ($urutanBulan as $index => $bulan) {
             $sheetImport = new SingleSheetAnggaranImport($bulan, $this->tahun, $this);
-            // Index fallback supports workbooks whose month sheets use a different
-            // capitalization while the named aliases preserve month-based mapping.
+            // The workbook uses a fiscal-year order: August through July.
             $sheets[$index] = $sheetImport;
             $this->sheetImports[$bulan] = $sheetImport;
-        }
-
-        foreach ($monthMap as $name => $bulan) {
-            $sheetImport = $this->sheetImports[$bulan];
-            foreach ([$name, ucfirst(strtolower($name)), strtolower($name)] as $alias) {
-                $sheets[$alias] = $sheetImport;
-            }
         }
 
         return $sheets;

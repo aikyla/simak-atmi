@@ -7,9 +7,10 @@ use App\Models\MasterDeskripsi;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToCollection;
-use Maatwebsite\Excel\Concerns\WithChunkReading;
+use Maatwebsite\Excel\Concerns\WithReadFilter;
+use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 
-class SingleSheetAnggaranImport implements ToCollection, WithChunkReading, SkipsEmptyRows
+class SingleSheetAnggaranImport implements ToCollection, SkipsEmptyRows, WithReadFilter
 {
     public int $bulan;
     public int $tahun;
@@ -70,6 +71,11 @@ class SingleSheetAnggaranImport implements ToCollection, WithChunkReading, Skips
             );
             $this->updatedCount++;
         }
+    }
+
+    public function readFilter(): IReadFilter
+    {
+        return new AnggaranReadFilter;
     }
 
     private function shouldSkipRow(string $nama): bool
@@ -135,13 +141,16 @@ class SingleSheetAnggaranImport implements ToCollection, WithChunkReading, Skips
         return round((float) $clean, 2);
     }
 
-    public function chunkSize(): int
-    {
-        return 100;
-    }
-
     public function getUpdatedCount(): int
     {
         return $this->updatedCount;
+    }
+}
+
+final class AnggaranReadFilter implements IReadFilter
+{
+    public function readCell(string $columnAddress, int $row, string $worksheetName = ''): bool
+    {
+        return $row >= 6;
     }
 }
