@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\ChartOfAccount;
 use App\Models\DetailTransaksi;
 use App\Models\MasterDeskripsi;
+use App\Models\PeriodLock;
 use App\Models\Transaksi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +21,11 @@ class TransaksiController extends Controller
 {
     public function index()
     {
+        $periodLocked = PeriodLock::query()
+            ->where('month', now()->month)
+            ->where('year', now()->year)
+            ->where('is_closed', true)
+            ->exists();
         $cashSourceAccounts = $this->cashSourceAccounts();
         $bankAccounts = $this->bankSourceAccounts();
 
@@ -38,7 +44,8 @@ class TransaksiController extends Controller
             'cashSourceAccounts',
             'bankAccounts',
             'counterpartAccounts',
-            'budgetItems'
+            'budgetItems',
+            'periodLocked'
         ));
     }
 
@@ -56,6 +63,26 @@ class TransaksiController extends Controller
         $this->saveRows($rows, $request);
 
         return redirect()->route('transaksi.index')->with('success', count($rows).' transaksi berhasil disimpan.');
+    }
+
+    public function checkPeriodLock(Request $request)
+    {
+        if ($request->user()?->hasRole('Admin')) {
+            return response()->json(['locked' => false]);
+        }
+
+        $validated = $request->validate([
+            'month' => ['required', 'integer', 'between:1,12'],
+            'year' => ['required', 'integer', 'between:2000,2100'],
+        ]);
+
+        $locked = PeriodLock::query()
+            ->where('month', $validated['month'])
+            ->where('year', $validated['year'])
+            ->where('is_closed', true)
+            ->exists();
+
+        return response()->json(['locked' => $locked]);
     }
 
     public function import(Request $request)
@@ -176,6 +203,19 @@ class TransaksiController extends Controller
             throw ValidationException::withMessages(['file' => 'Tidak ada baris transaksi yang dapat diimpor.']);
         }
 
+        foreach ($rows as $row) {
+            $date = date_create($row['transaction_date']);
+            if ($date && PeriodLock::query()
+                ->where('month', (int) $date->format('n'))
+                ->where('year', (int) $date->format('Y'))
+                ->where('is_closed', true)
+                ->exists()) {
+                throw ValidationException::withMessages([
+                    'file' => 'Periode bulan ini telah dikunci oleh Admin, data tidak dapat ditambah atau diubah.',
+                ]);
+            }
+        }
+
         foreach ($rows as &$row) {
             $lineNumber = $row['_row_number'];
             foreach (['fund_type', 'type', 'counterpart_coa_id'] as $field) {
@@ -266,7 +306,7 @@ class TransaksiController extends Controller
 
         $validator = Validator::make(['transactions' => $rows], [
             'transactions' => ['required', 'array', 'min:1', 'max:100'],
-            'transactions.*.transaction_date' => ['required', 'date'],
+            'transactions.*.transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'transactions.*.fund_type' => ['required', 'in:cash,bank'],
             'transactions.*.source_coa_id' => ['required', 'integer'],
             'transactions.*.type' => ['required', 'in:income,expense'],
@@ -328,6 +368,21 @@ class TransaksiController extends Controller
             ->pluck('nama_deskripsi', 'id_deskripsi');
 
         DB::transaction(function () use ($rows, $request, $budgetNames) {
+            if (! $request->user()?->hasRole('Admin')) {
+                foreach ($rows as $row) {
+                    $date = date_create($row['transaction_date']);
+                    if ($date && PeriodLock::query()
+                        ->where('month', (int) $date->format('n'))
+                        ->where('year', (int) $date->format('Y'))
+                        ->where('is_closed', true)
+                        ->exists()) {
+                        throw ValidationException::withMessages([
+                            'transactions' => 'Gagal menyimpan. Terdapat transaksi pada periode yang telah dikunci Admin.',
+                        ]);
+                    }
+                }
+            }
+
             foreach ($rows as $row) {
                 $amount = $row['amount'];
                 $sourceIsDebit = $row['type'] === 'income';

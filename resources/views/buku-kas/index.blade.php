@@ -319,6 +319,7 @@
         color: #03543F;
         font-weight: 600;
     }
+
     @media print {
         .no-print { display: none !important; }
     }

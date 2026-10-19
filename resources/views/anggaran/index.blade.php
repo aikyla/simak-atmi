@@ -179,6 +179,16 @@
         font-size: 14px;
         font-weight: 600;
     }
+    .period-lock-alert {
+        background-color: #FEF3C7;
+        color: #92400E;
+        padding: 12px 16px;
+        border: 1px solid #FBAA19;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        font-weight: 600;
+    }
 
     .alert-error {
         background-color: #FEE2E2;
@@ -342,15 +352,16 @@
 @php
     $showBudgetActions = ($cashInItems->isNotEmpty() || $cashOutItems->isNotEmpty())
         && auth()->user()->canAny(['manage-anggaran', 'delete-anggaran']);
+    $periodActionsDisabled = $periodLocked && auth()->user()->cannot('manage-period-lock');
 @endphp
 <div class="header-section">
     <h1 class="page-title">Input Anggaran</h1>
     <div class="btn-action-row">
         @can('create-anggaran')
-        <button type="button" class="btn-add-deskripsi" onclick="openDeskripsiModal('add')">
+        <button type="button" class="btn-add-deskripsi" onclick="openDeskripsiModal('add')" @disabled($periodActionsDisabled)>
             <i class="fa-solid fa-plus"></i> Tambah Pos Kegiatan
         </button>
-        <button type="button" class="btn-import-excel" style="background:#007B42;" onclick="document.getElementById('importExcelModal').classList.add('active')">
+        <button type="button" class="btn-import-excel" style="background:#007B42;" onclick="document.getElementById('importExcelModal').classList.add('active')" @disabled($periodActionsDisabled)>
             <i class="fa-solid fa-file-import"></i> Import Excel
         </button>
         <a href="{{ route('anggaran.template') }}" class="btn-import-excel" style="background:#09354C;">
@@ -359,6 +370,13 @@
         @endcan
     </div>
 </div>
+
+@if($periodActionsDisabled)
+    <div class="period-lock-alert" role="status">
+        <i class="fa-solid fa-lock"></i>
+        Periode bulan ini telah dikunci oleh Admin, data tidak dapat ditambah atau diubah.
+    </div>
+@endif
 
 @if(session('success'))
     <div class="alert-success">
@@ -433,7 +451,7 @@
                         style="width: 100%; box-sizing: border-box; padding: 9px 12px 9px 34px; border: 1px solid #D1D5DB; border-radius: 8px; font-size: 13px;">
                 </div>
                 @can('create-anggaran')
-                <button type="button" class="btn-add-deskripsi" style="background:#09354C;" onclick="copyPreviousMonthStructure()">
+                <button type="button" class="btn-add-deskripsi" style="background:#09354C;" onclick="copyPreviousMonthStructure()" @disabled($periodActionsDisabled)>
                     <i class="fa-solid fa-copy"></i> Salin Struktur Bulan Lalu
                 </button>
                 @endcan
@@ -475,29 +493,29 @@
                                     <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
                                 @endif
                             </td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal in-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal in-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal in-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal in-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal in-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal in-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal in-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal in-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
                             @if ($showBudgetActions)
                             <td style="text-align: center; white-space: nowrap;">
                                 @can('manage-anggaran')
-                                <button type="button" class="btn-row-edit" title="Edit Pos" onclick="openDeskripsiModal('edit', this)"
+                                <button type="button" class="btn-row-edit" title="Edit Pos" onclick="openDeskripsiModal('edit', this)" @disabled($periodActionsDisabled)
                                     data-id="{{ $item->id_deskripsi }}"
                                     data-nama="{{ $item->nama_deskripsi }}"
                                     data-coa="{{ $item->id_coa }}"
                                     data-kategori="{{ $item->kategori }}">
                                     <i class="fa-regular fa-pen-to-square"></i>
                                 </button>
-                                <button type="button" class="btn-row-up" title="Naikkan Urutan" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first) disabled @endif>
+                                <button type="button" class="btn-row-up" title="Naikkan Urutan" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first || $periodActionsDisabled) disabled @endif>
                                     <i class="fa-solid fa-arrow-up"></i>
                                 </button>
-                                <button type="button" class="btn-row-down" title="Turunkan Urutan" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last) disabled @endif>
+                                <button type="button" class="btn-row-down" title="Turunkan Urutan" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last || $periodActionsDisabled) disabled @endif>
                                     <i class="fa-solid fa-arrow-down"></i>
                                 </button>
                                 @endcan
                                 @can('delete-anggaran')
-                                <button type="button" class="btn-row-delete" title="Hapus Pos" onclick="openDeleteDeskripsiModal('{{ route('anggaran.deskripsi.destroy', $item->id_deskripsi) }}', this.dataset.nama)"
+                                <button type="button" class="btn-row-delete" title="Hapus Pos" onclick="openDeleteDeskripsiModal('{{ route('anggaran.deskripsi.destroy', $item->id_deskripsi) }}', this.dataset.nama)" @disabled($periodActionsDisabled)
                                     data-nama="{{ $item->nama_deskripsi }}">
                                     <i class="fa-regular fa-trash-can"></i>
                                 </button>
@@ -542,29 +560,29 @@
                                     <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
                                 @endif
                             </td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal out-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal out-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal out-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal out-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if(auth()->user()->cannot('manage-anggaran') && array_key_exists($item->id_deskripsi, $existingBudgets)) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal out-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal out-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal out-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal out-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
                             @if ($showBudgetActions)
                             <td style="text-align: center; white-space: nowrap;">
                                 @can('manage-anggaran')
-                                <button type="button" class="btn-row-edit" title="Edit Pos" onclick="openDeskripsiModal('edit', this)"
+                                <button type="button" class="btn-row-edit" title="Edit Pos" onclick="openDeskripsiModal('edit', this)" @disabled($periodActionsDisabled)
                                     data-id="{{ $item->id_deskripsi }}"
                                     data-nama="{{ $item->nama_deskripsi }}"
                                     data-coa="{{ $item->id_coa }}"
                                     data-kategori="{{ $item->kategori }}">
                                     <i class="fa-regular fa-pen-to-square"></i>
                                 </button>
-                                <button type="button" class="btn-row-up" title="Naikkan Urutan" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first) disabled @endif>
+                                <button type="button" class="btn-row-up" title="Naikkan Urutan" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first || $periodActionsDisabled) disabled @endif>
                                     <i class="fa-solid fa-arrow-up"></i>
                                 </button>
-                                <button type="button" class="btn-row-down" title="Turunkan Urutan" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last) disabled @endif>
+                                <button type="button" class="btn-row-down" title="Turunkan Urutan" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last || $periodActionsDisabled) disabled @endif>
                                     <i class="fa-solid fa-arrow-down"></i>
                                 </button>
                                 @endcan
                                 @can('delete-anggaran')
-                                <button type="button" class="btn-row-delete" title="Hapus Pos" onclick="openDeleteDeskripsiModal('{{ route('anggaran.deskripsi.destroy', $item->id_deskripsi) }}', this.dataset.nama)"
+                                <button type="button" class="btn-row-delete" title="Hapus Pos" onclick="openDeleteDeskripsiModal('{{ route('anggaran.deskripsi.destroy', $item->id_deskripsi) }}', this.dataset.nama)" @disabled($periodActionsDisabled)
                                     data-nama="{{ $item->nama_deskripsi }}">
                                     <i class="fa-regular fa-trash-can"></i>
                                 </button>
@@ -601,7 +619,7 @@
 
         <div style="display: flex; justify-content: flex-end;">
             @can('create-anggaran')
-            <button type="submit" class="btn-simpan-anggaran">Simpan Anggaran</button>
+            <button type="submit" class="btn-simpan-anggaran" @disabled($periodActionsDisabled)>Simpan Anggaran</button>
             @endcan
         </div>
     </form>
@@ -626,7 +644,7 @@
             </div>
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
                 <button type="button" class="btn-add-deskripsi" style="background:#E5E7EB; color:#374151;" onclick="document.getElementById('importExcelModal').classList.remove('active')">Batal</button>
-                <button type="submit" class="btn-import-excel" style="background:#007B42;">
+                <button type="submit" class="btn-import-excel" style="background:#007B42;" @disabled($periodActionsDisabled)>
                     <i class="fa-solid fa-file-import"></i> Import Sekarang
                 </button>
             </div>
@@ -671,7 +689,7 @@
 
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
                 <button type="button" style="background:#E5E7EB; border:none; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer;" onclick="closeModal('deskripsiModal')">Batal</button>
-                <button type="submit" class="btn-add-deskripsi">Simpan Pos</button>
+                <button type="submit" class="btn-add-deskripsi" @disabled($periodActionsDisabled)>Simpan Pos</button>
             </div>
         </form>
     </div>

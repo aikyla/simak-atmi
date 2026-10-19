@@ -16,7 +16,7 @@
     .table-container { overflow-x: auto; }
     .detail-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px; }
     .detail-table th, .detail-table td { border: 1.5px solid #000; padding: 10px 12px; }
-    .detail-table th { background: #FBAA19; color: #111827; text-align: center; }
+    .detail-table th { background: #FBAA19; color: #111827; font-weight: 700; text-align: center; }
     .detail-table td.amount { text-align: right; white-space: nowrap; }
     .detail-total { font-weight: 800; background: #FBAA19; color: #111827; }
     .detail-empty { text-align: center; color: #6B7280; padding: 28px !important; }
@@ -26,6 +26,14 @@
         .topbar, .sidebar, .hamburger-btn, .detail-actions { display: none !important; }
         .app-body, .main-content { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; }
         .detail-card { border: 0; box-shadow: none; padding: 0; }
+        .detail-table th,
+        .detail-total {
+            background-color: #FBAA19 !important;
+            color: #111827 !important;
+            font-weight: 700 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
     }
 </style>
 
@@ -70,7 +78,7 @@
                     @php($transaction = $row['transaction'])
                     <tr>
                         <td>{{ $transaction->tgl_transaksi->format('d/m/Y') }}</td>
-                        <td>#{{ $transaction->id_transaksi }}</td>
+                        <td>TRX-{{ str_pad((string) $transaction->id_transaksi, 6, '0', STR_PAD_LEFT) }}</td>
                         <td>{{ $transaction->budgetItem?->nama_deskripsi ?? '-' }}</td>
                         <td>{{ $transaction->deskripsi }}</td>
                         <td>{{ $transaction->sourceAccount?->kode_akun ?? '-' }} - {{ $transaction->sourceAccount?->nama_akun ?? ucfirst($transaction->sumber_dana) }}</td>

@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\MasterDeskripsi;
 use App\Models\Budget;
 use App\Models\ChartOfAccount;
+use App\Models\PeriodLock;
 use App\Imports\AnggaranMultiSheetImport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -36,6 +37,11 @@ class AnggaranController extends Controller
         $rawBudgets = Budget::where('tahun', $tahun)
             ->where('bulan', $bulan)
             ->get();
+        $periodLocked = PeriodLock::query()
+            ->where('month', $bulan)
+            ->where('year', $tahun)
+            ->where('is_closed', true)
+            ->exists();
 
         $existingBudgets = [];
         foreach ($rawBudgets as $b) {
@@ -75,7 +81,8 @@ class AnggaranController extends Controller
             'existingBudgets',
             'tahun',
             'bulan',
-            'coas'
+            'coas',
+            'periodLocked'
         ));
     }
 
@@ -245,39 +252,6 @@ class AnggaranController extends Controller
             'anggaran.*.minggu_3' => 'nullable|numeric|min:0',
             'anggaran.*.minggu_4' => 'nullable|numeric|min:0',
         ]);
-
-        if (Gate::denies('manage-anggaran')) {
-            foreach ($request->anggaran as $idDeskripsi => $weeks) {
-                $existingBudget = Budget::query()
-                    ->where('id_deskripsi', $idDeskripsi)
-                    ->where('tahun', $request->tahun)
-                    ->where('bulan', $request->bulan)
-                    ->first();
-
-                if (! $existingBudget) {
-                    continue;
-                }
-
-                $submittedWeeks = [
-                    round((float) ($weeks['minggu_1'] ?? 0), 2),
-                    round((float) ($weeks['minggu_2'] ?? 0), 2),
-                    round((float) ($weeks['minggu_3'] ?? 0), 2),
-                    round((float) ($weeks['minggu_4'] ?? 0), 2),
-                ];
-                $savedWeeks = [
-                    round((float) $existingBudget->minggu_1, 2),
-                    round((float) $existingBudget->minggu_2, 2),
-                    round((float) $existingBudget->minggu_3, 2),
-                    round((float) $existingBudget->minggu_4, 2),
-                ];
-
-                if ($submittedWeeks !== $savedWeeks) {
-                    throw ValidationException::withMessages([
-                        'anggaran' => 'Staf hanya dapat menambahkan anggaran baru dan tidak dapat mengubah anggaran yang sudah tersimpan.',
-                    ]);
-                }
-            }
-        }
 
         $tahun = (int) $request->tahun;
         $bulan = (int) $request->bulan;

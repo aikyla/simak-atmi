@@ -5,7 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Budget;
 use App\Models\ChartOfAccount;
 use App\Models\MasterDeskripsi;
+use App\Models\PeriodLock;
 use App\Models\Transaksi;
+use App\Models\ActivityLog;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
@@ -25,9 +30,15 @@ class DashboardController extends Controller
         12 => 'Desember',
     ];
 
-    public function index()
+    public function index(Request $request)
     {
         $today = now();
+        $period = $request->validate([
+            'period_month' => ['nullable', 'integer', 'between:1,12'],
+            'period_year' => ['nullable', 'integer', 'digits:4'],
+        ]);
+        $periodMonth = (int) ($period['period_month'] ?? $today->month);
+        $periodYear = (int) ($period['period_year'] ?? $today->year);
         $monthStart = $today->copy()->startOfMonth();
         $year = (string) $today->year;
         $month = $today->month;
@@ -118,6 +129,10 @@ class DashboardController extends Controller
         $income = (float) $cashFlow->income;
         $expense = (float) $cashFlow->expense;
         $budgetRealizedExpense = array_sum($weekActual);
+        $periodLock = PeriodLock::query()
+            ->where('month', $periodMonth)
+            ->where('year', $periodYear)
+            ->first();
 
         return view('dashboard', [
             'monthName' => self::MONTHS[$month],
@@ -140,7 +155,51 @@ class DashboardController extends Controller
             'chartLabels' => ['Minggu 1', 'Minggu 2', 'Minggu 3', 'Minggu 4'],
             'chartPlan' => $weekPlan,
             'chartActual' => $weekActual,
+            'periodLock' => $periodLock,
+            'periodMonth' => $periodMonth,
+            'periodMonthName' => self::MONTHS[$periodMonth],
+            'periodYear' => $periodYear,
+            'periodYears' => range($today->year - 2, $today->year + 2),
         ]);
+    }
+
+    public function togglePeriodLock(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'month' => ['required', 'integer', 'between:1,12'],
+            'year' => ['required', 'integer', 'digits:4'],
+            'is_closed' => ['required', 'boolean'],
+        ]);
+
+        $isClosed = (bool) $data['is_closed'];
+        PeriodLock::updateOrCreate(
+            [
+                'month' => $data['month'],
+                'year' => $data['year'],
+            ],
+            [
+                'is_closed' => $isClosed,
+                'closed_by' => $isClosed ? Auth::id() : null,
+                'closed_at' => $isClosed ? now() : null,
+            ]
+        );
+
+        $monthName = self::MONTHS[$data['month']];
+        ActivityLog::record(
+            'update',
+            ($isClosed ? 'Menutup' : 'Membuka')
+            ." periode {$monthName} {$data['year']}."
+        );
+
+        return redirect()->route('dashboard', [
+            'period_month' => $data['month'],
+            'period_year' => $data['year'],
+        ])->with(
+            'success',
+            $isClosed
+                ? "Periode {$monthName} {$data['year']} berhasil ditutup."
+                : "Periode {$monthName} {$data['year']} berhasil dibuka."
+        );
     }
 
     private function formatCompactRupiah(float $amount): string
