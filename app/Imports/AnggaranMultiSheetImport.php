@@ -24,26 +24,15 @@ class AnggaranMultiSheetImport implements Import, WithMultipleSheets, SkipsUnkno
 
     public function sheets(): array
     {
-        $monthMap = [
-            'Januari'   => 1,
-            'Februari'  => 2,
-            'Maret'     => 3,
-            'April'     => 4,
-            'Mei'       => 5,
-            'Juni'      => 6,
-            'Juli'      => 7,
-            'Agustus'   => 8,
-            'September' => 9,
-            'Oktober'   => 10,
-            'November'  => 11,
-            'Desember'  => 12,
-        ];
+        $this->sheetImports = [];
 
         $sheets = [];
-        foreach ($monthMap as $name => $bulan) {
+        $urutanBulan = [8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7];
+        foreach ($urutanBulan as $index => $bulan) {
             $sheetImport = new SingleSheetAnggaranImport($bulan, $this->tahun, $this);
-            $this->sheetImports[$name] = $sheetImport;
-            $sheets[$name] = $sheetImport;
+            // The workbook uses a fiscal-year order: August through July.
+            $sheets[$index] = $sheetImport;
+            $this->sheetImports[$bulan] = $sheetImport;
         }
 
         return $sheets;

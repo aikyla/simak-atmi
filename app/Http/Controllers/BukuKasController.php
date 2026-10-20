@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\ChartOfAccount;
+use App\Models\PeriodLock;
 use App\Models\Transaksi;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -410,6 +411,11 @@ class BukuKasController extends Controller
             'periodLabel' => $periodLabel,
             'startDate' => $startDate,
             'endDate' => $endDate,
+            'periodLocked' => PeriodLock::query()
+                ->where('month', $month)
+                ->where('year', $year)
+                ->where('is_closed', true)
+                ->exists(),
             'search' => $search,
             'openingBalance' => $openingBalance,
             'totalIncome' => $totalIncome,

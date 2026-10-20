@@ -109,6 +109,40 @@
     .metric-card-blue  { background-color: #EFF6FF; }
     .metric-card-amber { background-color: #FFFBEB; }
 
+    .period-lock-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 25px;
+        padding: 16px 20px;
+        background: #FFFFFF;
+        border: 1px solid #D1D5DB;
+        border-radius: 16px;
+        box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .period-lock-status {
+        color: #166534;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .period-lock-status.closed { color: #991B1B; }
+
+    .period-lock-button {
+        border: 0;
+        border-radius: 8px;
+        padding: 9px 14px;
+        color: #FFFFFF;
+        background: #A32121;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .period-lock-button.open { background: #166534; }
+
     .text-val-green { color: #047857; }
     .text-val-red   { color: #B91C1C; }
     .text-val-blue  { color: #1D4ED8; }
@@ -137,6 +171,45 @@
 </style>
 
 <h1 style="font-size: 30px; font-weight: 800; margin-bottom: 20px; color: #000000;">Dashboard</h1>
+
+@can('manage-period-lock')
+    <div class="period-lock-card">
+        <div>
+            <div style="font-size:15px; font-weight:800; color:#111827;">Kontrol Tutup Buku</div>
+            <div class="period-lock-status {{ $periodLock?->is_closed ? 'closed' : '' }}">
+                Periode {{ $periodMonthName }} {{ $periodYear }}:
+                {{ $periodLock?->is_closed ? 'Tertutup' : 'Terbuka' }}
+            </div>
+        </div>
+        <form method="GET" action="{{ route('dashboard') }}" style="display:flex; align-items:center; gap:8px;">
+            <label for="period-month" style="font-size:12px; font-weight:700; color:#374151;">Bulan</label>
+            <select id="period-month" name="period_month" style="border:1px solid #D1D5DB; border-radius:6px; padding:8px 10px; font-size:13px;" onchange="this.form.submit()">
+                @foreach ([
+                    1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                    5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                    9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+                ] as $monthNumber => $monthLabel)
+                    <option value="{{ $monthNumber }}" @selected($periodMonth === $monthNumber)>{{ $monthLabel }}</option>
+                @endforeach
+            </select>
+            <label for="period-year" style="font-size:12px; font-weight:700; color:#374151;">Tahun</label>
+            <select id="period-year" name="period_year" style="border:1px solid #D1D5DB; border-radius:6px; padding:8px 10px; font-size:13px;" onchange="this.form.submit()">
+                @foreach ($periodYears as $yearOption)
+                    <option value="{{ $yearOption }}" @selected($periodYear === $yearOption)>{{ $yearOption }}</option>
+                @endforeach
+            </select>
+        </form>
+        <form method="POST" action="{{ route('dashboard.period-lock') }}">
+            @csrf
+            <input type="hidden" name="month" value="{{ $periodMonth }}">
+            <input type="hidden" name="year" value="{{ $periodYear }}">
+            <input type="hidden" name="is_closed" value="{{ $periodLock?->is_closed ? '0' : '1' }}">
+            <button type="submit" class="period-lock-button {{ $periodLock?->is_closed ? 'open' : '' }}">
+                {{ $periodLock?->is_closed ? 'Buka Periode' : 'Tutup Periode' }}
+            </button>
+        </form>
+    </div>
+@endcan
 
 <div class="metrics-grid">
     <div class="floating-card metric-card metric-card-green">

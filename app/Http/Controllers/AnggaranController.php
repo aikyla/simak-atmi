@@ -6,13 +6,17 @@ use App\Models\ActivityLog;
 use App\Models\MasterDeskripsi;
 use App\Models\Budget;
 use App\Models\ChartOfAccount;
+use App\Models\PeriodLock;
 use App\Imports\AnggaranMultiSheetImport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Maatwebsite\Excel\Cache\CacheManager;
+use Maatwebsite\Excel\Excel as ExcelReader;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Settings;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -33,6 +37,11 @@ class AnggaranController extends Controller
         $rawBudgets = Budget::where('tahun', $tahun)
             ->where('bulan', $bulan)
             ->get();
+        $periodLocked = PeriodLock::query()
+            ->where('month', $bulan)
+            ->where('year', $tahun)
+            ->where('is_closed', true)
+            ->exists();
 
         $existingBudgets = [];
         foreach ($rawBudgets as $b) {
@@ -72,7 +81,8 @@ class AnggaranController extends Controller
             'existingBudgets',
             'tahun',
             'bulan',
-            'coas'
+            'coas',
+            'periodLocked'
         ));
     }
 
@@ -179,8 +189,18 @@ class AnggaranController extends Controller
 
         $tahun = (int) $request->input('tahun');
 
+        $cacheManager = app(CacheManager::class);
+        $cacheManager->forgetDrivers();
+        $cellCache = $cacheManager->driver(CacheManager::DRIVER_MEMORY);
+        $cellCache->clear();
+        Settings::setCache($cellCache);
+
         $import = new AnggaranMultiSheetImport($tahun);
-        Excel::import($import, $request->file('file'));
+        $readerType = strtolower($request->file('file')->getClientOriginalExtension()) === 'xlsx'
+            ? ExcelReader::XLSX
+            : ExcelReader::XLS;
+
+        Excel::import($import, $request->file('file'), null, $readerType);
 
         $import->collectResults();
 
@@ -232,39 +252,6 @@ class AnggaranController extends Controller
             'anggaran.*.minggu_3' => 'nullable|numeric|min:0',
             'anggaran.*.minggu_4' => 'nullable|numeric|min:0',
         ]);
-
-        if (Gate::denies('manage-anggaran')) {
-            foreach ($request->anggaran as $idDeskripsi => $weeks) {
-                $existingBudget = Budget::query()
-                    ->where('id_deskripsi', $idDeskripsi)
-                    ->where('tahun', $request->tahun)
-                    ->where('bulan', $request->bulan)
-                    ->first();
-
-                if (! $existingBudget) {
-                    continue;
-                }
-
-                $submittedWeeks = [
-                    round((float) ($weeks['minggu_1'] ?? 0), 2),
-                    round((float) ($weeks['minggu_2'] ?? 0), 2),
-                    round((float) ($weeks['minggu_3'] ?? 0), 2),
-                    round((float) ($weeks['minggu_4'] ?? 0), 2),
-                ];
-                $savedWeeks = [
-                    round((float) $existingBudget->minggu_1, 2),
-                    round((float) $existingBudget->minggu_2, 2),
-                    round((float) $existingBudget->minggu_3, 2),
-                    round((float) $existingBudget->minggu_4, 2),
-                ];
-
-                if ($submittedWeeks !== $savedWeeks) {
-                    throw ValidationException::withMessages([
-                        'anggaran' => 'Staf hanya dapat menambahkan anggaran baru dan tidak dapat mengubah anggaran yang sudah tersimpan.',
-                    ]);
-                }
-            }
-        }
 
         $tahun = (int) $request->tahun;
         $bulan = (int) $request->bulan;
@@ -319,9 +306,23 @@ class AnggaranController extends Controller
 
                 $activityType = $anggaranTersimpan ? 'update' : 'create';
                 $verb = $anggaranTersimpan ? 'Memperbarui' : 'Menambahkan';
+                $periode = "bulan {$this->namaBulan($bulan)} {$tahun}";
+                $rincianBaru = $this->formatRincianMingguan([$m1, $m2, $m3, $m4]);
+                $rincianLama = $anggaranTersimpan
+                    ? $this->formatRincianMingguan([
+                        (float) $anggaranTersimpan->minggu_1,
+                        (float) $anggaranTersimpan->minggu_2,
+                        (float) $anggaranTersimpan->minggu_3,
+                        (float) $anggaranTersimpan->minggu_4,
+                    ])
+                    : null;
+                $detailPerubahan = $rincianLama
+                    ? " dari {$rincianLama} menjadi {$rincianBaru}"
+                    : " dengan rincian {$rincianBaru}";
                 ActivityLog::record(
                     $activityType,
-                    "{$verb} anggaran RAB untuk {$deskripsiNama->get($idDeskripsi)} sebesar Rp ".number_format($total, 0, ',', '.').'.'
+                    "{$verb} anggaran RAB {$periode} untuk {$deskripsiNama->get($idDeskripsi)}"
+                    ." sebesar Rp ".number_format($total, 0, ',', '.').$detailPerubahan.'.'
                 );
 
                 $anggaranTersimpan ? $jumlahDiperbarui++ : $jumlahTersimpan++;
@@ -357,6 +358,34 @@ class AnggaranController extends Controller
         }
 
         return round((float) $value, 2);
+    }
+
+    private function namaBulan(int $bulan): string
+    {
+        return [
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
+        ][$bulan] ?? (string) $bulan;
+    }
+
+    private function formatRincianMingguan(array $mingguan): string
+    {
+        $rincian = [];
+        foreach ($mingguan as $index => $nilai) {
+            $rincian[] = 'M'.($index + 1).' Rp'.number_format((float) $nilai, 0, ',', '.');
+        }
+
+        return implode(', ', $rincian);
     }
 
     public function storeDeskripsi(Request $request)

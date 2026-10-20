@@ -76,6 +76,17 @@
         opacity: 0.9;
     }
 
+    .period-lock-alert {
+        background-color: #FEF3C7;
+        color: #92400E;
+        padding: 12px 16px;
+        border: 1px solid #FBAA19;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
     /* CARD CONTAINER UTAMA */
     .coa-card {
         background: #FFFFFF;
@@ -356,10 +367,6 @@
 
     <!-- TABEL COA DINAMIS -->
     <div class="table-container">
-        @php
-            $showCoaActions = $coas->isNotEmpty()
-                && auth()->user()->canAny(['manage-coa', 'delete-coa']);
-        @endphp
         <table class="coa-table">
             <thead>
                 <tr>
@@ -394,16 +401,14 @@
                         <td style="text-align: center;">{{ $isHeader ? 'Header' : 'Detail' }}</td>
                         @if ($showCoaActions)
                         <td style="text-align: center;">
-                            @can('manage-coa')
+                            @if(auth()->user()->hasRole('Admin'))
                             <button type="button" class="btn-action-edit" onclick="openFormModal('edit', '{{ $coa->id_coa }}', '{{ $coa->kode_akun }}', '{{ $coa->nama_akun }}', '{{ $coa->id_ortu }}')">
                                 <i class="fa-regular fa-pen-to-square"></i>
                             </button>
-                            @endcan
-                            @can('delete-coa')
                             <button type="button" class="btn-action-delete" onclick="openDeleteModal('{{ route('coa.destroy', $coa->id_coa) }}')">
                                 <i class="fa-regular fa-trash-can"></i>
                             </button>
-                            @endcan
+                            @endif
                         </td>
                         @endif
                     </tr>

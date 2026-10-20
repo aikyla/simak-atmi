@@ -8,6 +8,7 @@
     .detail-title { font-size: 28px; font-weight: 800; color: #111827; }
     .detail-actions { display: flex; gap: 10px; }
     .detail-button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 0; border-radius: 9px; background: #074768; color: #FFF; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
+    .detail-button:not(.secondary) { background: #A32121; }
     .detail-button.secondary { background: #E5E7EB; color: #1F2937; }
     .detail-card { background: #FFF; border: 1px solid #D1D5DB; border-radius: 16px; padding: 26px; box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, .12); }
     .detail-period { color: #374151; font-size: 14px; line-height: 1.8; margin-bottom: 18px; }
@@ -15,9 +16,9 @@
     .table-container { overflow-x: auto; }
     .detail-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px; }
     .detail-table th, .detail-table td { border: 1.5px solid #000; padding: 10px 12px; }
-    .detail-table th { background: #F9FAFB; text-align: center; }
+    .detail-table th { background: #FBAA19; color: #111827; font-weight: 700; text-align: center; }
     .detail-table td.amount { text-align: right; white-space: nowrap; }
-    .detail-total { font-weight: 800; background: #EFEFEF; }
+    .detail-total { font-weight: 800; background: #FBAA19; color: #111827; }
     .detail-empty { text-align: center; color: #6B7280; padding: 28px !important; }
     @media print {
         @page { size: landscape; margin: 12mm; }
@@ -25,6 +26,14 @@
         .topbar, .sidebar, .hamburger-btn, .detail-actions { display: none !important; }
         .app-body, .main-content { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; }
         .detail-card { border: 0; box-shadow: none; padding: 0; }
+        .detail-table th,
+        .detail-total {
+            background-color: #FBAA19 !important;
+            color: #111827 !important;
+            font-weight: 700 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
     }
 </style>
 
@@ -69,7 +78,7 @@
                     @php($transaction = $row['transaction'])
                     <tr>
                         <td>{{ $transaction->tgl_transaksi->format('d/m/Y') }}</td>
-                        <td>#{{ $transaction->id_transaksi }}</td>
+                        <td>TRX-{{ str_pad((string) $transaction->id_transaksi, 6, '0', STR_PAD_LEFT) }}</td>
                         <td>{{ $transaction->budgetItem?->nama_deskripsi ?? '-' }}</td>
                         <td>{{ $transaction->deskripsi }}</td>
                         <td>{{ $transaction->sourceAccount?->kode_akun ?? '-' }} - {{ $transaction->sourceAccount?->nama_akun ?? ucfirst($transaction->sumber_dana) }}</td>

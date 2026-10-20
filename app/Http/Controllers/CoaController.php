@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\ChartOfAccount;
+use App\Models\PeriodLock;
 use App\Imports\CoaImport;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
@@ -40,7 +41,20 @@ class CoaController extends Controller
             ->orderBy('kode_akun', 'asc')
             ->get();
             
-        return view('coa.index', compact('coas', 'parentAccounts'));
+        $periodLocked = PeriodLock::query()
+            ->where('month', now()->month)
+            ->where('year', now()->year)
+            ->where('is_closed', true)
+            ->exists();
+        $showCoaActions = $coas->isNotEmpty()
+            && $request->user()->hasRole('Admin');
+
+        return view('coa.index', compact(
+            'coas',
+            'parentAccounts',
+            'periodLocked',
+            'showCoaActions'
+        ));
     }
 
     /**
@@ -89,6 +103,7 @@ class CoaController extends Controller
      */
     public function update(Request $request, int $id)
     {
+        abort_unless($request->user()?->hasRole('Admin'), 403);
         $coa = ChartOfAccount::findOrFail($id);
 
         $request->validate([
@@ -131,8 +146,9 @@ class CoaController extends Controller
     /**
      * Menghapus COA
      */
-    public function destroy(int $id)
+    public function destroy(Request $request, int $id)
     {
+        abort_unless($request->user()?->hasRole('Admin'), 403);
         $coa = ChartOfAccount::findOrFail($id);
 
         // Jangan hapus jika akun ini punya sub-akun (anak)
@@ -169,6 +185,9 @@ class CoaController extends Controller
         }
         if (count($import->errors) > 0) {
             $messages[] = count($import->errors) . ' baris gagal: ' . implode('; ', array_slice($import->errors, 0, 5));
+        }
+        if ($messages === []) {
+            $messages[] = '0 akun COA diproses. Pastikan file memiliki kolom Kode COA dan Nama Akun.';
         }
 
         ActivityLog::record(

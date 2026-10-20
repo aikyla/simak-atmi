@@ -285,6 +285,20 @@
     background: #FEE2E2; 
     border: 1px solid #FECACA; 
     }
+    .period-lock-alert {
+        background-color: #FEF3C7;
+        color: #92400E;
+        padding: 12px 16px;
+        border: 1px solid #FBAA19;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+    .period-date-input.period-locked {
+        border-color: #DC2626 !important;
+        box-shadow: 0 0 0 1px #DC2626;
+    }
 
     .success-alert { 
     color: #166534; 
@@ -322,6 +336,9 @@
 </style>
 
 @can('manage-transaksi')
+@php
+    $periodActionsDisabled = false;
+@endphp
 <div class="header-section">
     <h1 class="page-title">Input Transaksi</h1>
     <div class="btn-action-row">
@@ -329,10 +346,15 @@
             <button type="button" class="tab-btn active" id="tabSingleBtn" onclick="switchTab('single')">Single Input</button>
             <button type="button" class="tab-btn" id="tabBulkBtn" onclick="switchTab('bulk')">Bulk Input (Tabel)</button>
         </div>
-        <button type="button" class="btn-import-excel" onclick="openImportModal()">
+        <button type="button" class="btn-import-excel" onclick="openImportModal()" @disabled($periodActionsDisabled)>
             <i class="fa-solid fa-file-excel"></i> Import Excel
         </button>
     </div>
+</div>
+
+<div class="period-lock-alert" id="periodLockAlert" role="status" hidden>
+        <i class="fa-solid fa-lock"></i>
+        Periode bulan ini telah dikunci oleh Admin, data tidak dapat ditambah atau diubah.
 </div>
 
 @if(session('success'))
@@ -354,7 +376,7 @@
             <input type="hidden" name="input_mode" value="single">
             <div class="form-group-transaksi">
                 <label class="form-label-transaksi" for="singleDate">Tanggal transaksi</label>
-                <input type="date" class="input-gray" id="singleDate" name="transactions[0][transaction_date]" value="{{ old('transactions.0.transaction_date', date('Y-m-d')) }}" required>
+                <input type="date" class="input-gray period-date-input" id="singleDate" name="transactions[0][transaction_date]" value="{{ old('transactions.0.transaction_date', date('Y-m-d')) }}" max="{{ date('Y-m-d') }}" required>
             </div>
 
             <div class="form-group-transaksi">
@@ -410,7 +432,7 @@
                 <input type="text" class="input-gray" id="singleAmount" name="transactions[0][amount]" value="{{ old('transactions.0.amount') }}" placeholder="Rp 0" inputmode="numeric" required>
             </div>
 
-            <button type="submit" class="btn-simpan-transaksi">Simpan Transaksi</button>
+            <button type="submit" class="btn-simpan-transaksi period-submit-button">Simpan Transaksi</button>
         </form>
     </div>
 </div>
@@ -440,8 +462,8 @@
                 </table>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
-                <button type="button" class="btn-add-row" onclick="addNewRow()"><i class="fa-solid fa-plus"></i> Tambah Baris Transaksi</button>
-                <button type="submit" class="btn-simpan-transaksi" style="width:auto; padding:12px 36px; margin:0;">Simpan Semua Transaksi</button>
+                <button type="button" class="btn-add-row" onclick="addNewRow()" @disabled($periodActionsDisabled)><i class="fa-solid fa-plus"></i> Tambah Baris Transaksi</button>
+                <button type="submit" class="btn-simpan-transaksi period-submit-button" style="width:auto; padding:12px 36px; margin:0;">Simpan Semua Transaksi</button>
             </div>
         </form>
     </div>
@@ -450,7 +472,7 @@
 <template id="bulkRowTemplate">
     <tr>
         <td data-row-number style="text-align:center; font-weight:700;"></td>
-        <td><input type="date" class="input-table-cell" data-field="transaction_date" required></td>
+        <td><input type="date" class="input-table-cell period-date-input" data-field="transaction_date" max="{{ date('Y-m-d') }}" required></td>
         <td>
             <select class="input-table-cell" data-field="fund_type">
                 <option value="cash">Buku Kas</option>
@@ -494,7 +516,7 @@
             <input type="file" class="input-gray" name="file" accept=".xls,.xlsx,.csv" required>
             <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:24px;">
                 <button type="button" style="background:#E5E7EB; border:0; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer;" onclick="closeModal('importModal')">Batal</button>
-                <button type="submit" class="btn-import-excel">Validasi & Import</button>
+                <button type="submit" class="btn-import-excel" @disabled($periodActionsDisabled)>Validasi & Import</button>
             </div>
         </form>
     </div>
@@ -507,6 +529,58 @@
         counterpart: @json($counterpartAccounts->map(fn ($account) => ['id' => $account->id_coa, 'label' => $account->kode_akun.' - '.$account->nama_akun])->values()),
         budget: @json($budgetItems->map(fn ($item) => ['id' => $item->id_deskripsi, 'label' => $item->nama_deskripsi, 'category' => $item->kategori])->values())
     };
+
+    const periodLockAlert = document.getElementById('periodLockAlert');
+    const periodSubmitButtons = document.querySelectorAll('.period-submit-button');
+    const periodLockEndpoint = @json(route('transaksi.check-period-lock'));
+    const today = @json(date('Y-m-d'));
+
+    function setPeriodLockState(locked) {
+        periodLockAlert.hidden = !locked;
+        periodSubmitButtons.forEach(button => { button.disabled = locked; });
+    }
+
+    async function refreshPeriodLock() {
+        const bulkInputs = [...document.querySelectorAll('#bulkTableBody .period-date-input')];
+        const singleInput = document.getElementById('singleDate');
+        const dateInputs = [...bulkInputs, singleInput].filter(input => input && input.value && input.value <= today);
+        const periods = [...new Set(dateInputs.map(input => {
+            const [year, month] = input.value.split('-');
+            return `${month}-${year}`;
+        }))];
+
+        bulkInputs.forEach(input => input.classList.remove('period-locked'));
+        if (periods.length === 0) {
+            setPeriodLockState(false);
+            return;
+        }
+
+        try {
+            const results = await Promise.all(periods.map(async period => {
+                const [month, year] = period.split('-');
+                const response = await fetch(`${periodLockEndpoint}?month=${month}&year=${year}`, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!response.ok) throw new Error(`Pengecekan periode gagal (${response.status}).`);
+                return { period, result: await response.json() };
+            }));
+            const lockedPeriods = new Set(
+                results.filter(item => item.result.locked === true).map(item => item.period)
+            );
+            bulkInputs.forEach(input => {
+                const [year, month] = input.value.split('-');
+                if (lockedPeriods.has(`${month}-${year}`)) input.classList.add('period-locked');
+            });
+            setPeriodLockState(lockedPeriods.size > 0);
+        } catch (error) {
+            console.error('Pengecekan periode transaksi gagal:', error);
+            setPeriodLockState(false);
+        }
+    }
+
+    document.addEventListener('change', event => {
+        if (event.target.matches('.period-date-input')) refreshPeriodLock();
+    });
 
     function setDatalist(list, accounts) {
         list.replaceChildren();
@@ -620,7 +694,9 @@
         const budgetSelect = row.querySelector('[data-field="id_deskripsi"]');
         fundSelect.value = values.fund_type || 'cash';
         typeSelect.value = values.type || 'income';
-        row.querySelector('[data-field="transaction_date"]').value = values.transaction_date || '';
+        const dateInput = row.querySelector('[data-field="transaction_date"]');
+        dateInput.value = values.transaction_date || '';
+        dateInput.max = today;
         row.querySelector('[data-field="description"]').value = values.description || '';
         row.querySelector('[data-field="amount"]').value = values.amount || '';
         counterpartHidden.value = values.counterpart_coa_id || '';
@@ -683,6 +759,7 @@
     }
     if (oldMode === 'bulk') switchTab('bulk');
     if (oldMode === 'import') openImportModal();
+    refreshPeriodLock();
 </script>
 @else
 <div class="header-section">
