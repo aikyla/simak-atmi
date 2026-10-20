@@ -29,6 +29,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/coa', [CoaController::class, 'store'])->middleware('period.lock')->name('coa.store');
         Route::post('/coa/import', [CoaController::class, 'import'])->middleware('period.lock')->name('coa.import');
         Route::put('/coa/{coa}', [CoaController::class, 'update'])->middleware(['can:edit-coa', 'period.lock'])->name('coa.update');
+        Route::post('/coa/opening-balances', [CoaController::class, 'updateBulkBalances'])
+            ->middleware('can:edit-coa')
+            ->name('coa.opening-balances');
     });
     Route::delete('/coa/{coa}', [CoaController::class, 'destroy'])
         ->middleware(['can:edit-coa', 'period.lock'])

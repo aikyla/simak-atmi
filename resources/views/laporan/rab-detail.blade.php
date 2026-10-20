@@ -62,6 +62,7 @@
     </div>
 
     <div class="table-container">
+        <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;">
         <table class="detail-table">
             <thead>
                 <tr>
@@ -97,6 +98,7 @@
                 </tfoot>
             @endif
         </table>
+        </div>
     </div>
 </div>
 @endsection

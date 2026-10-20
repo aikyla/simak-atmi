@@ -456,6 +456,7 @@
                 </button>
                 @endcan
             </div>
+            <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;">
             <table class="anggaran-table">
                 <thead>
                     <tr>
@@ -478,6 +479,7 @@
                     
                     @forelse($cashInItems as $item)
                         @php
+                            $budgetId = $existingBudgets[$item->id_deskripsi]['id_budget'] ?? null;
                             $m1 = $existingBudgets[$item->id_deskripsi]['minggu_1'] ?? 0;
                             $m2 = $existingBudgets[$item->id_deskripsi]['minggu_2'] ?? 0;
                             $m3 = $existingBudgets[$item->id_deskripsi]['minggu_3'] ?? 0;
@@ -507,10 +509,10 @@
                                     data-kategori="{{ $item->kategori }}">
                                     <i class="fa-regular fa-pen-to-square"></i>
                                 </button>
-                                <button type="button" class="btn-row-up" title="Naikkan Urutan" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first || $periodActionsDisabled) disabled @endif>
+                                <button type="button" class="btn-row-up" title="Naikkan Urutan" data-id="{{ $budgetId }}" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first || $periodActionsDisabled || ! $budgetId) disabled @endif>
                                     <i class="fa-solid fa-arrow-up"></i>
                                 </button>
-                                <button type="button" class="btn-row-down" title="Turunkan Urutan" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last || $periodActionsDisabled) disabled @endif>
+                                <button type="button" class="btn-row-down" title="Turunkan Urutan" data-id="{{ $budgetId }}" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last || $periodActionsDisabled || ! $budgetId) disabled @endif>
                                     <i class="fa-solid fa-arrow-down"></i>
                                 </button>
                                 @endcan
@@ -545,6 +547,7 @@
 
                     @forelse($cashOutItems as $item)
                         @php
+                            $budgetId = $existingBudgets[$item->id_deskripsi]['id_budget'] ?? null;
                             $m1 = $existingBudgets[$item->id_deskripsi]['minggu_1'] ?? 0;
                             $m2 = $existingBudgets[$item->id_deskripsi]['minggu_2'] ?? 0;
                             $m3 = $existingBudgets[$item->id_deskripsi]['minggu_3'] ?? 0;
@@ -574,10 +577,10 @@
                                     data-kategori="{{ $item->kategori }}">
                                     <i class="fa-regular fa-pen-to-square"></i>
                                 </button>
-                                <button type="button" class="btn-row-up" title="Naikkan Urutan" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first || $periodActionsDisabled) disabled @endif>
+                                <button type="button" class="btn-row-up" title="Naikkan Urutan" data-id="{{ $budgetId }}" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first || $periodActionsDisabled || ! $budgetId) disabled @endif>
                                     <i class="fa-solid fa-arrow-up"></i>
                                 </button>
-                                <button type="button" class="btn-row-down" title="Turunkan Urutan" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last || $periodActionsDisabled) disabled @endif>
+                                <button type="button" class="btn-row-down" title="Turunkan Urutan" data-id="{{ $budgetId }}" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last || $periodActionsDisabled || ! $budgetId) disabled @endif>
                                     <i class="fa-solid fa-arrow-down"></i>
                                 </button>
                                 @endcan
@@ -615,6 +618,7 @@
                     </tr>
                 </tbody>
             </table>
+            </div>
         </div>
 
         <div style="display: flex; justify-content: flex-end;">
@@ -661,6 +665,8 @@
         <form action="{{ route('anggaran.storeDeskripsi') }}" method="POST" id="formDeskripsi">
             @csrf
             <input type="hidden" name="_method" id="deskripsiMethod" value="POST">
+            <input type="hidden" name="month" value="{{ $bulan }}">
+            <input type="hidden" name="year" value="{{ $tahun }}">
             <input type="hidden" name="tahun" value="{{ $tahun }}">
             <input type="hidden" name="bulan" value="{{ $bulan }}">
 

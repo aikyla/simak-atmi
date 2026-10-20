@@ -272,6 +272,7 @@
     </div>
 
     <div class="table-container">
+        <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;">
         <table class="laporan-table">
             <thead>
                 <tr>
@@ -341,6 +342,7 @@
                 @endforeach
             </tbody>
         </table>
+        </div>
     </div>
     <p class="pagination-summary">
         Menampilkan {{ $rows->firstItem() ?? 0 }}–{{ $rows->lastItem() ?? 0 }} dari {{ $rows->total() }} baris laporan

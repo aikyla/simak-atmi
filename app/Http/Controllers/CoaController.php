@@ -7,6 +7,7 @@ use App\Models\ChartOfAccount;
 use App\Models\PeriodLock;
 use App\Imports\CoaImport;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
 
 class CoaController extends Controller
@@ -62,10 +63,14 @@ class CoaController extends Controller
      */
     public function store(Request $request)
     {
+        $request->merge([
+            'opening_balance' => $this->normalizeOpeningBalance($request->input('opening_balance')),
+        ]);
         $request->validate([
             'kode_akun' => 'required|unique:coa,kode_akun',
             'nama_akun' => 'required|string|max:255',
             'id_ortu'   => 'nullable|exists:coa,id_coa',
+            'opening_balance' => 'nullable|numeric',
         ]);
 
         // Otomatisasi Tipe Akun & Saldo Normal dari digit pertama kode COA
@@ -91,6 +96,9 @@ class CoaController extends Controller
             'id_ortu'        => $request->id_ortu,
             'tipe_akun'      => $tipeAkun,
             'normal_balance' => $normalBalance,
+            'opening_balance' => $request->filled('id_ortu')
+                ? (float) $request->input('opening_balance')
+                : 0,
         ]);
 
         ActivityLog::record('create', "Menambahkan akun COA {$coa->nama_akun} dengan kode {$coa->kode_akun}.");
@@ -106,10 +114,14 @@ class CoaController extends Controller
         abort_unless($request->user()?->hasRole('Admin'), 403);
         $coa = ChartOfAccount::findOrFail($id);
 
+        $request->merge([
+            'opening_balance' => $this->normalizeOpeningBalance($request->input('opening_balance')),
+        ]);
         $request->validate([
             'kode_akun' => 'required|unique:coa,kode_akun,' . $id . ',id_coa',
             'nama_akun' => 'required|string|max:255',
             'id_ortu'   => 'nullable|exists:coa,id_coa',
+            'opening_balance' => 'nullable|numeric',
         ]);
 
         $firstDigit = substr(trim($request->kode_akun), 0, 1);
@@ -133,6 +145,9 @@ class CoaController extends Controller
             'id_ortu'        => $request->id_ortu,
             'tipe_akun'      => $tipeAkun,
             'normal_balance' => $normalBalance,
+            'opening_balance' => $request->filled('id_ortu')
+                ? (float) $request->input('opening_balance')
+                : 0,
         ]);
 
         ActivityLog::record(
@@ -141,6 +156,102 @@ class CoaController extends Controller
         );
 
         return redirect()->route('coa.index')->with('success', 'Akun COA berhasil diperbarui!');
+    }
+
+    private function normalizeOpeningBalance(mixed $value): float
+    {
+        $value = trim((string) ($value ?? ''));
+        if ($value === '') {
+            return 0;
+        }
+
+        $value = preg_replace('/[^\d,.-]/', '', $value);
+        if (str_contains($value, ',')) {
+            $value = str_replace('.', '', $value);
+            $value = str_replace(',', '.', $value);
+        } else {
+            $value = str_replace('.', '', $value);
+        }
+
+        return (float) $value;
+    }
+
+    public function updateBulkBalances(Request $request)
+    {
+        abort_unless($request->user()?->hasRole('Admin'), 403);
+
+        $validated = $request->validate([
+            'saldo_awal' => ['nullable', 'array'],
+            'saldo_awal.*' => ['nullable', 'string'],
+        ]);
+
+        DB::transaction(function () use ($validated): void {
+            foreach ($validated['saldo_awal'] ?? [] as $coaId => $value) {
+                $coa = ChartOfAccount::query()
+                    ->whereKey((int) $coaId)
+                    ->whereNotNull('id_ortu')
+                    ->whereDoesntHave('children')
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $coa) {
+                    continue;
+                }
+
+                $coa->update([
+                    'opening_balance' => $this->normalizeOpeningBalance($value),
+                ]);
+            }
+
+            $this->recalculateHeaderBalances();
+        });
+
+        return redirect()->back()->with('success', 'Seluruh saldo awal akun detail berhasil disimpan.');
+    }
+
+    private function recalculateHeaderBalances(): void
+    {
+        $accounts = ChartOfAccount::query()
+            ->lockForUpdate()
+            ->get(['id_coa', 'id_ortu', 'opening_balance']);
+        $accountsById = $accounts->keyBy('id_coa');
+        $childrenByParent = $accounts->groupBy('id_ortu');
+        $calculating = [];
+
+        $calculateBalance = function (int $accountId) use (
+            &$calculateBalance,
+            $accountsById,
+            $childrenByParent,
+            &$calculating
+        ): float {
+            if (isset($calculating[$accountId])) {
+                return (float) ($accountsById->get($accountId)->opening_balance ?? 0);
+            }
+
+            $children = $childrenByParent->get($accountId, collect());
+            if ($children->isEmpty()) {
+                return (float) ($accountsById->get($accountId)->opening_balance ?? 0);
+            }
+
+            $calculating[$accountId] = true;
+            $total = 0.0;
+            foreach ($children as $child) {
+                $total += $calculateBalance((int) $child->id_coa);
+            }
+            unset($calculating[$accountId]);
+
+            ChartOfAccount::query()
+                ->whereKey($accountId)
+                ->update(['opening_balance' => $total]);
+
+            return $total;
+        };
+
+        foreach ($accounts as $account) {
+            if ($childrenByParent->has($account->id_coa)) {
+                $calculateBalance((int) $account->id_coa);
+            }
+        }
     }
 
     /**

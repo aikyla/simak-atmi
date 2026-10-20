@@ -442,7 +442,7 @@
         <form action="{{ route('transaksi.bulk') }}" method="POST" id="bulkForm">
             @csrf
             <input type="hidden" name="input_mode" value="bulk">
-            <div style="overflow-x:auto;">
+            <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;">
                 <table class="bulk-table">
                     <thead>
                         <tr>
@@ -531,55 +531,105 @@
     };
 
     const periodLockAlert = document.getElementById('periodLockAlert');
-    const periodSubmitButtons = document.querySelectorAll('.period-submit-button');
     const periodLockEndpoint = @json(route('transaksi.check-period-lock'));
     const today = @json(date('Y-m-d'));
+    const singleForm = document.querySelector('#viewSingleInput form');
+    const singleSubmitButton = singleForm.querySelector('.period-submit-button');
+    const bulkSubmitButton = document.querySelector('#bulkForm .period-submit-button');
+    let singlePeriodLocked = false;
+    let bulkPeriodLocked = false;
 
-    function setPeriodLockState(locked) {
-        periodLockAlert.hidden = !locked;
-        periodSubmitButtons.forEach(button => { button.disabled = locked; });
+    function updatePeriodLockAlert() {
+        periodLockAlert.hidden = !(singlePeriodLocked || bulkPeriodLocked);
     }
 
-    async function refreshPeriodLock() {
-        const bulkInputs = [...document.querySelectorAll('#bulkTableBody .period-date-input')];
-        const singleInput = document.getElementById('singleDate');
-        const dateInputs = [...bulkInputs, singleInput].filter(input => input && input.value && input.value <= today);
-        const periods = [...new Set(dateInputs.map(input => {
-            const [year, month] = input.value.split('-');
-            return `${month}-${year}`;
-        }))];
+    function periodFromInput(input) {
+        if (!input?.value) return null;
+        const date = new Date(`${input.value}T00:00:00`);
+        if (Number.isNaN(date.getTime()) || date > new Date(`${today}T23:59:59`)) return null;
+        return {
+            month: date.getMonth() + 1,
+            year: date.getFullYear(),
+            key: `${date.getFullYear()}-${date.getMonth() + 1}`,
+        };
+    }
 
-        bulkInputs.forEach(input => input.classList.remove('period-locked'));
-        if (periods.length === 0) {
-            setPeriodLockState(false);
+    async function isPeriodLocked(period) {
+        const response = await fetch(
+            `${periodLockEndpoint}?month=${period.month}&year=${period.year}`,
+            { headers: { 'Accept': 'application/json' } }
+        );
+        if (!response.ok) throw new Error(`Pengecekan periode gagal (${response.status}).`);
+        const result = await response.json();
+        return result.locked === true;
+    }
+
+    function setSingleFormDisabled(disabled) {
+        singleForm.querySelectorAll('input, select, textarea, button').forEach(element => {
+            if (element !== document.getElementById('singleDate')) element.disabled = disabled;
+        });
+        singleSubmitButton.disabled = disabled;
+    }
+
+    async function checkSingleLock() {
+        const period = periodFromInput(document.getElementById('singleDate'));
+        if (!period) {
+            singlePeriodLocked = false;
+            setSingleFormDisabled(false);
+            updatePeriodLockAlert();
             return;
         }
 
         try {
-            const results = await Promise.all(periods.map(async period => {
-                const [month, year] = period.split('-');
-                const response = await fetch(`${periodLockEndpoint}?month=${month}&year=${year}`, {
-                    headers: { 'Accept': 'application/json' }
-                });
-                if (!response.ok) throw new Error(`Pengecekan periode gagal (${response.status}).`);
-                return { period, result: await response.json() };
-            }));
-            const lockedPeriods = new Set(
-                results.filter(item => item.result.locked === true).map(item => item.period)
-            );
-            bulkInputs.forEach(input => {
-                const [year, month] = input.value.split('-');
-                if (lockedPeriods.has(`${month}-${year}`)) input.classList.add('period-locked');
-            });
-            setPeriodLockState(lockedPeriods.size > 0);
+            singlePeriodLocked = await isPeriodLocked(period);
         } catch (error) {
-            console.error('Pengecekan periode transaksi gagal:', error);
-            setPeriodLockState(false);
+            console.error('Pengecekan periode Single gagal:', error);
+            singlePeriodLocked = false;
         }
+        setSingleFormDisabled(singlePeriodLocked);
+        updatePeriodLockAlert();
+    }
+
+    async function checkBulkLock() {
+        const dateInputs = [...document.querySelectorAll('#bulkTableBody .period-date-input')];
+        const periods = [...new Map(
+            dateInputs.map(input => periodFromInput(input))
+                .filter(Boolean)
+                .map(period => [period.key, period])
+        ).values()];
+        const lockedPeriods = new Set();
+
+        dateInputs.forEach(input => input.classList.remove('period-locked'));
+        try {
+            const results = await Promise.all(periods.map(async period => ({
+                period,
+                locked: await isPeriodLocked(period),
+            })));
+            results.filter(result => result.locked).forEach(result => lockedPeriods.add(result.period.key));
+        } catch (error) {
+            console.error('Pengecekan periode Bulk gagal:', error);
+            bulkPeriodLocked = false;
+            bulkSubmitButton.disabled = false;
+            updatePeriodLockAlert();
+            return;
+        }
+
+        dateInputs.forEach(input => {
+            const period = periodFromInput(input);
+            if (period && lockedPeriods.has(period.key)) input.classList.add('period-locked');
+        });
+        bulkPeriodLocked = lockedPeriods.size > 0;
+        bulkSubmitButton.disabled = bulkPeriodLocked;
+        updatePeriodLockAlert();
     }
 
     document.addEventListener('change', event => {
-        if (event.target.matches('.period-date-input')) refreshPeriodLock();
+        if (event.target.id === 'singleDate') checkSingleLock();
+        if (event.target.matches('#bulkTableBody .period-date-input')) checkBulkLock();
+    });
+    document.addEventListener('input', event => {
+        if (event.target.id === 'singleDate') checkSingleLock();
+        if (event.target.matches('#bulkTableBody .period-date-input')) checkBulkLock();
     });
 
     function setDatalist(list, accounts) {
@@ -759,7 +809,10 @@
     }
     if (oldMode === 'bulk') switchTab('bulk');
     if (oldMode === 'import') openImportModal();
-    refreshPeriodLock();
+    window.addEventListener('load', () => {
+        checkSingleLock();
+        checkBulkLock();
+    });
 </script>
 @else
 <div class="header-section">

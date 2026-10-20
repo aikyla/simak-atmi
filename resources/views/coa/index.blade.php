@@ -328,6 +328,11 @@
             <i class="fa-solid fa-circle-plus"></i> Tambah COA Baru
         </button>
         @endcan
+        @can('edit-coa')
+        <button type="submit" form="bulk-saldo-form" class="btn-add-coa" style="background-color: #09354C; border: none; border-radius: 8px; padding: 10px 16px;">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Semua Saldo Awal
+        </button>
+        @endcan
     </div>
 </div>
 
@@ -367,16 +372,22 @@
 
     <!-- TABEL COA DINAMIS -->
     <div class="table-container">
+        @can('edit-coa')
+        <form id="bulk-saldo-form" method="POST" action="{{ route('coa.opening-balances') }}">
+            @csrf
+        @endcan
+        <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;">
         <table class="coa-table">
             <thead>
                 <tr>
                     <th style="width: 160px;">Kode Akun</th>
                     <th>Nama Akun</th>
+                    <th style="width: 150px;">Saldo Awal</th>
                     <th style="width: 140px;">Tipe Akun</th>
                     <th style="width: 140px;">Target Laporan</th>
                     <th style="width: 100px;">Sifat</th>
                     @if ($showCoaActions)
-                    <th style="width: 100px;">Aksi</th>
+                    <th style="width: 100px; min-width: 120px; white-space: nowrap;">Aksi</th>
                     @endif
                 </tr>
             </thead>
@@ -396,13 +407,25 @@
                         <td style="{{ $fontWeight }} {{ $paddingLeft }}">
                             @if(!$isHeader) ↳ @endif {{ $coa->nama_akun }}
                         </td>
+                        <td style="text-align: right;">
+                            @if($isHeader)
+                                Rp{{ number_format((float) $coa->opening_balance, 2, ',', '.') }}
+                            @else
+                                <input type="text"
+                                    name="saldo_awal[{{ $coa->id_coa }}]"
+                                    value="{{ number_format((float) $coa->opening_balance, 0, ',', '.') }}"
+                                    class="form-control form-control-sm rupiah-bulk-input"
+                                    style="max-width: 150px; margin: 0 auto; text-align: center; border: 1px solid #D1D5DB;"
+                                    inputmode="numeric">
+                            @endif
+                        </td>
                         <td style="text-align: center;">{{ $coa->tipe_akun }}</td>
                         <td style="text-align: center;">{{ $targetLaporan }}</td>
                         <td style="text-align: center;">{{ $isHeader ? 'Header' : 'Detail' }}</td>
                         @if ($showCoaActions)
-                        <td style="text-align: center;">
+                        <td style="text-align: center; min-width: 120px; white-space: nowrap;">
                             @if(auth()->user()->hasRole('Admin'))
-                            <button type="button" class="btn-action-edit" onclick="openFormModal('edit', '{{ $coa->id_coa }}', '{{ $coa->kode_akun }}', '{{ $coa->nama_akun }}', '{{ $coa->id_ortu }}')">
+                            <button type="button" class="btn-action-edit" onclick="openFormModal('edit', '{{ $coa->id_coa }}', '{{ $coa->kode_akun }}', '{{ $coa->nama_akun }}', '{{ $coa->id_ortu }}', '{{ $coa->opening_balance }}')">
                                 <i class="fa-regular fa-pen-to-square"></i>
                             </button>
                             <button type="button" class="btn-action-delete" onclick="openDeleteModal('{{ route('coa.destroy', $coa->id_coa) }}')">
@@ -414,11 +437,15 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="{{ $showCoaActions ? 6 : 5 }}" style="text-align: center; padding: 20px;">Data Chart of Accounts tidak ditemukan.</td>
+                        <td colspan="{{ $showCoaActions ? 7 : 6 }}" style="text-align: center; padding: 20px;">Data Chart of Accounts tidak ditemukan.</td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
+        </div>
+        @can('edit-coa')
+        </form>
+        @endcan
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; font-size: 13px; color: #6B7280;">
             <div>
                 Menampilkan <b>{{ $coas->firstItem() ?? 0 }}</b> sampai <b>{{ $coas->lastItem() ?? 0 }}</b> dari <b>{{ $coas->total() }}</b> akun
@@ -457,6 +484,11 @@
             <div class="form-group">
                 <label>Nama Akun</label>
                 <input type="text" name="nama_akun" id="inputNamaAkun" class="form-control" required placeholder="Masukkan nama akun">
+            </div>
+
+            <div class="form-group">
+                <label>Saldo Awal</label>
+                <input type="text" name="opening_balance" id="inputOpeningBalance" class="form-control" inputmode="numeric" value="0" placeholder="0">
             </div>
 
             <div class="form-group">
@@ -529,7 +561,7 @@
         document.getElementById('filterPopup').classList.remove('active');
     }
 
-    function openFormModal(mode, id = '', kode = '', nama = '', idOrtu = '') {
+    function openFormModal(mode, id = '', kode = '', nama = '', idOrtu = '', openingBalance = '0') {
         const title = document.getElementById('formModalTitle');
         const form = document.getElementById('coaForm');
         const methodInput = document.getElementById('formMethod');
@@ -543,6 +575,7 @@
             methodInput.value = 'PUT';
             document.getElementById('inputKodeAkun').value = kode;
             document.getElementById('inputNamaAkun').value = nama;
+            document.getElementById('inputOpeningBalance').value = openingBalance || '0';
             selectOrtu.value = idOrtu || '';
 
             const currentOpt = selectOrtu.querySelector(`option[value="${id}"]`);
@@ -553,10 +586,77 @@
             methodInput.value = 'POST';
             document.getElementById('inputKodeAkun').value = '';
             document.getElementById('inputNamaAkun').value = '';
+            document.getElementById('inputOpeningBalance').value = '0';
             selectOrtu.value = '';
+        }
+        updateOpeningBalanceState();
+        const openingBalanceInput = document.getElementById('inputOpeningBalance');
+        if (!openingBalanceInput.disabled) {
+            openingBalanceInput.value = Number(openingBalanceInput.value || 0).toLocaleString('id-ID');
         }
         document.getElementById('formModal').classList.add('active');
     }
+
+    function updateOpeningBalanceState() {
+        const openingBalance = document.getElementById('inputOpeningBalance');
+        const isHeader = document.getElementById('selectIdOrtu').value === '';
+        openingBalance.disabled = isHeader;
+        openingBalance.readOnly = isHeader;
+        if (isHeader) {
+            openingBalance.value = '0';
+        }
+    }
+
+    function formatOpeningBalance(input) {
+        const digits = input.value.replace(/\D/g, '');
+        input.value = digits ? Number(digits).toLocaleString('id-ID') : '0';
+    }
+
+    document.getElementById('selectIdOrtu').addEventListener('change', updateOpeningBalanceState);
+    document.getElementById('inputOpeningBalance').addEventListener('input', function () {
+        if (!this.disabled) {
+            formatOpeningBalance(this);
+        }
+    });
+    document.getElementById('coaForm').addEventListener('submit', function () {
+        const openingBalance = document.getElementById('inputOpeningBalance');
+        openingBalance.disabled = false;
+        openingBalance.value = openingBalance.value.replace(/\./g, '').replace(',', '.') || '0';
+    });
+
+    document.querySelectorAll('.rupiah-bulk-input').forEach(function (input) {
+        input.addEventListener('input', function () {
+            const digits = this.value.replace(/\D/g, '');
+            this.value = digits ? Number(digits).toLocaleString('id-ID') : '0';
+        });
+    });
+
+    document.querySelectorAll('.rupiah-bulk-input').forEach(function (input) {
+        input.addEventListener('keydown', function (event) {
+            if (!['ArrowUp', 'ArrowDown', 'Enter'].includes(event.key)) {
+                return;
+            }
+
+            const inputs = Array.from(document.querySelectorAll('.rupiah-bulk-input'));
+            const currentIndex = inputs.indexOf(event.currentTarget);
+            const direction = event.key === 'ArrowUp' ? -1 : 1;
+            const nextIndex = currentIndex + direction;
+
+            if (currentIndex === -1 || nextIndex < 0 || nextIndex >= inputs.length) {
+                return;
+            }
+
+            event.preventDefault();
+            inputs[nextIndex].focus();
+            inputs[nextIndex].select();
+        });
+    });
+
+    document.getElementById('bulk-saldo-form')?.addEventListener('submit', function () {
+        this.querySelectorAll('.rupiah-bulk-input').forEach(function (input) {
+            input.value = input.value.replace(/\./g, '').replace(',', '.') || '0';
+        });
+    });
 
     function openImportModal() {
         document.getElementById('importModal').classList.add('active');

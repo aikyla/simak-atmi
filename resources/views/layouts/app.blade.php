@@ -224,7 +224,7 @@
             min-width: 0;
             height: calc(100vh - 65px);
             overflow-y: auto;
-            overflow-x: auto;
+            overflow-x: hidden;
         }
 
         /* STATE COLLAPSED */

@@ -355,6 +355,9 @@ class BukuKasController extends Controller
         $openingBalance = $normalBalance === 'CREDIT'
             ? $openingMovement['credit'] - $openingMovement['debit']
             : $openingMovement['debit'] - $openingMovement['credit'];
+        $openingBalance += (float) ChartOfAccount::query()
+            ->whereIn('id_coa', $accountIds)
+            ->sum('opening_balance');
         $periodMovement = $this->movement($accountIds, $startDate, $endDate, $ledgerCoaId);
         $totalIncome = $periodMovement['debit'];
         $totalExpense = $periodMovement['credit'];

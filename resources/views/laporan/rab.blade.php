@@ -124,6 +124,7 @@
     <p class="report-period"><strong>Periode laporan:</strong> {{ $monthName }} {{ $tahun }}</p>
 
     <div class="table-container">
+        <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;">
         <table class="rab-table">
             <thead>
                 <tr>
@@ -236,6 +237,7 @@
                 </tr>
             </tbody>
         </table>
+        </div>
     </div>
     <p class="table-note">Batas minggu: tanggal 1-9, 10-16, 17-23, dan 24 sampai akhir bulan. Saldo akhir adalah saldo berjalan dari penerimaan dikurangi pengeluaran pada periode laporan.</p>
 </div>
