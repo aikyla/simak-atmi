@@ -350,9 +350,10 @@
 
 <!-- HEADER PAGE & TOMBOL DUA FITUR -->
 @php
-    $showBudgetActions = ($cashInItems->isNotEmpty() || $cashOutItems->isNotEmpty())
-        && auth()->user()->canAny(['manage-anggaran', 'delete-anggaran']);
     $periodActionsDisabled = $periodLocked && auth()->user()->cannot('manage-period-lock');
+    $showBudgetActions = ($cashInItems->isNotEmpty() || $cashOutItems->isNotEmpty())
+        && auth()->user()->hasRole('Admin')
+        && ! $periodActionsDisabled;
 @endphp
 <div class="header-section">
     <h1 class="page-title">Input Anggaran</h1>

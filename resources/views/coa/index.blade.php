@@ -415,8 +415,9 @@
                                     name="saldo_awal[{{ $coa->id_coa }}]"
                                     value="{{ number_format((float) $coa->opening_balance, 0, ',', '.') }}"
                                     class="form-control form-control-sm rupiah-bulk-input"
-                                    style="max-width: 150px; margin: 0 auto; text-align: center; border: 1px solid #D1D5DB;"
-                                    inputmode="numeric">
+                                    style="max-width: 150px; margin: 0 auto; text-align: center; border: 1px solid #D1D5DB; @if(!auth()->user()->hasRole('Admin')) background-color: #F3F4F6; color: #6B7280; cursor: not-allowed; @endif"
+                                    inputmode="numeric"
+                                    @disabled(!auth()->user()->hasRole('Admin'))>
                             @endif
                         </td>
                         <td style="text-align: center;">{{ $coa->tipe_akun }}</td>

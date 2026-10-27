@@ -34,6 +34,9 @@
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
+        table { width: 100% !important; table-layout: fixed; font-size: 10px !important; }
+        th, td { word-wrap: break-word; overflow-wrap: anywhere; padding: 4px !important; }
+        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
 </style>
 

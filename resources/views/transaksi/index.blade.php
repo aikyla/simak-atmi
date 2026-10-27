@@ -411,6 +411,7 @@
                     <input type="hidden" id="singleCounterpartId" name="transactions[0][counterpart_coa_id]" value="{{ old('transactions.0.counterpart_coa_id') }}">
                     <i class="fa-solid fa-magnifying-glass icon-inside"></i>
                 </div>
+                <div id="singleCircularAccountError" class="field-error" hidden>Akun sumber dan akun lawan transaksi tidak boleh sama.</div>
                 @error('transactions.0.counterpart_coa_id')<div class="field-error">{{ $message }}</div>@enderror
             </div>
 
@@ -576,6 +577,7 @@
         if (!period) {
             singlePeriodLocked = false;
             setSingleFormDisabled(false);
+            validateSingleAccountPair();
             updatePeriodLockAlert();
             return;
         }
@@ -587,6 +589,7 @@
             singlePeriodLocked = false;
         }
         setSingleFormDisabled(singlePeriodLocked);
+        validateSingleAccountPair();
         updatePeriodLockAlert();
     }
 
@@ -626,10 +629,14 @@
     document.addEventListener('change', event => {
         if (event.target.id === 'singleDate') checkSingleLock();
         if (event.target.matches('#bulkTableBody .period-date-input')) checkBulkLock();
+        if (event.target.id === 'singleSourceAccount' || event.target.id === 'singleCounterpartSearch') validateSingleAccountPair();
+        if (event.target.matches('#bulkTableBody [data-field="source_coa_id"], #bulkTableBody [data-search="counterpart"]')) validateBulkAccountPairs();
     });
     document.addEventListener('input', event => {
         if (event.target.id === 'singleDate') checkSingleLock();
         if (event.target.matches('#bulkTableBody .period-date-input')) checkBulkLock();
+        if (event.target.id === 'singleCounterpartSearch') validateSingleAccountPair();
+        if (event.target.matches('#bulkTableBody [data-search="counterpart"]')) validateBulkAccountPairs();
     });
 
     function setDatalist(list, accounts) {
@@ -645,6 +652,11 @@
         const sync = () => {
             const match = getAccounts().find(account => account.label === input.value);
             hidden.value = match ? match.id : '';
+            if (input.id === 'singleCounterpartSearch') {
+                validateSingleAccountPair();
+            } else if (input.matches('[data-search="counterpart"]')) {
+                validateBulkAccountPairs();
+            }
         };
         input.addEventListener('input', () => { hidden.value = ''; });
         input.addEventListener('change', sync);
@@ -663,9 +675,32 @@
     }
 
     const singleSourceAccount = document.getElementById('singleSourceAccount');
+    const singleCounterpartId = document.getElementById('singleCounterpartId');
+    const singleCircularAccountError = document.getElementById('singleCircularAccountError');
     const singleBudget = document.getElementById('singleBudgetItem');
     const singleTypeInputs = document.querySelectorAll('input[name="transactions[0][type]"]');
     const fundInputs = document.querySelectorAll('input[name="transactions[0][fund_type]"]');
+
+    function validateSingleAccountPair() {
+        const sameAccount = singleSourceAccount.value !== ''
+            && singleSourceAccount.value === singleCounterpartId.value;
+        singleCircularAccountError.hidden = !sameAccount;
+        singleSubmitButton.disabled = sameAccount || singlePeriodLocked;
+        return !sameAccount;
+    }
+
+    function validateBulkAccountPairs() {
+        let hasCircularAccount = false;
+        document.querySelectorAll('#bulkTableBody tr').forEach(row => {
+            const source = row.querySelector('[data-field="source_coa_id"]')?.value || '';
+            const counterpart = row.querySelector('[data-field="counterpart_coa_id"]')?.value || '';
+            const invalid = source !== '' && source === counterpart;
+            row.classList.toggle('period-locked', invalid);
+            hasCircularAccount = hasCircularAccount || invalid;
+        });
+        bulkSubmitButton.disabled = hasCircularAccount || bulkPeriodLocked;
+        return !hasCircularAccount;
+    }
 
     function sourceAccountsFor(fundType) {
         return fundType === 'bank' ? transactionAccounts.bank : transactionAccounts.cashSource;
@@ -696,6 +731,11 @@
         document.getElementById('singleCounterpartOptions'),
         () => transactionAccounts.counterpart
     );
+    singleSourceAccount.addEventListener('change', validateSingleAccountPair);
+    singleCounterpartId.addEventListener('change', validateSingleAccountPair);
+    singleForm.addEventListener('submit', event => {
+        if (!validateSingleAccountPair()) event.preventDefault();
+    });
     singleTypeInputs.forEach(input => input.addEventListener('change', () => updateBudgetOptions(singleBudget, input.value)));
     updateBudgetOptions(singleBudget, document.querySelector('input[name="transactions[0][type]"]:checked').value);
     const oldSingleBudget = singleBudget.dataset.oldValue;

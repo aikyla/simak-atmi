@@ -444,6 +444,9 @@
 @if (session('success'))
     <div class="alert-success">{{ session('success') }}</div>
 @endif
+@if ($errors->has('error'))
+    <div class="alert-error">{{ $errors->first('error') }}</div>
+@endif
 
 <div class="action-export-row">
     <button class="btn-cetak-pdf" type="button" onclick="window.print()">
@@ -557,26 +560,32 @@
                         <td style="text-align: right; font-weight: 700;" class="{{ $transaction->balance < 0 ? 'text-red-600' : '' }}">{{ $formatSaldo($transaction->balance) }}</td>
                         @if ($showTransactionActions)
                             <td class="no-print" style="text-align: center; white-space: nowrap;">
-                                <button type="button" class="btn-ledger-action btn-ledger-edit" title="Edit transaksi"
-                                    onclick="openTransactionModal(this)"
-                                    data-url="{{ route('buku-kas.transactions.update', $transaction->transactionId) }}"
-                                    data-date="{{ $transaction->transactionDate }}"
-                                    data-description="{{ $transaction->description }}"
-                                    data-amount="{{ $transaction->amount }}">
-                                    <i class="fa-regular fa-pen-to-square"></i>
-                                </button>
-                                <form action="{{ route('buku-kas.transactions.destroy', $transaction->transactionId) }}" method="POST" style="display:inline" class="delete-transaction-form">
-                                    @csrf
-                                    @method('DELETE')
-                                    <input type="hidden" name="account" value="{{ $accountKey }}">
-                                    <input type="hidden" name="month" value="{{ $month }}">
-                                    <input type="hidden" name="year" value="{{ $year }}">
-                                    <input type="hidden" name="q" value="{{ $search }}">
-                                    <button type="button" class="btn-ledger-action btn-ledger-delete" title="Hapus transaksi"
-                                        onclick="openDeleteConfirm(this)" data-reference="{{ $transaction->reference }}">
-                                        <i class="fa-regular fa-trash-can"></i>
+                                @if ($transaction->transactionId !== null)
+                                    <button type="button" class="btn-ledger-action btn-ledger-edit" title="Edit transaksi"
+                                        onclick="openTransactionModal(this)"
+                                        data-url="{{ route('buku-kas.transactions.update', $transaction->transactionId) }}"
+                                        data-date="{{ $transaction->transactionDate }}"
+                                        data-description="{{ $transaction->description }}"
+                                        data-amount="{{ $transaction->amount }}"
+                                        data-type="{{ $transaction->type }}"
+                                        data-coa-id="{{ $transaction->coaId }}">
+                                        <i class="fa-regular fa-pen-to-square"></i>
                                     </button>
-                                </form>
+                                    <form action="{{ route('buku-kas.transactions.destroy', $transaction->transactionId) }}" method="POST" style="display:inline" class="delete-transaction-form">
+                                        @csrf
+                                        @method('DELETE')
+                                        <input type="hidden" name="account" value="{{ $accountKey }}">
+                                        <input type="hidden" name="month" value="{{ $month }}">
+                                        <input type="hidden" name="year" value="{{ $year }}">
+                                        <input type="hidden" name="q" value="{{ $search }}">
+                                        <button type="button" class="btn-ledger-action btn-ledger-delete" title="Hapus transaksi"
+                                            onclick="openDeleteConfirm(this)" data-reference="{{ $transaction->reference }}">
+                                            <i class="fa-regular fa-trash-can"></i>
+                                        </button>
+                                    </form>
+                                @else
+                                    -
+                                @endif
                             </td>
                         @endif
                     </tr>
@@ -629,15 +638,21 @@
                 <input type="hidden" name="month" value="{{ $month }}">
                 <input type="hidden" name="year" value="{{ $year }}">
                 <input type="hidden" name="q" value="{{ $search }}">
+                <input type="hidden" name="type" id="editTransactionType">
+                <input type="hidden" name="coa_id" id="editTransactionCoaId">
                 <label for="editTransactionDate">Tanggal</label>
                 <input id="editTransactionDate" type="date" name="transaction_date" required>
                 <label for="editTransactionDescription">Deskripsi</label>
                 <input id="editTransactionDescription" type="text" name="description" maxlength="2000" required>
                 <label for="editTransactionAmount">Nominal (Rp)</label>
-                <input id="editTransactionAmount" type="number" name="amount" min="1" max="9999999999999" step="1" required>
-                <div style="display:flex; justify-content:flex-end; gap:8px;">
-                    <button type="button" class="btn-ledger-action" style="background:#E5E7EB; color:#374151;" onclick="closeTransactionModal()">Batal</button>
-                    <button type="submit" class="btn-ledger-action btn-ledger-edit">Simpan</button>
+                <input id="editTransactionAmount" type="text" name="amount" class="form-control" inputmode="numeric" autocomplete="off" required>
+                <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; width: 100%;">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" onclick="closeTransactionModal()" style="background-color: #E2E8F0; color: #4A5568; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer;">
+                        Batal
+                    </button>
+                    <button type="submit" class="btn btn-primary" style="background-color: #074768; color: #FFFFFF; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer;">
+                        Simpan
+                    </button>
                 </div>
             </form>
         </div>
@@ -662,14 +677,32 @@
         </div>
     </div>
     <script>
+        function formatRupiahInput(input) {
+            const digits = input.value.replace(/\D/g, '');
+            input.value = digits ? Number(digits).toLocaleString('id-ID') : '';
+        }
+
         function openTransactionModal(button) {
             const form = document.getElementById('editTransactionForm');
             form.action = button.dataset.url;
             document.getElementById('editTransactionDate').value = button.dataset.date;
             document.getElementById('editTransactionDescription').value = button.dataset.description;
-            document.getElementById('editTransactionAmount').value = button.dataset.amount;
+            const amountInput = document.getElementById('editTransactionAmount');
+            amountInput.value = button.dataset.amount || '';
+            formatRupiahInput(amountInput);
+            document.getElementById('editTransactionType').value = button.dataset.type;
+            document.getElementById('editTransactionCoaId').value = button.dataset.coaId;
             document.getElementById('editTransactionModal').classList.add('active');
         }
+
+        document.getElementById('editTransactionAmount').addEventListener('input', function () {
+            formatRupiahInput(this);
+        });
+
+        document.getElementById('editTransactionForm').addEventListener('submit', function () {
+            const amountInput = document.getElementById('editTransactionAmount');
+            amountInput.value = amountInput.value.replace(/\./g, '').replace(',', '.') || '0';
+        });
 
         function closeTransactionModal() {
             document.getElementById('editTransactionModal').classList.remove('active');

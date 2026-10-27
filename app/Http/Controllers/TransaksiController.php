@@ -331,6 +331,18 @@ class TransaksiController extends Controller
                     $validator->errors()->add("transactions.{$index}.source_coa_id", 'Akun sumber tidak sesuai dengan kategori kas/bank yang dipilih.');
                 }
 
+                $counterpartValue = $row['counterpart_coa_id'] ?? null;
+                if (
+                    $sourceId !== ''
+                    && is_scalar($counterpartValue)
+                    && $sourceId === (string) $counterpartValue
+                ) {
+                    $validator->errors()->add(
+                        "transactions.{$index}.counterpart_coa_id",
+                        'Akun sumber dan akun lawan transaksi tidak boleh sama.'
+                    );
+                }
+
                 $budgetId = $row['id_deskripsi'] ?? null;
                 if ($budgetId && isset($row['type'])) {
                     $budget = MasterDeskripsi::find($budgetId);

@@ -87,16 +87,17 @@ class NeracaController extends Controller
                 }
             })
             ->orderBy('kode_akun')
-            ->get(['id_coa', 'kode_akun', 'nama_akun', 'id_ortu', 'normal_balance']);
+            ->get(['id_coa', 'kode_akun', 'nama_akun', 'id_ortu', 'normal_balance', 'opening_balance']);
+        $accountBalances = $this->buildAccountBalances($accounts, $balances);
 
         $assetAccounts = $accounts->filter(fn (ChartOfAccount $account) => str_starts_with($account->kode_akun, '1'))->values();
         $liabilityAccounts = $accounts->filter(fn (ChartOfAccount $account) => str_starts_with($account->kode_akun, '2'))->values();
         $equityAccounts = $accounts->filter(fn (ChartOfAccount $account) => str_starts_with($account->kode_akun, '3'))->values();
 
         $totals = [
-            'assets' => $this->totalBalance($assetAccounts, $balances),
-            'liabilities' => $this->totalBalance($liabilityAccounts, $balances),
-            'posted_equities' => $this->totalBalance($equityAccounts, $balances),
+            'assets' => $this->totalBalance($assetAccounts, $accountBalances),
+            'liabilities' => $this->totalBalance($liabilityAccounts, $accountBalances),
+            'posted_equities' => $this->totalBalance($equityAccounts, $accountBalances),
             'current_earnings' => $this->currentYearEarnings($accounts, $year, $endDate),
         ];
         $totals['equities'] = round($totals['posted_equities'] + $totals['current_earnings'], 2);
@@ -107,13 +108,13 @@ class NeracaController extends Controller
         $rows = [
             ['label' => 'ASET (ASSETS)', 'amount' => null, 'type' => 'section', 'depth' => 0],
         ];
-        $rows = array_merge($rows, $this->accountRows($assetAccounts, $balances));
+        $rows = array_merge($rows, $this->accountRows($assetAccounts, $accountBalances));
         $rows[] = ['label' => 'TOTAL ASET (TOTAL ASSETS)', 'amount' => $totals['assets'], 'type' => 'total', 'depth' => 0];
         $rows[] = ['label' => 'LIABILITAS (LIABILITIES)', 'amount' => null, 'type' => 'section', 'depth' => 0];
-        $rows = array_merge($rows, $this->accountRows($liabilityAccounts, $balances));
+        $rows = array_merge($rows, $this->accountRows($liabilityAccounts, $accountBalances));
         $rows[] = ['label' => 'TOTAL LIABILITAS (TOTAL LIABILITIES)', 'amount' => $totals['liabilities'], 'type' => 'total', 'depth' => 0];
         $rows[] = ['label' => 'EKUITAS (EQUITIES)', 'amount' => null, 'type' => 'section', 'depth' => 0];
-        $rows = array_merge($rows, $this->accountRows($equityAccounts, $balances));
+        $rows = array_merge($rows, $this->accountRows($equityAccounts, $accountBalances));
         $rows[] = ['label' => 'Laba / (Rugi) Periode Berjalan', 'amount' => $totals['current_earnings'], 'type' => 'detail', 'depth' => 1];
         $rows[] = ['label' => 'TOTAL EKUITAS (TOTAL EQUITIES)', 'amount' => $totals['equities'], 'type' => 'total', 'depth' => 0];
         $rows[] = ['label' => 'TOTAL LIABILITAS DAN EKUITAS', 'amount' => $totals['liabilities_and_equities'], 'type' => 'final', 'depth' => 0];
@@ -160,7 +161,9 @@ class NeracaController extends Controller
 
     private function totalBalance(Collection $accounts, Collection $balances): float
     {
-        return round($accounts->sum(fn (ChartOfAccount $account) => $this->accountBalance($account, $balances)), 2);
+        return round($accounts
+            ->filter(fn (ChartOfAccount $account) => ! $this->hasChildren($account, $accounts))
+            ->sum(fn (ChartOfAccount $account) => (float) ($balances->get($account->id_coa) ?? 0)), 2);
     }
 
     private function accountRows(Collection $accounts, Collection $balances): array
@@ -169,7 +172,7 @@ class NeracaController extends Controller
         $rows = [];
         $append = function (ChartOfAccount $account, int $depth) use (&$append, &$rows, $accountsByParent, $balances): void {
             $children = $accountsByParent->get($account->id_coa, collect());
-            $amount = $this->accountBalance($account, $balances);
+            $amount = (float) ($balances->get($account->id_coa) ?? 0);
             $rows[] = [
                 'label' => $account->nama_akun,
                 'amount' => $children->isEmpty() || $amount !== 0.0 ? $amount : null,
@@ -190,13 +193,38 @@ class NeracaController extends Controller
         return $rows;
     }
 
-    private function accountBalance(ChartOfAccount $account, Collection $balances): float
+    private function buildAccountBalances(Collection $accounts, Collection $transactions): Collection
     {
-        $amount = $balances->get($account->id_coa);
-        $debit = (float) ($amount->total_debit ?? 0);
-        $credit = (float) ($amount->total_kredit ?? 0);
+        $childrenByParent = $accounts->groupBy('id_ortu');
+        $balances = collect();
+        $calculate = function (ChartOfAccount $account) use (&$calculate, $childrenByParent, $transactions, &$balances): float {
+            $children = $childrenByParent->get($account->id_coa, collect());
+            if ($children->isNotEmpty()) {
+                $total = $children->sum(fn (ChartOfAccount $child) => $calculate($child));
+            } else {
+                $amount = $transactions->get($account->id_coa);
+                $debit = (float) ($amount->total_debit ?? 0);
+                $credit = (float) ($amount->total_kredit ?? 0);
+                $movement = $account->accounting_normal_balance === 'CREDIT'
+                    ? $credit - $debit
+                    : $debit - $credit;
+                $total = (float) $account->opening_balance + $movement;
+            }
 
-        return round($account->accounting_normal_balance === 'CREDIT' ? $credit - $debit : $debit - $credit, 2);
+            $balances->put($account->id_coa, round($total, 2));
+            return $total;
+        };
+
+        foreach ($accounts as $account) {
+            $calculate($account);
+        }
+
+        return $balances;
+    }
+
+    private function hasChildren(ChartOfAccount $account, Collection $accounts): bool
+    {
+        return $accounts->contains(fn (ChartOfAccount $child) => (int) $child->id_ortu === (int) $account->id_coa);
     }
 
     private function currentYearEarnings(Collection $accounts, int $year, string $endDate): float
@@ -215,15 +243,18 @@ class NeracaController extends Controller
 
         $earnings = 0.0;
         foreach ($accounts as $account) {
+            if ($this->hasChildren($account, $accounts)) {
+                continue;
+            }
             $prefix = $account->kode_akun[0];
             $amount = $periodBalances->get($account->id_coa);
             $debit = (float) ($amount->total_debit ?? 0);
             $credit = (float) ($amount->total_kredit ?? 0);
 
             if (in_array($prefix, ['4', '7'], true)) {
-                $earnings += $credit - $debit;
+                $earnings += (float) $account->opening_balance + $credit - $debit;
             } elseif (in_array($prefix, ['5', '6', '8'], true)) {
-                $earnings -= $debit - $credit;
+                $earnings -= (float) $account->opening_balance + $debit - $credit;
             }
         }
 

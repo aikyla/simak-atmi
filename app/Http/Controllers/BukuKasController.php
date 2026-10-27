@@ -198,16 +198,25 @@ class BukuKasController extends Controller
             'transaction_date' => ['required', 'date_format:Y-m-d'],
             'description' => ['required', 'string', 'max:2000'],
             'amount' => ['required', 'regex:/^\d+$/', 'numeric', 'min:1', 'max:9999999999999'],
+            'type' => ['required', Rule::in(['debit', 'kredit'])],
+            'coa_id' => ['required', 'integer', 'exists:coa,id_coa'],
         ]);
         $this->assertTransactionInAccount($transaction, $validated['account']);
+        abort_unless((int) $validated['coa_id'] === (int) $transaction->id_sumber_coa, 422, 'Akun transaksi tidak sesuai.');
 
         $details = $transaction->details()->get();
         $sourceDetail = $details->firstWhere('id_coa', $transaction->id_sumber_coa);
         $counterpartDetails = $details->where('id_coa', '!=', $transaction->id_sumber_coa);
+        if ($details->contains(fn ($detail) => (int) $detail->id_coa === (int) $transaction->id_sumber_coa)
+            && $counterpartDetails->isEmpty()) {
+            return redirect()->back()->withErrors([
+                'error' => 'Transaksi tidak valid. Akun sumber dan akun lawan tidak boleh sama.',
+            ]);
+        }
         abort_unless($sourceDetail && $counterpartDetails->count() === 1, 409, 'Transaksi tidak memiliki pasangan jurnal yang dapat diedit.');
 
         $amount = (int) $validated['amount'];
-        $sourceIsDebit = (float) $sourceDetail->debit > 0;
+        $sourceIsDebit = $validated['type'] === 'debit';
         $counterpartDetail = $counterpartDetails->first();
 
         DB::transaction(function () use ($transaction, $sourceDetail, $counterpartDetail, $sourceIsDebit, $amount, $validated) {
@@ -299,11 +308,11 @@ class BukuKasController extends Controller
         $cashAccounts = ChartOfAccount::query()
             ->cashSources()
             ->orderBy('kode_akun')
-            ->get(['id_coa', 'kode_akun', 'nama_akun']);
+            ->get(['id_coa', 'kode_akun', 'nama_akun', 'opening_balance']);
         $bankAccounts = ChartOfAccount::query()
             ->bankSources()
             ->orderBy('kode_akun')
-            ->get(['id_coa', 'kode_akun', 'nama_akun']);
+            ->get(['id_coa', 'kode_akun', 'nama_akun', 'opening_balance']);
 
         $ledgerFilters = $request->validate([
             'coa_id' => ['sometimes', 'integer', 'exists:coa,id_coa'],
@@ -471,7 +480,9 @@ class BukuKasController extends Controller
         $transactions = $query->paginate(20)->withQueryString();
         $items = $transactions->getCollection();
         if ($items->isEmpty()) {
-            return $transactions->setCollection(collect());
+            return $transactions->setCollection($transactions->currentPage() === 1
+                ? $this->openingBalanceRow($openingBalance)
+                : collect());
         }
 
         return $transactions->setCollection($this->ledgerRows(
@@ -480,7 +491,8 @@ class BukuKasController extends Controller
             $openingBalance,
             $ledgerCoaId,
             $normalBalance,
-            $periodStart
+            $periodStart,
+            $transactions->currentPage() === 1
         ));
     }
 
@@ -568,12 +580,14 @@ class BukuKasController extends Controller
         float $balance,
         ?int $ledgerCoaId = null,
         string $normalBalance = 'DEBIT',
-        ?string $periodStart = null
+        ?string $periodStart = null,
+        bool $includeOpeningRow = true
     ): Collection {
         if ($transactions->isEmpty()) {
-            return $transactions;
+            return $includeOpeningRow ? $this->openingBalanceRow($balance) : $transactions;
         }
 
+        $periodOpeningBalance = $balance;
         $first = $transactions->first();
         $balance += $this->movementBefore(
             $accountIds,
@@ -586,7 +600,7 @@ class BukuKasController extends Controller
         $previousDate = null;
         $previousId = null;
 
-        return $transactions->map(function (Transaksi $transaction) use (
+        $rows = $transactions->map(function (Transaksi $transaction) use (
             $accountIds,
             &$balance,
             &$previousDate,
@@ -625,6 +639,7 @@ class BukuKasController extends Controller
 
             return (object) [
                 'transactionId' => $transaction->id_transaksi,
+                'coaId' => $transaction->id_sumber_coa,
                 'reference' => 'TRX-'.str_pad((string) $transaction->id_transaksi, 6, '0', STR_PAD_LEFT),
                 'date' => $transaction->tgl_transaksi->format('d/m/Y'),
                 'transactionDate' => $transaction->tgl_transaksi->format('Y-m-d'),
@@ -632,9 +647,32 @@ class BukuKasController extends Controller
                 'description' => $transaction->deskripsi,
                 'debit' => max($debit - $credit, 0),
                 'credit' => max($credit - $debit, 0),
+                'type' => $debit >= $credit ? 'debit' : 'kredit',
                 'amount' => abs($sourceDebit - $sourceCredit),
                 'balance' => $balance,
             ];
         });
+
+        return $includeOpeningRow
+            ? $this->openingBalanceRow($periodOpeningBalance)->concat($rows)
+            : $rows;
+    }
+
+    private function openingBalanceRow(float $openingBalance): Collection
+    {
+        return collect([(object) [
+            'transactionId' => null,
+            'coaId' => null,
+            'reference' => '-',
+            'date' => '-',
+            'transactionDate' => null,
+            'counterpartCode' => '-',
+            'description' => 'Saldo Awal Periode',
+            'debit' => 0,
+            'credit' => 0,
+            'type' => null,
+            'amount' => 0,
+            'balance' => $openingBalance,
+        ]]);
     }
 }

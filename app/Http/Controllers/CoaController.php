@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\ChartOfAccount;
 use App\Models\PeriodLock;
+use App\Models\Transaksi;
+use App\Models\DetailTransaksi;
 use App\Imports\CoaImport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -266,6 +268,15 @@ class CoaController extends Controller
         $hasChildren = ChartOfAccount::where('id_ortu', $id)->exists();
         if ($hasChildren) {
             return redirect()->route('coa.index')->with('error', 'Gagal menghapus! Akun ini merupakan Akun Induk dari sub-akun lain.');
+        }
+
+        if (
+            Transaksi::query()->where('id_sumber_coa', $coa->id_coa)->exists()
+            || DetailTransaksi::query()->where('id_coa', $coa->id_coa)->exists()
+        ) {
+            return redirect()->back()->withErrors([
+                'error' => 'Gagal menghapus! Akun COA ini sudah terhubung dengan riwayat transaksi aktif.',
+            ]);
         }
 
         $coa->delete();

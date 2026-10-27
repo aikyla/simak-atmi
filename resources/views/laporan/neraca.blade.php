@@ -90,7 +90,7 @@
     .metric-label-red { color: #991B1B; }
     .metric-label-blue { color: #1E40AF; }
     .metric-label-amber { color: #92400E; }
-    .metric-val { max-width: 100%; overflow: hidden; font-size: clamp(16px, 1.65vw, 24px); font-weight: 800; letter-spacing: -.5px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+    .metric-val { max-width: 100%; overflow: visible; font-size: clamp(15px, 1.5vw, 24px); font-weight: 800; letter-spacing: -.5px; line-height: 1.25; overflow-wrap: anywhere; white-space: normal; }
     .text-val-green { color: #047857; }
     .text-val-red { color: #B91C1C; }
     .text-val-blue { color: #1D4ED8; }
@@ -262,10 +262,10 @@
         </div>
         <div class="metric-item-card metric-card-amber">
             <span class="metric-label metric-label-amber">Balance Check</span>
-            <div class="metric-val {{ $totals['is_balanced'] ? 'text-val-green' : 'text-val-red' }}">
+            <div class="metric-val {{ $totals['is_balanced'] ? 'text-val-green' : 'text-val-red' }}" title="{{ $totals['is_balanced'] ? 'BALANCED' : 'NOT BALANCED: '.$formatAccountingAmount(abs($totals['balance_difference'])) }}">
                 {{ $totals['is_balanced'] ? 'BALANCED' : 'NOT BALANCED' }}
                 @unless ($totals['is_balanced'])
-                    <small>({{ $formatCompactAmount(abs($totals['balance_difference'])) }})</small>
+                    <small style="display: block; font-size: .75em; white-space: normal;">Selisih: {{ $formatAccountingAmount(abs($totals['balance_difference'])) }}</small>
                 @endunless
             </div>
         </div>
