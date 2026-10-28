@@ -405,7 +405,7 @@
                             {{ $coa->kode_akun }}
                         </td>
                         <td style="{{ $fontWeight }} {{ $paddingLeft }}">
-                            @if(!$isHeader) ↳ @endif {{ $coa->nama_akun }}
+                            @if(!$isHeader) @endif {{ $coa->nama_akun }}
                         </td>
                         <td style="text-align: right;">
                             @if($isHeader)

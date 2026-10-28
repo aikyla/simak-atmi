@@ -578,8 +578,7 @@
 
     <div class="table-container">
         @php
-            $showTransactionActions = ! $generalLedger
-                && auth()->user()->can('manage-bank-transactions')
+            $showTransactionActions = auth()->user()->hasRole('Admin')
                 && $transactions->getCollection()->isNotEmpty();
             $ledgerColumnCount = $showTransactionActions ? 8 : 7;
         @endphp

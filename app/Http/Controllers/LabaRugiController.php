@@ -134,14 +134,19 @@ class LabaRugiController extends Controller
                 ->reject(fn (ChartOfAccount $account) => $key === 'operating_expenses'
                     && $this->isTaxAccount($account->kode_akun))
                 ->values();
+            $sectionBalances = $this->buildAccountBalances(
+                $sectionAccounts,
+                $accountAmounts,
+                $group['expense']
+            );
 
-            foreach ($sectionAccounts as $account) {
-                $totals[$key] += $this->accountAmount($account, $accountAmounts, $group['expense']);
-            }
+            $totals[$key] = $sectionAccounts
+                ->filter(fn (ChartOfAccount $account) => ! $this->hasChildren($account, $sectionAccounts))
+                ->sum(fn (ChartOfAccount $account) => (float) ($sectionBalances->get($account->id_coa) ?? 0));
             $totals[$key] = round($totals[$key], 2);
 
             $rows[] = ['label' => $group['title'], 'amount' => null, 'type' => 'section', 'depth' => 0];
-            $rows = array_merge($rows, $this->accountRows($sectionAccounts, $accountAmounts, $group['expense']));
+            $rows = array_merge($rows, $this->accountRows($sectionAccounts, $sectionBalances));
             $rows[] = [
                 'label' => 'TOTAL '.match ($key) {
                     'revenue' => 'PENDAPATAN OPERASIONAL',
@@ -165,9 +170,10 @@ class LabaRugiController extends Controller
         }
 
         $taxAccounts = $accounts->filter(fn (ChartOfAccount $account) => $this->isTaxAccount($account->kode_akun));
-        foreach ($taxAccounts as $account) {
-            $totals['tax'] += $this->accountAmount($account, $accountAmounts, true);
-        }
+        $taxBalances = $this->buildAccountBalances($taxAccounts, $accountAmounts, true);
+        $totals['tax'] = $taxAccounts
+            ->filter(fn (ChartOfAccount $account) => ! $this->hasChildren($account, $taxAccounts))
+            ->sum(fn (ChartOfAccount $account) => (float) ($taxBalances->get($account->id_coa) ?? 0));
         $totals['tax'] = round($totals['tax'], 2);
 
         $totals['net_other'] = round($totals['other_income'] - $totals['other_expenses'], 2);
@@ -182,7 +188,7 @@ class LabaRugiController extends Controller
             foreach ($taxAccounts as $account) {
                 $rows[] = [
                     'label' => $account->nama_akun,
-                    'amount' => $this->accountAmount($account, $accountAmounts, true),
+                    'amount' => (float) ($taxBalances->get($account->id_coa) ?? 0),
                     'type' => 'detail',
                     'depth' => 1,
                     'account_id' => $account->id_coa,
@@ -231,19 +237,19 @@ class LabaRugiController extends Controller
         ];
     }
 
-    private function accountRows(Collection $accounts, Collection $accountAmounts, bool $expense): array
+    private function accountRows(Collection $accounts, Collection $accountBalances): array
     {
         $accountsByParent = $accounts->groupBy('id_ortu');
         $rows = [];
-        $append = function (ChartOfAccount $account, int $depth) use (&$append, &$rows, $accountsByParent, $accountAmounts, $expense): void {
+        $append = function (ChartOfAccount $account, int $depth) use (&$append, &$rows, $accountsByParent, $accountBalances): void {
             $children = $accountsByParent->get($account->id_coa, collect());
-            $amount = $this->accountAmount($account, $accountAmounts, $expense);
+            $amount = (float) ($accountBalances->get($account->id_coa) ?? 0);
             $rows[] = [
                 'label' => $account->nama_akun,
-                'amount' => $children->isEmpty() || $amount !== 0.0 ? $amount : null,
+                'amount' => $amount,
                 'type' => $children->isEmpty() ? 'detail' : 'group',
                 'depth' => min($depth, 6),
-                'account_id' => $children->isEmpty() || $amount !== 0.0 ? $account->id_coa : null,
+                'account_id' => $account->id_coa,
             ];
 
             foreach ($children as $child) {
@@ -258,13 +264,47 @@ class LabaRugiController extends Controller
         return $rows;
     }
 
-    private function accountAmount(ChartOfAccount $account, Collection $accountAmounts, bool $expense): float
+    private function buildAccountBalances(
+        Collection $accounts,
+        Collection $accountAmounts,
+        bool $expense
+    ): Collection
     {
-        $amount = $accountAmounts->get($account->id_coa);
-        $debit = (float) ($amount->total_debit ?? 0);
-        $credit = (float) ($amount->total_kredit ?? 0);
+        $childrenByParent = $accounts->groupBy('id_ortu');
+        $balances = collect();
+        $calculate = function (ChartOfAccount $account) use (
+            &$calculate,
+            $childrenByParent,
+            $accountAmounts,
+            $expense,
+            &$balances
+        ): float {
+            $children = $childrenByParent->get($account->id_coa, collect());
+            if ($children->isNotEmpty()) {
+                $balance = $children->sum(fn (ChartOfAccount $child) => $calculate($child));
+            } else {
+                $amount = $accountAmounts->get($account->id_coa);
+                $debit = (float) ($amount->total_debit ?? 0);
+                $credit = (float) ($amount->total_kredit ?? 0);
+                $balance = $expense ? $debit - $credit : $credit - $debit;
+            }
 
-        return round($expense ? $debit - $credit : $credit - $debit, 2);
+            $balance = round($balance, 2);
+            $balances->put($account->id_coa, $balance);
+
+            return $balance;
+        };
+
+        foreach ($accounts as $account) {
+            $calculate($account);
+        }
+
+        return $balances;
+    }
+
+    private function hasChildren(ChartOfAccount $account, Collection $accounts): bool
+    {
+        return $accounts->contains(fn (ChartOfAccount $child) => (int) $child->id_ortu === (int) $account->id_coa);
     }
 
     private function isTaxAccount(string $accountCode): bool

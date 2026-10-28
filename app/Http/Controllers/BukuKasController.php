@@ -195,7 +195,12 @@ class BukuKasController extends Controller
     public function updateTransaction(Request $request, Transaksi $transaction)
     {
         $validated = $request->validate([
-            'account' => ['required', 'string', Rule::in($this->transactionAccountKeys())],
+            'account' => ['required', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! in_array($value, $this->transactionAccountKeys(), true)
+                    && ! preg_match('/^coa-\d+$/', $value)) {
+                    $fail('Akun buku besar tidak valid.');
+                }
+            }],
             'month' => ['sometimes', 'integer', 'between:1,12'],
             'year' => ['sometimes', 'integer', 'between:2000,2100'],
             'q' => ['nullable', 'string', 'max:200'],
@@ -249,14 +254,19 @@ class BukuKasController extends Controller
             );
         });
 
-        return redirect()->route('buku-kas.index', $request->only(['account', 'month', 'year', 'q']))
+        return redirect()->route('buku-kas.index', $this->ledgerRedirectParameters($request, $validated['account']))
             ->with('success', 'Transaksi '.$this->transactionBookLabel($transaction).' berhasil diperbarui.');
     }
 
     public function destroyTransaction(Request $request, Transaksi $transaction)
     {
         $validated = $request->validate([
-            'account' => ['required', 'string', Rule::in($this->transactionAccountKeys())],
+            'account' => ['required', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! in_array($value, $this->transactionAccountKeys(), true)
+                    && ! preg_match('/^coa-\d+$/', $value)) {
+                    $fail('Akun buku besar tidak valid.');
+                }
+            }],
             'month' => ['sometimes', 'integer', 'between:1,12'],
             'year' => ['sometimes', 'integer', 'between:2000,2100'],
             'q' => ['nullable', 'string', 'max:200'],
@@ -271,7 +281,7 @@ class BukuKasController extends Controller
             $transaction->delete();
         });
 
-        return redirect()->route('buku-kas.index', $request->only(['account', 'month', 'year', 'q']))
+        return redirect()->route('buku-kas.index', $this->ledgerRedirectParameters($request, $validated['account']))
             ->with('success', 'Transaksi '.($transaction->sumber_dana === 'kas' ? 'Buku Kas' : 'Buku Bank').' berhasil dihapus.');
     }
 
@@ -285,6 +295,16 @@ class BukuKasController extends Controller
 
     private function assertTransactionInAccount(Transaksi $transaction, string $accountKey): void
     {
+        if (str_starts_with($accountKey, 'coa-')) {
+            $accountId = (int) substr($accountKey, 4);
+            abort_unless(
+                $transaction->details()->where('id_coa', $accountId)->exists(),
+                404
+            );
+
+            return;
+        }
+
         if ($accountKey === 'cash') {
             abort_unless(
                 $transaction->sumber_dana === 'kas'
@@ -302,6 +322,17 @@ class BukuKasController extends Controller
                 && ChartOfAccount::query()->bankSources()->where('id_coa', $accountId)->exists(),
             404
         );
+    }
+
+    private function ledgerRedirectParameters(Request $request, string $accountKey): array
+    {
+        $parameters = $request->only(['account', 'month', 'year', 'q']);
+        if (str_starts_with($accountKey, 'coa-')) {
+            unset($parameters['account']);
+            $parameters['coa_id'] = (int) substr($accountKey, 4);
+        }
+
+        return $parameters;
     }
 
     private function transactionFundLabel(Transaksi $transaction): string
