@@ -36,7 +36,7 @@ class CoaController extends Controller
         }
 
         // Urutkan berdasarkan kode akun
-        $coas = $query->orderBy('kode_akun', 'asc')->paginate(50);
+        $coas = $query->orderBy('kode_akun', 'asc')->get();
 
         // Ambil semua akun induk untuk pilihan dropdown Modal Tambah/Edit
         $parentAccounts = ChartOfAccount::whereNull('id_ortu')

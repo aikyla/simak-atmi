@@ -6,7 +6,6 @@ use App\Exports\LabaRugiExport;
 use App\Models\ChartOfAccount;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -209,16 +208,6 @@ class LabaRugiController extends Controller
             ->sortDesc()
             ->values();
 
-        $page = LengthAwarePaginator::resolveCurrentPage();
-        $rowsPerPage = 30;
-        $paginatedRows = new LengthAwarePaginator(
-            collect($rows)->forPage($page, $rowsPerPage)->values(),
-            count($rows),
-            $rowsPerPage,
-            $page,
-            ['path' => $request->url(), 'query' => $request->query()]
-        );
-
         $period = Carbon::parse($startDate)->format('j')
             .'–'.Carbon::parse($endDate)->format('j')
             .' '.self::MONTHS[$month].' '.$year;
@@ -229,7 +218,7 @@ class LabaRugiController extends Controller
             'months' => self::MONTHS,
             'years' => $years,
             'totals' => $totals,
-            'rows' => $paginatedRows,
+            'rows' => collect($rows),
             'allRows' => $rows,
             'tanggalMulai' => $startDate,
             'tanggalAkhir' => $endDate,

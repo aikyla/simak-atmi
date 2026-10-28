@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\ChartOfAccount;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -131,16 +130,6 @@ class NeracaController extends Controller
             ->sortDesc()
             ->values();
 
-        $currentPage = LengthAwarePaginator::resolveCurrentPage();
-        $rowsPerPage = 30;
-        $paginatedRows = new LengthAwarePaginator(
-            collect($rows)->forPage($currentPage, $rowsPerPage)->values(),
-            count($rows),
-            $rowsPerPage,
-            $currentPage,
-            ['path' => $request->url(), 'query' => $request->query()]
-        );
-
         $period = Carbon::parse($startDate)->format('j')
             .'–'.Carbon::parse($endDate)->format('j')
             .' '.self::MONTHS[$month].' '.$year;
@@ -151,7 +140,7 @@ class NeracaController extends Controller
             'months' => self::MONTHS,
             'years' => $years,
             'totals' => $totals,
-            'rows' => $paginatedRows,
+            'rows' => collect($rows),
             'allRows' => $rows,
             'tanggalMulai' => $startDate,
             'tanggalAkhir' => $endDate,

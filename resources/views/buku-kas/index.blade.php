@@ -579,7 +579,7 @@
     <div class="table-container">
         @php
             $showTransactionActions = auth()->user()->hasRole('Admin')
-                && $transactions->getCollection()->isNotEmpty();
+                && $transactions->isNotEmpty();
             $ledgerColumnCount = $showTransactionActions ? 8 : 7;
         @endphp
         <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;">
@@ -673,9 +673,8 @@
     </div>
 
     <div class="pagination-container">
-        <div>Menampilkan {{ $transactions->firstItem() ?? 0 }} - {{ $transactions->lastItem() ?? 0 }} dari {{ $transactions->total() }} transaksi</div>
+        <div>Menampilkan {{ $transactions->count() }} transaksi</div>
     </div>
-    <div class="pagination-links">{{ $transactions->links() }}</div>
 </div>
 
 @if ($showTransactionActions)

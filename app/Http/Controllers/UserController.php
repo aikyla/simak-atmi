@@ -31,8 +31,7 @@ class UserController extends Controller
                 });
             })
             ->orderBy('nama')
-            ->paginate(12)
-            ->withQueryString();
+            ->get();
 
         return view('users.index', compact('users', 'search'));
     }

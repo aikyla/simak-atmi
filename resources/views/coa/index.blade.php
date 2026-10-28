@@ -447,23 +447,8 @@
         @can('edit-coa')
         </form>
         @endcan
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; font-size: 13px; color: #6B7280;">
-            <div>
-                Menampilkan <b>{{ $coas->firstItem() ?? 0 }}</b> sampai <b>{{ $coas->lastItem() ?? 0 }}</b> dari <b>{{ $coas->total() }}</b> akun
-            </div>
-            <div style="display: flex; gap: 8px;">
-                @if ($coas->onFirstPage())
-                    <span style="padding: 6px 12px; background: #F3F4F6; border-radius: 6px; color: #9CA3AF; cursor: not-allowed;">&laquo; Sebelumnya</span>
-                @else
-                    <a href="{{ $coas->previousPageUrl() }}" style="padding: 6px 12px; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; text-decoration: none; font-weight: 600;">&laquo; Sebelumnya</a>
-                @endif
-            
-                @if ($coas->hasMorePages())
-                    <a href="{{ $coas->nextPageUrl() }}" style="padding: 6px 12px; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; text-decoration: none; font-weight: 600;">Selanjutnya &raquo;</a>
-                @else
-                    <span style="padding: 6px 12px; background: #F3F4F6; border-radius: 6px; color: #9CA3AF; cursor: not-allowed;">Selanjutnya &raquo;</span>
-                @endif
-            </div>
+        <div style="margin-top: 20px; font-size: 13px; color: #6B7280;">
+            Menampilkan <b>{{ $coas->count() }}</b> akun
         </div>
 </div>
 

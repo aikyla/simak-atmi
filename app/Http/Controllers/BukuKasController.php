@@ -6,7 +6,6 @@ use App\Models\ActivityLog;
 use App\Models\ChartOfAccount;
 use App\Models\PeriodLock;
 use App\Models\Transaksi;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -43,7 +42,7 @@ class BukuKasController extends Controller
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);
         $printQuery = clone $data['query'];
-        $data['transactions'] = $this->paginateLedgerRows(
+        $data['transactions'] = $this->ledgerCollection(
             $data['query'],
             $data['accountIds'],
             $data['openingBalance'],
@@ -511,31 +510,28 @@ class BukuKasController extends Controller
         return ['debit' => (float) $totals->debit, 'credit' => (float) $totals->credit];
     }
 
-    private function paginateLedgerRows(
+    private function ledgerCollection(
         Builder $query,
         array $accountIds,
         float $openingBalance,
         ?int $ledgerCoaId = null,
         string $normalBalance = 'DEBIT',
         ?string $periodStart = null
-    ): LengthAwarePaginator {
-        $transactions = $query->paginate(20)->withQueryString();
-        $items = $transactions->getCollection();
+    ): Collection {
+        $items = $query->get();
         if ($items->isEmpty()) {
-            return $transactions->setCollection($transactions->currentPage() === 1
-                ? $this->openingBalanceRow($openingBalance)
-                : collect());
+            return $this->openingBalanceRow($openingBalance);
         }
 
-        return $transactions->setCollection($this->ledgerRows(
+        return $this->ledgerRows(
             $items,
             $accountIds,
             $openingBalance,
             $ledgerCoaId,
             $normalBalance,
             $periodStart,
-            $transactions->currentPage() === 1
-        ));
+            true
+        );
     }
 
     private function movementBefore(

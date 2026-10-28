@@ -527,29 +527,8 @@
         </div>
     </div>
     <p class="pagination-summary">
-        Menampilkan {{ $rows->firstItem() ?? 0 }}–{{ $rows->lastItem() ?? 0 }} dari {{ $rows->total() }} baris laporan
+        Menampilkan {{ $rows->count() }} baris laporan
     </p>
-    @if ($rows->lastPage() > 1)
-        <nav class="pagination-links" aria-label="Paginasi laporan">
-            @if ($rows->onFirstPage())
-                <span class="disabled" aria-disabled="true">Sebelumnya</span>
-            @else
-                <a href="{{ $rows->previousPageUrl() }}" rel="prev">Sebelumnya</a>
-            @endif
-            @foreach ($rows->getUrlRange(1, $rows->lastPage()) as $page => $url)
-                @if ($page === $rows->currentPage())
-                    <span class="active" aria-current="page">{{ $page }}</span>
-                @else
-                    <a href="{{ $url }}">{{ $page }}</a>
-                @endif
-            @endforeach
-            @if ($rows->hasMorePages())
-                <a href="{{ $rows->nextPageUrl() }}" rel="next">Berikutnya</a>
-            @else
-                <span class="disabled" aria-disabled="true">Berikutnya</span>
-            @endif
-        </nav>
-    @endif
 </div>
 <script>
     (() => {
