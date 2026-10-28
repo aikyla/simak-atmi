@@ -38,6 +38,10 @@ class BukuKasController extends Controller
     public function index(Request $request)
     {
         $data = $this->ledgerData($request);
+        $data['coaOptions'] = ChartOfAccount::query()
+            ->whereDoesntHave('children')
+            ->orderBy('kode_akun')
+            ->get(['id_coa', 'kode_akun', 'nama_akun']);
         $printQuery = clone $data['query'];
         $data['transactions'] = $this->paginateLedgerRows(
             $data['query'],
@@ -195,14 +199,20 @@ class BukuKasController extends Controller
             'month' => ['sometimes', 'integer', 'between:1,12'],
             'year' => ['sometimes', 'integer', 'between:2000,2100'],
             'q' => ['nullable', 'string', 'max:200'],
-            'transaction_date' => ['required', 'date_format:Y-m-d'],
+            'transaction_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'description' => ['required', 'string', 'max:2000'],
             'amount' => ['required', 'regex:/^\d+$/', 'numeric', 'min:1', 'max:9999999999999'],
             'type' => ['required', Rule::in(['debit', 'kredit'])],
             'coa_id' => ['required', 'integer', 'exists:coa,id_coa'],
+            'source_coa_id' => ['required', 'integer', 'exists:coa,id_coa'],
         ]);
         $this->assertTransactionInAccount($transaction, $validated['account']);
-        abort_unless((int) $validated['coa_id'] === (int) $transaction->id_sumber_coa, 422, 'Akun transaksi tidak sesuai.');
+        abort_unless((int) $validated['source_coa_id'] === (int) $transaction->id_sumber_coa, 422, 'Akun transaksi tidak sesuai.');
+        if ((int) $validated['coa_id'] === (int) $validated['source_coa_id']) {
+            return redirect()->back()->withErrors([
+                'error' => 'Transaksi tidak valid. Akun sumber dan akun lawan tidak boleh sama.',
+            ]);
+        }
 
         $details = $transaction->details()->get();
         $sourceDetail = $details->firstWhere('id_coa', $transaction->id_sumber_coa);
@@ -229,6 +239,7 @@ class BukuKasController extends Controller
                 'kredit' => $sourceIsDebit ? 0 : $amount,
             ]);
             $counterpartDetail->update([
+                'id_coa' => $validated['coa_id'],
                 'debit' => $sourceIsDebit ? 0 : $amount,
                 'kredit' => $sourceIsDebit ? $amount : 0,
             ]);
@@ -644,6 +655,7 @@ class BukuKasController extends Controller
                 'date' => $transaction->tgl_transaksi->format('d/m/Y'),
                 'transactionDate' => $transaction->tgl_transaksi->format('Y-m-d'),
                 'counterpartCode' => $counterpart?->kode_akun ?? '-',
+                'counterpartId' => $counterpart?->id_coa,
                 'description' => $transaction->deskripsi,
                 'debit' => max($debit - $credit, 0),
                 'credit' => max($credit - $debit, 0),

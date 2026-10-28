@@ -363,7 +363,7 @@
 
             <div class="dropdown-menu-sidebar" id="laporanDropdown">
                 <a href="{{ url('laporan/laba-rugi') }}"><span class="menu-text">Laporan Laba Rugi</span></a>
-                <a href="{{ url('laporan/neraca') }}"><span class="menu-text">Laporan Neraca</span></a>1
+                <a href="{{ url('laporan/neraca') }}"><span class="menu-text">Laporan Neraca</span></a>
                 <a href="{{ url('laporan/rab') }}"><span class="menu-text">Laporan Rekap RAB</span></a>
             </div>
         </aside>
