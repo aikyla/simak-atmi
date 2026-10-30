@@ -51,8 +51,8 @@ class NeracaController extends Controller
             'tanggal_akhir' => ['sometimes', 'required_with:tanggal_mulai', 'date_format:Y-m-d', 'after_or_equal:tanggal_mulai'],
         ]);
 
-        $month = (int) ($filters['bulan'] ?? now()->month);
-        $year = (int) ($filters['tahun'] ?? now()->year);
+        $month = (int) ($filters['bulan'] ?? date('m'));
+        $year = (int) ($filters['tahun'] ?? date('Y'));
         $monthStart = Carbon::create($year, $month, 1)->startOfMonth();
         $monthEnd = $monthStart->copy()->endOfMonth();
         $startDate = $filters['tanggal_mulai'] ?? $monthStart->toDateString();

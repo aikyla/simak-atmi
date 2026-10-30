@@ -457,7 +457,7 @@
                 </button>
                 @endcan
             </div>
-            <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;">
+            <div class="scrollable-table-container" style="width: 100%; cursor: grab; overflow-x: auto; -webkit-overflow-scrolling: touch;">
             <table class="anggaran-table">
                 <thead>
                     <tr>

@@ -443,7 +443,7 @@
         <form action="{{ route('transaksi.bulk') }}" method="POST" id="bulkForm">
             @csrf
             <input type="hidden" name="input_mode" value="bulk">
-            <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;">
+            <div class="scrollable-table-container" style="width: 100%; cursor: grab; overflow-x: auto; -webkit-overflow-scrolling: touch;">
                 <table class="bulk-table">
                     <thead>
                         <tr>

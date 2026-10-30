@@ -542,7 +542,7 @@
 
     <div class="info-rekening-box">
         <h3 class="info-rekening-title">INFORMASI REKENING</h3>
-        <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;">
+        <div class="scrollable-table-container" style="width: 100%; cursor: grab; overflow-x: auto; -webkit-overflow-scrolling: touch;">
         <table class="info-table summary-table">
             <tr>
                 <td class="label">Rekening</td>
@@ -582,7 +582,7 @@
                 && $transactions->isNotEmpty();
             $ledgerColumnCount = $showTransactionActions ? 8 : 7;
         @endphp
-        <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;">
+        <div class="scrollable-table-container" style="width: 100%; cursor: grab; overflow-x: auto; -webkit-overflow-scrolling: touch;">
         <table class="buku-table">
             <thead>
                 <tr>

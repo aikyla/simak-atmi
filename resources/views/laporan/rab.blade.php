@@ -37,6 +37,8 @@
     .report-period { color: #374151; font-size: 13px; margin: 4px 0 18px; }
     .report-period strong { color: #111827; }
     .table-container { width: 100%; overflow-x: auto; }
+    .scrollable-table-container { cursor: grab; }
+    .scrollable-table-container.is-dragging { cursor: grabbing; user-select: none; }
     .rab-table { width: 100%; min-width: 1040px; border-collapse: collapse; font-size: 13px; }
     .rab-table th { border: 1.5px solid #000; padding: 10px; text-align: center; font-weight: 700; color: #111827; background: #FBAA19; }
     .rab-table td { border: 1.5px solid #000; padding: 8px 10px; color: #1F2937; }
@@ -124,7 +126,7 @@
     <p class="report-period"><strong>Periode laporan:</strong> {{ $monthName }} {{ $tahun }}</p>
 
     <div class="table-container">
-        <div style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;">
+        <div class="scrollable-table-container" style="width: 100%; cursor: grab; overflow-x: auto; -webkit-overflow-scrolling: touch;">
         <table class="rab-table">
             <thead>
                 <tr>
@@ -132,15 +134,14 @@
                     @for($week = 1; $week <= 4; $week++)
                         <th colspan="2">Minggu {{ $week }} ({{ $weekRanges[$week - 1][0] }}-{{ $weekRanges[$week - 1][1] }})</th>
                     @endfor
-                    <th rowspan="2" style="vertical-align: middle;">Total Pagu</th>
-                    <th rowspan="2" style="vertical-align: middle;">Total Realisasi</th>
+                    <th rowspan="2" style="vertical-align: middle;">Total Anggaran Bulanan</th>
                     <th rowspan="2" style="vertical-align: middle;">Sisa Anggaran</th>
-                    <th rowspan="2" style="vertical-align: middle;">Persentase Realisasi</th>
+                    <th rowspan="2" style="vertical-align: middle;">Persentase Riil</th>
                 </tr>
                 <tr>
                     @for($week = 1; $week <= 4; $week++)
-                        <th style="width: 120px;">Rencana</th>
-                        <th style="width: 120px;">Realisasi</th>
+                        <th style="width: 120px;">Planing</th>
+                        <th style="width: 120px;">Riil</th>
                     @endfor
                 </tr>
             </thead>
@@ -150,7 +151,7 @@
                     'CASH_OUT' => 'Pengeluaran Uang Tunai (Cash-Out)'
                 ] as $category => $categoryLabel)
                     <tr class="category-header-row">
-                        <td colspan="13">{{ $categoryLabel }}</td>
+                        <td colspan="12">{{ $categoryLabel }}</td>
                     </tr>
                     @forelse($items[$category] as $item)
                         <tr>
@@ -172,7 +173,6 @@
                                     </a>
                                 </td>
                             @endfor
-                            <td class="amount-cell">Rp{{ number_format($item['budget_total'], 0, ',', '.') }}</td>
                             <td class="amount-cell">Rp{{ number_format($item['realization_total'], 0, ',', '.') }}</td>
                             <td class="amount-cell{{ $item['remaining_budget'] < 0 ? ' amount-negative' : '' }}">
                                 @if($item['remaining_budget'] < 0)
@@ -200,7 +200,6 @@
                                 </a>
                             </td>
                         @endfor
-                        <td class="amount-cell">Rp{{ number_format($totals[$category]['budget_total'], 0, ',', '.') }}</td>
                         <td class="amount-cell">Rp{{ number_format($totals[$category]['realization_total'], 0, ',', '.') }}</td>
                         <td class="amount-cell{{ $totals[$category]['remaining_budget'] < 0 ? ' amount-negative' : '' }}">
                             @if($totals[$category]['remaining_budget'] < 0)

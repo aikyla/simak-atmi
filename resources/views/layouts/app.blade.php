@@ -227,6 +227,15 @@
             overflow-x: hidden;
         }
 
+        .scrollable-table-container {
+            cursor: grab;
+        }
+
+        .scrollable-table-container.is-dragging {
+            cursor: grabbing !important;
+            user-select: none;
+        }
+
         /* STATE COLLAPSED */
         body.sidebar-collapsed .brand-container {
             width: 70px;
@@ -394,6 +403,43 @@
         
         window.addEventListener('click', function() {
             document.getElementById('userCard').classList.remove('active');
+        });
+
+        document.querySelectorAll('.scrollable-table-container').forEach(function (container) {
+            let isDragging = false;
+            let startX = 0;
+            let startScrollLeft = 0;
+
+            container.addEventListener('mousedown', function (event) {
+                if (event.button !== 0 || container.scrollWidth <= container.clientWidth) {
+                    return;
+                }
+
+                isDragging = true;
+                startX = event.pageX - container.offsetLeft;
+                startScrollLeft = container.scrollLeft;
+                container.classList.add('is-dragging');
+            });
+
+            container.addEventListener('mouseleave', function () {
+                isDragging = false;
+                container.classList.remove('is-dragging');
+            });
+
+            container.addEventListener('mouseup', function () {
+                isDragging = false;
+                container.classList.remove('is-dragging');
+            });
+
+            container.addEventListener('mousemove', function (event) {
+                if (!isDragging) {
+                    return;
+                }
+
+                event.preventDefault();
+                const currentX = event.pageX - container.offsetLeft;
+                container.scrollLeft = startScrollLeft - (currentX - startX);
+            });
         });
     </script>
 </body>

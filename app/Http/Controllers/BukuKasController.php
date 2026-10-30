@@ -385,8 +385,8 @@ class BukuKasController extends Controller
             'year' => ['sometimes', 'integer', 'between:2000,2100'],
             'q' => ['nullable', 'string', 'max:200'],
         ]);
-        $month = (int) ($period['month'] ?? now()->month);
-        $year = (int) ($period['year'] ?? now()->year);
+        $month = (int) ($period['month'] ?? date('m'));
+        $year = (int) ($period['year'] ?? date('Y'));
         $search = trim((string) ($period['q'] ?? ''));
         $monthStart = sprintf('%04d-%02d-01', $year, $month);
         $startDate = $ledgerFilters['start_date'] ?? $monthStart;
