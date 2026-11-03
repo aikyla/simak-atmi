@@ -1,3 +1,17 @@
+@php
+    if (! isset($pages)) {
+        $pages = [
+            ['id' => 'coa', 'title' => 'Chart of Accounts', 'url' => route('coa.index')],
+            ['id' => 'buku-kas', 'title' => 'Buku Kas & Bank', 'url' => route('buku-kas.index')],
+            ['id' => 'anggaran', 'title' => 'Planing & Riil Anggaran', 'url' => route('anggaran.index')],
+        ];
+    }
+    if (! isset($activeWorkspace)) {
+        $activeWorkspace = request()->is('coa*')
+            ? 'coa'
+            : (request()->is('buku-kas*') ? 'buku-kas' : (request()->is('anggaran*') ? 'anggaran' : ''));
+    }
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -236,6 +250,59 @@
             user-select: none;
         }
 
+        .workspace-tabs {
+            margin-bottom: 20px;
+        }
+
+        .workspace-tabs .nav-tabs {
+            border-bottom: 1px solid #D1D5DB;
+            gap: 6px;
+        }
+
+        .workspace-tabs .nav-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid transparent;
+            border-bottom: 0;
+            border-radius: 8px 8px 0 0;
+            color: #4B5563;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 10px 14px;
+            text-decoration: none;
+        }
+
+        .workspace-tabs .nav-link.active {
+            background: #FFFFFF;
+            border-color: #D1D5DB;
+            color: #09354C;
+        }
+
+        .workspace-tab-close {
+            align-items: center;
+            background: transparent;
+            border: 0;
+            color: #6B7280;
+            cursor: pointer;
+            display: inline-flex;
+            font-size: 14px;
+            justify-content: center;
+            padding: 0;
+        }
+
+        .workspace-tab-close:hover {
+            color: #B91C1C;
+        }
+
+        .workspace-tab-pane {
+            display: none;
+        }
+
+        .workspace-tab-pane.active {
+            display: block;
+        }
+
         /* STATE COLLAPSED */
         body.sidebar-collapsed .brand-container {
             width: 70px;
@@ -332,7 +399,7 @@
                 </div>
             </a>
 
-            <a href="{{ url('/coa') }}" class="nav-item {{ request()->is('coa*') ? 'active' : '' }}">
+            <a href="{{ url('/coa') }}" data-workspace-tab="coa" class="nav-item workspace-nav-link {{ request()->is('coa*') ? 'active' : '' }}">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-database nav-icon"></i>
                     <span class="menu-text">Chart of Accounts</span>
@@ -340,7 +407,7 @@
             </a>
 
             @can('access-input-pages')
-                <a href="{{ url('/anggaran') }}" class="nav-item {{ request()->is('anggaran*') ? 'active' : '' }}">
+                <a href="{{ url('/anggaran') }}" data-workspace-tab="anggaran" class="nav-item workspace-nav-link {{ request()->is('anggaran*') ? 'active' : '' }}">
                     <div class="nav-item-content">
                         <i class="fa-solid fa-file-pen nav-icon"></i>
                         <span class="menu-text">Input Anggaran</span>
@@ -355,7 +422,7 @@
                 </a>
             @endcan
 
-            <a href="{{ url('/buku-kas') }}" class="nav-item {{ request()->is('buku-kas*') ? 'active' : '' }}">
+            <a href="{{ url('/buku-kas') }}" data-workspace-tab="buku-kas" class="nav-item workspace-nav-link {{ request()->is('buku-kas*') ? 'active' : '' }}">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-book nav-icon"></i>
                     <span class="menu-text">Buku Kas & Bank</span>
@@ -378,7 +445,27 @@
         </aside>
 
         <main class="main-content">
-            @yield('content')
+            <section id="workspaceShell" data-active-workspace="{{ $activeWorkspace ?? '' }}">
+                <div class="workspace-tabs">
+                    <ul class="nav nav-tabs" id="workspaceTabList" role="tablist">
+                        @foreach ($pages as $page)
+                            <li class="workspace-tab-item" role="presentation" data-workspace-tab-item="{{ $page['id'] }}" style="{{ ($activeWorkspace ?? '') === $page['id'] ? '' : 'display: none;' }}">
+                                <a class="nav-link {{ ($activeWorkspace ?? '') === $page['id'] ? 'active' : '' }}" href="{{ $page['url'] }}" data-workspace-tab-link="{{ $page['id'] }}" role="tab">
+                                    <span>{{ $page['title'] }}</span>
+                                    <button type="button" class="workspace-tab-close" data-close-workspace-tab="{{ $page['id'] }}" aria-label="Tutup tab {{ $page['title'] }}">×</button>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+                <div id="workspaceTabContent">
+                    <div class="workspace-tab-pane active" data-workspace-pane="{{ $activeWorkspace ?? 'default' }}">
+                        <div class="workspace-page-content">
+                            @yield('content')
+                        </div>
+                    </div>
+                </div>
+            </section>
         </main>
     </div>
 
@@ -405,7 +492,10 @@
             document.getElementById('userCard').classList.remove('active');
         });
 
-        document.querySelectorAll('.scrollable-table-container').forEach(function (container) {
+        function initializeDragScroll(root) {
+            const scope = root || document;
+            scope.querySelectorAll('.scrollable-table-container:not([data-drag-scroll-ready])').forEach(function (container) {
+                container.dataset.dragScrollReady = 'true';
             let isDragging = false;
             let startX = 0;
             let startScrollLeft = 0;
@@ -439,6 +529,138 @@
                 event.preventDefault();
                 const currentX = event.pageX - container.offsetLeft;
                 container.scrollLeft = startScrollLeft - (currentX - startX);
+            });
+            });
+        }
+
+        initializeDragScroll(document);
+
+        const workspacePages = @json($pages);
+        const workspaceShell = document.getElementById('workspaceShell');
+        const workspaceTabContent = document.getElementById('workspaceTabContent');
+        const initialWorkspace = workspaceShell.dataset.activeWorkspace;
+        const workspaceCache = new Map(initialWorkspace ? [[initialWorkspace, true]] : []);
+        const workspaceLoading = new Map();
+
+        function workspacePane(key) {
+            return workspaceTabContent.querySelector(`[data-workspace-pane="${key}"]`);
+        }
+
+        function executeWorkspaceScripts(container) {
+            container.querySelectorAll('script').forEach(function (oldScript) {
+                const script = document.createElement('script');
+                Array.from(oldScript.attributes).forEach(attribute => script.setAttribute(attribute.name, attribute.value));
+                script.textContent = oldScript.textContent;
+                oldScript.replaceWith(script);
+            });
+        }
+
+        function activateWorkspaceTab(key) {
+            document.querySelectorAll('[data-workspace-tab-item]').forEach(item => {
+                item.style.display = item.dataset.workspaceTabItem === key ? '' : 'none';
+            });
+            document.querySelectorAll('[data-workspace-tab-link]').forEach(link => {
+                link.classList.toggle('active', link.dataset.workspaceTabLink === key);
+            });
+            workspaceTabContent.querySelectorAll('.workspace-tab-pane').forEach(pane => {
+                pane.classList.toggle('active', pane.dataset.workspacePane === key);
+            });
+            workspaceShell.dataset.activeWorkspace = key;
+        }
+
+        async function loadWorkspaceTab(key, url) {
+            let pane = workspacePane(key);
+            if (!pane) {
+                pane = document.createElement('div');
+                pane.className = 'workspace-tab-pane';
+                pane.dataset.workspacePane = key;
+                workspaceTabContent.appendChild(pane);
+            }
+
+            activateWorkspaceTab(key);
+            if (workspaceCache.has(key)) {
+                return;
+            }
+            if (workspaceLoading.has(key)) {
+                return workspaceLoading.get(key);
+            }
+
+            pane.innerHTML = '<div style="padding: 24px; color: #6B7280;">Memuat halaman...</div>';
+            const request = fetch(url, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                credentials: 'same-origin',
+            })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`Gagal memuat halaman (${response.status}).`);
+                    }
+                    return response.text();
+                })
+                .then(html => {
+                    const documentParser = new DOMParser();
+                    const parsedDocument = documentParser.parseFromString(html, 'text/html');
+                    const content = parsedDocument.querySelector('.workspace-page-content');
+                    if (!content) {
+                        throw new Error('Konten workspace tidak ditemukan.');
+                    }
+                    pane.innerHTML = content.innerHTML;
+                    workspaceCache.set(key, true);
+                    executeWorkspaceScripts(pane);
+                    initializeDragScroll(pane);
+                })
+                .catch(error => {
+                    pane.innerHTML = `<div class="alert-error">${error.message}</div>`;
+                    throw error;
+                })
+                .finally(() => workspaceLoading.delete(key));
+            workspaceLoading.set(key, request);
+            return request;
+        }
+
+        document.querySelectorAll('.workspace-nav-link').forEach(function (link) {
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+                const key = link.dataset.workspaceTab;
+                const tabLink = document.querySelector(`[data-workspace-tab-link="${key}"]`);
+                if (tabLink) {
+                    tabLink.href = link.href;
+                }
+                loadWorkspaceTab(key, link.href).catch(() => {});
+            });
+        });
+
+        document.querySelectorAll('[data-workspace-tab-link]').forEach(function (link) {
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+                loadWorkspaceTab(link.dataset.workspaceTabLink, link.href).catch(() => {});
+            });
+        });
+
+        document.querySelectorAll('[data-close-workspace-tab]').forEach(function (button) {
+            button.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                const key = button.dataset.closeWorkspaceTab;
+                const pane = workspacePane(key);
+                const item = document.querySelector(`[data-workspace-tab-item="${key}"]`);
+                if (pane) {
+                    pane.remove();
+                }
+                if (item) {
+                    item.style.display = 'none';
+                }
+                workspaceCache.delete(key);
+                if (workspaceShell.dataset.activeWorkspace === key) {
+                    const fallback = workspacePages
+                        .map(page => page.id)
+                        .find(pageKey => document.querySelector(`[data-workspace-tab-item="${pageKey}"]`).style.display !== 'none');
+                    if (fallback) {
+                        activateWorkspaceTab(fallback);
+                    } else {
+                        workspaceTabContent.innerHTML = '<div class="workspace-tab-pane active" data-workspace-pane="default"><div style="padding: 24px; color: #6B7280;">Pilih menu untuk membuka workspace.</div></div>';
+                        workspaceShell.dataset.activeWorkspace = '';
+                    }
+                }
             });
         });
     </script>

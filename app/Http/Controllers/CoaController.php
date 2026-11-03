@@ -37,6 +37,7 @@ class CoaController extends Controller
 
         // Urutkan berdasarkan kode akun
         $coas = $query->orderBy('kode_akun', 'asc')->get();
+        $this->attachEndingBalances($coas);
 
         // Ambil semua akun induk untuk pilihan dropdown Modal Tambah/Edit
         $parentAccounts = ChartOfAccount::whereNull('id_ortu')
@@ -58,6 +59,62 @@ class CoaController extends Controller
             'periodLocked',
             'showCoaActions'
         ));
+    }
+
+    private function attachEndingBalances($coas): void
+    {
+        $accounts = ChartOfAccount::query()
+            ->orderBy('kode_akun')
+            ->get(['id_coa', 'id_ortu', 'opening_balance', 'normal_balance', 'kode_akun']);
+        $movements = DB::table('detail_transaksi')
+            ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
+            ->select(
+                'detail_transaksi.id_coa',
+                DB::raw('SUM(detail_transaksi.debit) as total_debit'),
+                DB::raw('SUM(detail_transaksi.kredit) as total_kredit')
+            )
+            ->groupBy('detail_transaksi.id_coa')
+            ->get()
+            ->keyBy('id_coa');
+        $childrenByParent = $accounts->groupBy('id_ortu');
+        $calculating = [];
+
+        $calculate = function ($account) use (&$calculate, $childrenByParent, $movements, &$calculating): float {
+            $accountId = (int) $account->id_coa;
+            if (isset($calculating[$accountId])) {
+                return (float) ($account->ending_balance ?? 0);
+            }
+
+            $children = $childrenByParent->get($accountId, collect());
+            if ($children->isEmpty()) {
+                $movement = $movements->get($accountId);
+                $debit = (float) ($movement->total_debit ?? 0);
+                $credit = (float) ($movement->total_kredit ?? 0);
+                $normalBalance = $account->accounting_normal_balance;
+                $account->ending_balance = round(
+                    (float) $account->opening_balance
+                    + ($normalBalance === 'CREDIT' ? $credit - $debit : $debit - $credit),
+                    2
+                );
+
+                return $account->ending_balance;
+            }
+
+            $calculating[$accountId] = true;
+            $account->ending_balance = round($children->sum(fn ($child) => $calculate($child)), 2);
+            unset($calculating[$accountId]);
+
+            return $account->ending_balance;
+        };
+
+        foreach ($accounts as $account) {
+            $calculate($account);
+        }
+
+        $balances = $accounts->keyBy('id_coa')->map(fn ($account) => $account->ending_balance);
+        foreach ($coas as $account) {
+            $account->ending_balance = (float) ($balances->get($account->id_coa) ?? 0);
+        }
     }
 
     /**

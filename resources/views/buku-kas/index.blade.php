@@ -611,17 +611,10 @@
                         @if ($showTransactionActions)
                             <td class="no-print" style="text-align: center; white-space: nowrap;">
                                 @if ($transaction->transactionId !== null)
-                                    <button type="button" class="btn-ledger-action btn-ledger-edit" title="Edit transaksi"
-                                        onclick="openTransactionModal(this)"
-                                        data-url="{{ route('buku-kas.transactions.update', $transaction->transactionId) }}"
-                                        data-date="{{ $transaction->transactionDate }}"
-                                        data-description="{{ $transaction->description }}"
-                                        data-amount="{{ $transaction->amount }}"
-                                        data-type="{{ $transaction->type }}"
-                                        data-coa-id="{{ $transaction->coaId }}"
-                                        data-counterpart-id="{{ $transaction->counterpartId }}">
+                                    <a class="btn-ledger-action btn-ledger-edit" title="Edit transaksi"
+                                        href="{{ route('buku-kas.transactions.edit', $transaction->transactionId, false) }}?account={{ urlencode($accountKey) }}&month={{ $month }}&year={{ $year }}&q={{ urlencode($search) }}">
                                         <i class="fa-regular fa-pen-to-square"></i>
-                                    </button>
+                                    </a>
                                     <form action="{{ route('buku-kas.transactions.destroy', $transaction->transactionId) }}" method="POST" style="display:inline" class="delete-transaction-form">
                                         @csrf
                                         @method('DELETE')
@@ -690,8 +683,15 @@
                 <input type="hidden" name="q" value="{{ $search }}">
                 <input type="hidden" name="type" id="editTransactionType">
                 <input type="hidden" name="source_coa_id" id="editTransactionSourceCoaId">
+                <label for="editTransactionNoRef">No. Ref</label>
+                <input id="editTransactionNoRef" type="text" name="no_ref" maxlength="100" required>
                 <label for="editTransactionDate">Tanggal</label>
                 <input id="editTransactionDate" type="date" name="transaction_date" max="{{ date('Y-m-d') }}" required>
+                <label>Kategori Sumber Dana</label>
+                <div class="radio-group" style="margin-bottom: 12px;">
+                    <label class="radio-option"><input type="radio" name="fund_type" value="cash" id="editFundCash"> Buku Kas</label>
+                    <label class="radio-option"><input type="radio" name="fund_type" value="bank" id="editFundBank"> Buku Bank</label>
+                </div>
                 <label for="editTransactionDescription">Deskripsi</label>
                 <input id="editTransactionDescription" type="text" name="description" maxlength="2000" required>
                 <label for="editTransactionCoaSearchInput">COA Lawan Transaksi</label>
@@ -701,6 +701,13 @@
                     <i class="fa-solid fa-magnifying-glass search-icon"></i>
                     <div id="editTransactionCoaOptions" class="coa-searchable-options" role="listbox"></div>
                 </div>
+                <label for="editTransactionBudget">Pos RAB</label>
+                <select id="editTransactionBudget" name="id_deskripsi" class="form-control">
+                    <option value="">Tidak dikaitkan ke pos RAB</option>
+                    @foreach ($budgetItems as $budgetItem)
+                        <option value="{{ $budgetItem->id_deskripsi }}" data-category="{{ $budgetItem->kategori }}">{{ $budgetItem->nama_deskripsi }}</option>
+                    @endforeach
+                </select>
                 <label for="editTransactionAmount">Nominal (Rp)</label>
                 <input id="editTransactionAmount" type="text" name="amount" class="form-control" inputmode="numeric" autocomplete="off" required>
                 <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; width: 100%;">
@@ -775,7 +782,11 @@
         function openTransactionModal(button) {
             const form = document.getElementById('editTransactionForm');
             form.action = button.dataset.url;
+            document.getElementById('editTransactionNoRef').value = button.dataset.reference || '';
             document.getElementById('editTransactionDate').value = button.dataset.date;
+            document.getElementById('editFundCash').checked = button.dataset.fundType === 'cash';
+            document.getElementById('editFundBank').checked = button.dataset.fundType === 'bank';
+            document.getElementById('editTransactionBudget').value = button.dataset.budgetId || '';
             document.getElementById('editTransactionDescription').value = button.dataset.description;
             document.getElementById('editTransactionSourceCoaId').value = button.dataset.coaId;
             setSelectedEditCoa(button.dataset.counterpartId || '');

@@ -133,6 +133,7 @@ class TransaksiController extends Controller
         }
 
         $requiredHeaders = [
+            'no ref',
             'tanggal',
             'sumber',
             'jenis',
@@ -188,6 +189,7 @@ class TransaksiController extends Controller
 
             $rows[] = [
                 'transaction_date' => (string) $dateValue,
+                'no_ref' => trim((string) ($line[array_search('no ref', $headers, true)] ?? '')),
                 'fund_type' => $fundType,
                 'source_coa_id' => $accountsByCode->get($sourceCode)?->id_coa,
                 'type' => $transactionType,
@@ -306,6 +308,7 @@ class TransaksiController extends Controller
 
         $validator = Validator::make(['transactions' => $rows], [
             'transactions' => ['required', 'array', 'min:1', 'max:100'],
+            'transactions.*.no_ref' => ['required', 'string', 'max:100'],
             'transactions.*.transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'transactions.*.fund_type' => ['required', 'in:cash,bank'],
             'transactions.*.source_coa_id' => ['required', 'integer'],
@@ -419,6 +422,7 @@ class TransaksiController extends Controller
                 }
 
                 $transaksi = Transaksi::create([
+                    'no_ref' => trim($row['no_ref']),
                     'tgl_transaksi' => $row['transaction_date'],
                     'sumber_dana' => $row['fund_type'] === 'cash' ? 'kas' : 'bank',
                     'id_sumber_coa' => $row['source_coa_id'],

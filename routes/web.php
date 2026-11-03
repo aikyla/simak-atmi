@@ -70,6 +70,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/buku-kas/cetak', [BukuKasController::class, 'print'])->name('buku-kas.print');
     Route::get('/buku-kas/ekspor', [BukuKasController::class, 'export'])->name('buku-kas.export');
     Route::middleware('can:manage-bank-transactions')->group(function () {
+        Route::get('/buku-kas/transaksi/{transaction}/edit', [BukuKasController::class, 'editTransaction'])->name('buku-kas.transactions.edit');
         Route::put('/buku-kas/transaksi/{transaction}', [BukuKasController::class, 'updateTransaction'])->middleware('period.lock')->name('buku-kas.transactions.update');
         Route::delete('/buku-kas/transaksi/{transaction}', [BukuKasController::class, 'destroyTransaction'])->middleware('period.lock')->name('buku-kas.transactions.destroy');
     });

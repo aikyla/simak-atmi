@@ -4,6 +4,9 @@
 
 @section('content')
 <style>
+    .font-weight-bold { font-weight: 800 !important; }
+    .font-weight-normal { font-weight: 400 !important; }
+
     /* PAGE HEADER CONTAINER */
     .header-section {
         margin-bottom: 24px;
@@ -328,11 +331,6 @@
             <i class="fa-solid fa-circle-plus"></i> Tambah COA Baru
         </button>
         @endcan
-        @can('edit-coa')
-        <button type="submit" form="bulk-saldo-form" class="btn-add-coa" style="background-color: #09354C; border: none; border-radius: 8px; padding: 10px 16px;">
-            <i class="fa-solid fa-floppy-disk"></i> Simpan Semua Saldo Awal
-        </button>
-        @endcan
     </div>
 </div>
 
@@ -372,17 +370,13 @@
 
     <!-- TABEL COA DINAMIS -->
     <div class="table-container">
-        @can('edit-coa')
-        <form id="bulk-saldo-form" method="POST" action="{{ route('coa.opening-balances') }}">
-            @csrf
-        @endcan
         <div class="scrollable-table-container" style="width: 100%; cursor: grab; overflow-x: auto; -webkit-overflow-scrolling: touch;">
         <table class="coa-table">
             <thead>
                 <tr>
                     <th style="width: 160px;">Kode Akun</th>
                     <th>Nama Akun</th>
-                    <th style="width: 150px;">Saldo Awal</th>
+                    <th style="width: 150px;">Saldo Akhir</th>
                     <th style="width: 140px;">Tipe Akun</th>
                     <th style="width: 140px;">Target Laporan</th>
                     <th style="width: 100px;">Sifat</th>
@@ -401,24 +395,14 @@
                         $paddingLeft = $isHeader ? 'padding-left: 14px;' : 'padding-left: 38px;';
                     @endphp
                     <tr>
-                        <td style="{{ $fontWeight }} text-align: center;">
-                            {{ $coa->kode_akun }}
+                        <td class="{{ $isHeader ? 'font-weight-bold' : 'font-weight-normal' }}" style="{{ $fontWeight }} text-align: center;">
+                            <span class="{{ $isHeader ? 'font-weight-bold' : 'font-weight-normal' }}">{{ $coa->kode_akun }}</span>
                         </td>
-                        <td style="{{ $fontWeight }} {{ $paddingLeft }}">
-                            @if(!$isHeader) @endif {{ $coa->nama_akun }}
+                        <td class="{{ $isHeader ? 'font-weight-bold' : 'font-weight-normal' }}" style="{{ $fontWeight }} {{ $paddingLeft }}">
+                            <span class="{{ $isHeader ? 'font-weight-bold' : 'font-weight-normal' }}">{{ $coa->nama_akun }}</span>
                         </td>
-                        <td style="text-align: right;">
-                            @if($isHeader)
-                                Rp{{ number_format((float) $coa->opening_balance, 2, ',', '.') }}
-                            @else
-                                <input type="text"
-                                    name="saldo_awal[{{ $coa->id_coa }}]"
-                                    value="{{ number_format((float) $coa->opening_balance, 0, ',', '.') }}"
-                                    class="form-control form-control-sm rupiah-bulk-input"
-                                    style="max-width: 150px; margin: 0 auto; text-align: center; border: 1px solid #D1D5DB; color: #000000 !important; opacity: 1; @if(!auth()->user()->hasRole('Admin')) background-color: #F8FAFC; cursor: not-allowed; @endif"
-                                    inputmode="numeric"
-                                    @readonly(!auth()->user()->hasRole('Admin'))>
-                            @endif
+                        <td style="text-align: right; {{ $isHeader ? 'font-weight: 800;' : '' }}">
+                            Rp{{ number_format((float) ($coa->ending_balance ?? 0), 2, ',', '.') }}
                         </td>
                         <td style="text-align: center;">{{ $coa->tipe_akun }}</td>
                         <td style="text-align: center;">{{ $targetLaporan }}</td>
@@ -444,9 +428,6 @@
             </tbody>
         </table>
         </div>
-        @can('edit-coa')
-        </form>
-        @endcan
         <div style="margin-top: 20px; font-size: 13px; color: #6B7280;">
             Menampilkan <b>{{ $coas->count() }}</b> akun
         </div>
@@ -474,7 +455,7 @@
 
             <div class="form-group">
                 <label>Saldo Awal</label>
-                <input type="text" name="opening_balance" id="inputOpeningBalance" class="form-control" inputmode="numeric" value="0" placeholder="0">
+                <input type="text" name="opening_balance" id="inputOpeningBalance" class="form-control rupiah-input" inputmode="numeric" value="0" placeholder="0">
             </div>
 
             <div class="form-group">
@@ -608,40 +589,6 @@
         const openingBalance = document.getElementById('inputOpeningBalance');
         openingBalance.disabled = false;
         openingBalance.value = openingBalance.value.replace(/\./g, '').replace(',', '.') || '0';
-    });
-
-    document.querySelectorAll('.rupiah-bulk-input').forEach(function (input) {
-        input.addEventListener('input', function () {
-            const digits = this.value.replace(/\D/g, '');
-            this.value = digits ? Number(digits).toLocaleString('id-ID') : '0';
-        });
-    });
-
-    document.querySelectorAll('.rupiah-bulk-input').forEach(function (input) {
-        input.addEventListener('keydown', function (event) {
-            if (!['ArrowUp', 'ArrowDown', 'Enter'].includes(event.key)) {
-                return;
-            }
-
-            const inputs = Array.from(document.querySelectorAll('.rupiah-bulk-input'));
-            const currentIndex = inputs.indexOf(event.currentTarget);
-            const direction = event.key === 'ArrowUp' ? -1 : 1;
-            const nextIndex = currentIndex + direction;
-
-            if (currentIndex === -1 || nextIndex < 0 || nextIndex >= inputs.length) {
-                return;
-            }
-
-            event.preventDefault();
-            inputs[nextIndex].focus();
-            inputs[nextIndex].select();
-        });
-    });
-
-    document.getElementById('bulk-saldo-form')?.addEventListener('submit', function () {
-        this.querySelectorAll('.rupiah-bulk-input').forEach(function (input) {
-            input.value = input.value.replace(/\./g, '').replace(',', '.') || '0';
-        });
     });
 
     function openImportModal() {

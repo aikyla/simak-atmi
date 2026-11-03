@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\ChartOfAccount;
+use App\Models\MasterDeskripsi;
 use App\Models\PeriodLock;
 use App\Models\Transaksi;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,6 +42,10 @@ class BukuKasController extends Controller
             ->whereDoesntHave('children')
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);
+        $data['budgetItems'] = MasterDeskripsi::query()
+            ->orderBy('urutan')
+            ->orderBy('nama_deskripsi')
+            ->get(['id_deskripsi', 'nama_deskripsi', 'kategori']);
         $printQuery = clone $data['query'];
         $data['transactions'] = $this->ledgerCollection(
             $data['query'],
@@ -193,6 +198,12 @@ class BukuKasController extends Controller
 
     public function updateTransaction(Request $request, Transaksi $transaction)
     {
+        if (is_string($request->input('amount'))) {
+            $request->merge([
+                'amount' => str_replace('.', '', $request->input('amount')),
+            ]);
+        }
+
         $validated = $request->validate([
             'account' => ['required', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (! in_array($value, $this->transactionAccountKeys(), true)
@@ -203,6 +214,9 @@ class BukuKasController extends Controller
             'month' => ['sometimes', 'integer', 'between:1,12'],
             'year' => ['sometimes', 'integer', 'between:2000,2100'],
             'q' => ['nullable', 'string', 'max:200'],
+            'no_ref' => ['required', 'string', 'max:100'],
+            'fund_type' => ['required', Rule::in(['cash', 'bank'])],
+            'id_deskripsi' => ['nullable', 'integer', 'exists:master_deskripsi,id_deskripsi'],
             'transaction_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'description' => ['required', 'string', 'max:2000'],
             'amount' => ['required', 'regex:/^\d+$/', 'numeric', 'min:1', 'max:9999999999999'],
@@ -212,6 +226,12 @@ class BukuKasController extends Controller
         ]);
         $this->assertTransactionInAccount($transaction, $validated['account']);
         abort_unless((int) $validated['source_coa_id'] === (int) $transaction->id_sumber_coa, 422, 'Akun transaksi tidak sesuai.');
+        abort_unless(
+            ($validated['fund_type'] === 'cash' && $transaction->sumber_dana === 'kas')
+                || ($validated['fund_type'] === 'bank' && $transaction->sumber_dana === 'bank'),
+            422,
+            'Kategori sumber dana tidak sesuai dengan transaksi.'
+        );
         if ((int) $validated['coa_id'] === (int) $validated['source_coa_id']) {
             return redirect()->back()->withErrors([
                 'error' => 'Transaksi tidak valid. Akun sumber dan akun lawan tidak boleh sama.',
@@ -235,7 +255,9 @@ class BukuKasController extends Controller
 
         DB::transaction(function () use ($transaction, $sourceDetail, $counterpartDetail, $sourceIsDebit, $amount, $validated) {
             $transaction->update([
+                'no_ref' => trim($validated['no_ref']),
                 'tgl_transaksi' => $validated['transaction_date'],
+                'id_deskripsi' => $validated['id_deskripsi'] ?? null,
                 'deskripsi' => trim($validated['description']),
             ]);
             $sourceDetail->update([
@@ -253,8 +275,32 @@ class BukuKasController extends Controller
             );
         });
 
-        return redirect()->route('buku-kas.index', $this->ledgerRedirectParameters($request, $validated['account']))
+        return redirect()->route('buku-kas.index')
             ->with('success', 'Transaksi '.$this->transactionBookLabel($transaction).' berhasil diperbarui.');
+    }
+
+    public function editTransaction(Request $request, Transaksi $transaction)
+    {
+        $account = $request->query('account', $transaction->sumber_dana === 'kas' ? 'cash' : (string) $transaction->id_sumber_coa);
+        $this->assertTransactionInAccount($transaction, (string) $account);
+
+        $transaction->load(['details.coa', 'budgetItem']);
+        $counterpart = $transaction->details->first(
+            fn ($detail) => (int) $detail->id_coa !== (int) $transaction->id_sumber_coa
+        );
+
+        return view('buku-kas.edit', [
+            'transaction' => $transaction,
+            'counterpart' => $counterpart?->coa,
+            'cashAccounts' => ChartOfAccount::query()->cashSources()->orderBy('kode_akun')->get(['id_coa', 'kode_akun', 'nama_akun']),
+            'bankAccounts' => ChartOfAccount::query()->bankSources()->orderBy('kode_akun')->get(['id_coa', 'kode_akun', 'nama_akun']),
+            'coaOptions' => ChartOfAccount::query()->whereDoesntHave('children')->orderBy('kode_akun')->get(['id_coa', 'kode_akun', 'nama_akun']),
+            'budgetItems' => MasterDeskripsi::query()->orderBy('urutan')->orderBy('nama_deskripsi')->get(['id_deskripsi', 'nama_deskripsi', 'kategori']),
+            'accountKey' => $account,
+            'month' => $request->query('month', $transaction->tgl_transaksi->month),
+            'year' => $request->query('year', $transaction->tgl_transaksi->year),
+            'search' => $request->query('q', ''),
+        ]);
     }
 
     public function destroyTransaction(Request $request, Transaksi $transaction)
@@ -280,7 +326,7 @@ class BukuKasController extends Controller
             $transaction->delete();
         });
 
-        return redirect()->route('buku-kas.index', $this->ledgerRedirectParameters($request, $validated['account']))
+        return redirect()->route('buku-kas.index')
             ->with('success', 'Transaksi '.($transaction->sumber_dana === 'kas' ? 'Buku Kas' : 'Buku Bank').' berhasil dihapus.');
     }
 
@@ -416,7 +462,7 @@ class BukuKasController extends Controller
             : $totalIncome - $totalExpense);
 
         $query = Transaksi::query()
-            ->with(['details.coa'])
+            ->with(['details.coa', 'budgetItem'])
             ->when($generalLedger, fn (Builder $builder) => $builder->whereHas(
                 'details',
                 fn (Builder $details) => $details->where('id_coa', $ledgerCoaId)
@@ -431,6 +477,7 @@ class BukuKasController extends Controller
                 : null;
             $query->where(function (Builder $builder) use ($search, $referenceId) {
                 $builder->where('deskripsi', 'like', '%'.$search.'%');
+                $builder->orWhere('no_ref', 'like', '%'.$search.'%');
                 if ($referenceId !== null) {
                     $builder->orWhere('id_transaksi', $referenceId);
                 }
@@ -678,7 +725,10 @@ class BukuKasController extends Controller
             return (object) [
                 'transactionId' => $transaction->id_transaksi,
                 'coaId' => $transaction->id_sumber_coa,
-                'reference' => 'TRX-'.str_pad((string) $transaction->id_transaksi, 6, '0', STR_PAD_LEFT),
+                'reference' => $transaction->no_ref ?: 'TRX-'.str_pad((string) $transaction->id_transaksi, 6, '0', STR_PAD_LEFT),
+                'fundType' => $transaction->sumber_dana === 'kas' ? 'cash' : 'bank',
+                'budgetId' => $transaction->id_deskripsi,
+                'budgetCategory' => $transaction->budgetItem?->kategori,
                 'date' => $transaction->tgl_transaksi->format('d/m/Y'),
                 'transactionDate' => $transaction->tgl_transaksi->format('Y-m-d'),
                 'counterpartCode' => $counterpart?->kode_akun ?? '-',

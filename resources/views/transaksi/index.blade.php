@@ -380,6 +380,11 @@
             </div>
 
             <div class="form-group-transaksi">
+                <label class="form-label-transaksi" for="singleNoRef">No. Ref</label>
+                <input type="text" class="input-gray" id="singleNoRef" name="transactions[0][no_ref]" value="{{ old('transactions.0.no_ref') }}" maxlength="100" required>
+            </div>
+
+            <div class="form-group-transaksi">
                 <span class="form-label-transaksi">Kategori Sumber Dana</span>
                 <div class="radio-group">
                     <label class="radio-option"><input type="radio" name="transactions[0][fund_type]" value="cash" @checked(old('transactions.0.fund_type', 'cash') === 'cash')> Buku Kas</label>
@@ -448,6 +453,7 @@
                     <thead>
                         <tr>
                             <th style="width:50px;">No</th>
+                            <th style="width:150px;">No. Ref</th>
                             <th style="width:140px;">Tanggal</th>
                             <th style="width:120px;">Sumber</th>
                             <th style="width:230px;">Sumber Kas / Rekening Bank</th>
@@ -473,6 +479,7 @@
 <template id="bulkRowTemplate">
     <tr>
         <td data-row-number style="text-align:center; font-weight:700;"></td>
+        <td><input type="text" class="input-table-cell" data-field="no_ref" maxlength="100" required></td>
         <td><input type="date" class="input-table-cell period-date-input" data-field="transaction_date" max="{{ date('Y-m-d') }}" required></td>
         <td>
             <select class="input-table-cell" data-field="fund_type">
@@ -510,7 +517,7 @@
     <div class="modal-box">
         <h2 id="importModalTitle" style="font-size:18px; font-weight:800; color:#111827; margin-bottom:16px;">Import Excel Transaksi</h2>
         <p style="font-size:13px; color:#6B7280; margin-bottom:10px;">Unggah .xls, .xlsx, atau .csv. Baris pertama harus berisi judul kolom:</p>
-        <p style="font-size:12px; color:#374151; margin-bottom:16px;">tanggal, sumber, kode coa sumber (akun kas/rekening bank sesuai sumber), jenis, kode coa lawan, deskripsi, nominal, pos rab (opsional)</p>
+        <p style="font-size:12px; color:#374151; margin-bottom:16px;">no ref, tanggal, sumber, kode coa sumber (akun kas/rekening bank sesuai sumber), jenis, kode coa lawan, deskripsi, nominal, pos rab (opsional)</p>
         <form action="{{ route('transaksi.import') }}" method="POST" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="input_mode" value="import">
