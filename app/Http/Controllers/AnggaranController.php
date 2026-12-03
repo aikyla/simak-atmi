@@ -31,12 +31,7 @@ class AnggaranController extends Controller
             ->where('bulan', $bulan)
             ->get();
 
-        $periodDescriptionIds = $rawBudgets
-            ->pluck('id_deskripsi')
-            ->filter()
-            ->unique();
         $deskripsis = MasterDeskripsi::with('coa')
-            ->whereIn('id_deskripsi', $periodDescriptionIds)
             ->orderBy('urutan', 'asc')
             ->get();
 
@@ -76,22 +71,13 @@ class AnggaranController extends Controller
                 }
             }
 
-            $copiedDescriptionIds = collect($sourceBudgets)
-                ->pluck('id_deskripsi')
-                ->filter()
-                ->unique();
-            $deskripsis = MasterDeskripsi::with('coa')
-                ->whereIn('id_deskripsi', $periodDescriptionIds->merge($copiedDescriptionIds))
-                ->orderBy('urutan', 'asc')
-                ->get();
-            $cashInItems = $deskripsis->where('kategori', 'CASH_IN');
-            $cashOutItems = $deskripsis->where('kategori', 'CASH_OUT');
         }
 
         $coas = ChartOfAccount::whereNotNull('id_ortu')
             ->where('kode_akun', '!=', '1.120.250')
             ->orderBy('kode_akun', 'asc')
             ->get();
+        $businessLines = MasterDeskripsi::BUSINESS_LINES;
 
         return view('anggaran.index', compact(
             'cashInItems',
@@ -100,7 +86,8 @@ class AnggaranController extends Controller
             'tahun',
             'bulan',
             'coas',
-            'periodLocked'
+            'periodLocked',
+            'businessLines'
         ));
     }
 
@@ -416,6 +403,7 @@ class AnggaranController extends Controller
             'nama_deskripsi' => 'required|string|max:255',
             'id_coa'         => 'required|exists:coa,id_coa',
             'kategori'       => 'required|in:CASH_IN,CASH_OUT',
+            'lini_usaha'     => 'nullable|in:'.implode(',', array_keys(MasterDeskripsi::BUSINESS_LINES)),
             'bulan'          => 'required|integer|between:1,12',
             'tahun'          => 'required|integer|between:2000,2100',
         ]);
@@ -425,6 +413,7 @@ class AnggaranController extends Controller
                 'nama_deskripsi' => trim($request->nama_deskripsi),
                 'id_coa'         => $request->id_coa,
                 'kategori'       => $request->kategori,
+                'lini_usaha'     => $request->input('lini_usaha') ?: MasterDeskripsi::DEFAULT_BUSINESS_LINE,
                 'urutan'         => (int) MasterDeskripsi::max('urutan') + 1,
             ]);
 
@@ -465,6 +454,7 @@ class AnggaranController extends Controller
             'nama_deskripsi' => 'required|string|max:255',
             'id_coa'         => 'required|exists:coa,id_coa',
             'kategori'       => 'required|in:CASH_IN,CASH_OUT',
+            'lini_usaha'     => 'nullable|in:'.implode(',', array_keys(MasterDeskripsi::BUSINESS_LINES)),
         ]);
 
         $previousName = $deskripsi->nama_deskripsi;
@@ -472,6 +462,7 @@ class AnggaranController extends Controller
             'nama_deskripsi' => trim($request->nama_deskripsi),
             'id_coa'         => $request->id_coa,
             'kategori'       => $request->kategori,
+            'lini_usaha'     => $request->input('lini_usaha') ?: ($deskripsi->lini_usaha ?: MasterDeskripsi::DEFAULT_BUSINESS_LINE),
         ]);
 
         $this->reindexUrutan();

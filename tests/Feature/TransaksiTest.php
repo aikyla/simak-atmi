@@ -68,6 +68,7 @@ class TransaksiTest extends TestCase
             $table->unsignedBigInteger('id_coa')->nullable();
             $table->string('nama_deskripsi');
             $table->enum('kategori', ['CASH_IN', 'CASH_OUT']);
+            $table->enum('lini_usaha', ['TRAINING', 'EDUKASI', 'PRODUKSI', 'ARS'])->default('EDUKASI');
             $table->integer('urutan')->default(0);
             $table->timestamps();
         });
@@ -172,6 +173,68 @@ class TransaksiTest extends TestCase
         ]);
         $this->assertDatabaseMissing('activity_logs', [
             'deskripsi' => 'Membuat transaksi #'.$transaction->id_transaksi.': Penerimaan kuliah',
+        ]);
+    }
+
+    public function test_transaction_is_linked_to_the_unique_rab_position_for_its_coa(): void
+    {
+        $trainingExpense = MasterDeskripsi::create([
+            'id_coa' => $this->expenseAccount->id_coa,
+            'nama_deskripsi' => 'Biaya Training',
+            'kategori' => 'CASH_OUT',
+            'lini_usaha' => 'TRAINING',
+            'urutan' => 2,
+        ]);
+
+        $this->post(route('transaksi.store'), [
+            'input_mode' => 'single',
+            'transactions' => [[
+                'transaction_date' => '2026-09-28',
+                'fund_type' => 'cash',
+                'source_coa_id' => $this->cashAccount->id_coa,
+                'type' => 'expense',
+                'counterpart_coa_id' => $this->expenseAccount->id_coa,
+                'description' => 'Pengadaan training',
+                'amount' => '2500',
+            ]],
+        ])
+            ->assertRedirect(route('transaksi.index'));
+
+        $this->assertDatabaseHas('transaksi', [
+            'id_deskripsi' => $trainingExpense->id_deskripsi,
+            'deskripsi' => 'Pengadaan training',
+        ]);
+    }
+
+    public function test_transaction_is_not_guessed_when_a_coa_has_multiple_rab_positions(): void
+    {
+        foreach (['EDUKASI', 'PRODUKSI'] as $index => $line) {
+            MasterDeskripsi::create([
+                'id_coa' => $this->expenseAccount->id_coa,
+                'nama_deskripsi' => 'Pos biaya '.$line,
+                'kategori' => 'CASH_OUT',
+                'lini_usaha' => $line,
+                'urutan' => $index + 2,
+            ]);
+        }
+
+        $this->post(route('transaksi.store'), [
+            'input_mode' => 'single',
+            'transactions' => [[
+                'transaction_date' => '2026-09-28',
+                'fund_type' => 'cash',
+                'source_coa_id' => $this->cashAccount->id_coa,
+                'type' => 'expense',
+                'counterpart_coa_id' => $this->expenseAccount->id_coa,
+                'description' => 'Biaya dengan COA ambigu',
+                'amount' => '2500',
+            ]],
+        ])
+            ->assertRedirect(route('transaksi.index'));
+
+        $this->assertDatabaseHas('transaksi', [
+            'id_deskripsi' => null,
+            'deskripsi' => 'Biaya dengan COA ambigu',
         ]);
     }
 

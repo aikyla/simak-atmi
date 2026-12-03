@@ -318,6 +318,46 @@
         color: #9CA3AF;
     }
 
+    .report-tabs {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 0 0 18px;
+    }
+
+    .report-tab {
+        display: inline-flex;
+        align-items: center;
+        padding: 9px 14px;
+        border: 1px solid #CBD5E1;
+        border-radius: 999px;
+        color: #074768;
+        background: #F8FAFC;
+        font-size: 12px;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .report-tab.active {
+        border-color: #074768;
+        color: #fff;
+        background: #074768;
+    }
+
+    .training-table .row-section { background: #D1D5DB; }
+    .training-table .row-group { background: #F3F4F6; }
+    .training-table .row-subtotal { background: #E5E7EB; }
+    .training-table .row-total,
+    .training-table .row-final { background: #D1D5DB; font-weight: 800; }
+    .training-table .row-detail:nth-child(even) { background: #FAFAFA; }
+    .training-table td.amount-cell { text-align: right; white-space: nowrap; }
+    .training-table th:nth-child(2) { background: #EDE9FE; }
+    .training-table th:nth-child(3) { background: #FCE7F3; }
+    .training-table td:nth-child(2) { background: #F5F3FF; }
+    .training-table td:nth-child(3) { background: #FDF2F8; }
+    .coa-code { display: block; margin-bottom: 2px; color: #6B7280; font-size: 11px; }
+    .table-note { margin-top: 10px; color: #6B7280; font-size: 11px; }
+
     @media (max-width: 1000px) {
         .metrics-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -345,6 +385,7 @@
         .topbar,
         .sidebar,
         .filter-bar,
+        .report-tabs,
         .btn-action-row,
         .period-label,
         .metrics-grid-4,
@@ -409,6 +450,7 @@
             'tahun' => $year,
             'tanggal_mulai' => $tanggalMulai,
             'tanggal_akhir' => $tanggalAkhir,
+            'lini' => $displayLine,
         ]) }}">
             <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Ekspor Excel
         </a>
@@ -417,6 +459,7 @@
 
 <div class="laporan-card">
     <form class="filter-bar" method="GET" action="{{ route('laporan.laba-rugi') }}">
+        <input type="hidden" name="lini" value="{{ $displayLine }}">
         <div class="filter-field">
             <label for="bulan">Bulan</label>
             <select class="periode-select" name="bulan" id="bulan">
@@ -449,6 +492,56 @@
 
     <p class="period-label">Periode laporan: <strong>{{ $period }}</strong></p>
 
+    <nav class="report-tabs" aria-label="Pilih tampilan laporan laba rugi">
+        <a class="report-tab{{ $displayLine === 'ALL' ? ' active' : '' }}" href="{{ route('laporan.laba-rugi', ['bulan' => $month, 'tahun' => $year, 'tanggal_mulai' => $tanggalMulai, 'tanggal_akhir' => $tanggalAkhir, 'lini' => 'ALL']) }}">Laba Rugi Umum</a>
+        <a class="report-tab{{ $displayLine === 'TRAINING' ? ' active' : '' }}" href="{{ route('laporan.laba-rugi', ['bulan' => $month, 'tahun' => $year, 'tanggal_mulai' => $tanggalMulai, 'tanggal_akhir' => $tanggalAkhir, 'lini' => 'TRAINING']) }}">Training</a>
+    </nav>
+
+    @if ($displayLine === 'TRAINING')
+        <div class="table-container training-table">
+            <table class="laporan-table">
+                <thead>
+                    <tr>
+                        <th>COA / Pos Anggaran</th>
+                        <th>RAB Bulanan</th>
+                        <th>Realisasi ({{ $period }})</th>
+                        <th>Sisa Anggaran</th>
+                        <th>Persentase Riil</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($trainingReport['rows'] as $row)
+                        <tr class="row-{{ $row['type'] }}">
+                            <td style="padding-left: {{ 12 + ($row['depth'] * 18) }}px">
+                                @if (isset($row['kode_akun']))
+                                    <span class="coa-code">{{ $row['kode_akun'] }}</span>
+                                @endif
+                                {{ $row['label'] }}
+                            </td>
+                            @foreach (['budget', 'actual', 'remaining'] as $amountKey)
+                                <td class="amount-cell">
+                                    @if (isset($row[$amountKey]))
+                                        @php $amount = $row[$amountKey]; @endphp
+                                        @if (isset($row['account_id']) && $amountKey === 'actual')
+                                            <a class="account-amount-link{{ $amount < 0 ? ' amount-negative' : '' }}" href="{{ route('buku-kas.index', ['coa_id' => $row['account_id'], 'start_date' => $tanggalMulai, 'end_date' => $tanggalAkhir]) }}">{{ $formatAmount($amount) }}</a>
+                                        @else
+                                            <span class="{{ $amount < 0 ? 'amount-negative' : '' }}">{{ $formatAmount($amount) }}</span>
+                                        @endif
+                                    @endif
+                                </td>
+                            @endforeach
+                            <td class="amount-cell">
+                                @isset($row['percentage'])
+                                    {{ number_format($row['percentage'], 2, ',', '.') }}%
+                                @endisset
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        <p class="table-note">Realisasi dihitung dari transaksi pada rentang tanggal terpilih. Total Biaya mencakup Operasional, Overhead, dan Investasi, mengikuti format Training RAB Riil.</p>
+    @else
     <div class="metrics-grid-4">
         <div class="metric-item-card metric-card-green">
             <span class="metric-label metric-label-green">Total Pendapatan</span>
@@ -529,6 +622,7 @@
     <p class="pagination-summary">
         Menampilkan {{ $rows->count() }} baris laporan
     </p>
+    @endif
 </div>
 <script>
     (() => {

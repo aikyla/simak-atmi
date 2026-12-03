@@ -530,12 +530,22 @@
     </div>
 </div>
 
+@php
+    $transactionBudgetOptions = $budgetItems->map(fn ($item) => [
+        'id' => $item->id_deskripsi,
+        'coa' => $item->id_coa,
+        'label' => $item->nama_deskripsi,
+        'category' => $item->kategori,
+        'line' => $businessLines[$item->lini_usaha] ?? $businessLines[\App\Models\MasterDeskripsi::DEFAULT_BUSINESS_LINE],
+    ])->values();
+@endphp
+
 <script>
     const transactionAccounts = {
         cashSource: @json($cashSourceAccounts->map(fn ($account) => ['id' => $account->id_coa, 'label' => $account->kode_akun.' - '.$account->nama_akun])->values()),
         bank: @json($bankAccounts->map(fn ($account) => ['id' => $account->id_coa, 'label' => $account->kode_akun.' - '.$account->nama_akun])->values()),
         counterpart: @json($counterpartAccounts->map(fn ($account) => ['id' => $account->id_coa, 'label' => $account->kode_akun.' - '.$account->nama_akun])->values()),
-        budget: @json($budgetItems->map(fn ($item) => ['id' => $item->id_deskripsi, 'label' => $item->nama_deskripsi, 'category' => $item->kategori])->values())
+        budget: @json($transactionBudgetOptions)
     };
 
     const periodLockAlert = document.getElementById('periodLockAlert');
@@ -638,6 +648,18 @@
         if (event.target.matches('#bulkTableBody .period-date-input')) checkBulkLock();
         if (event.target.id === 'singleSourceAccount' || event.target.id === 'singleCounterpartSearch') validateSingleAccountPair();
         if (event.target.matches('#bulkTableBody [data-field="source_coa_id"], #bulkTableBody [data-search="counterpart"]')) validateBulkAccountPairs();
+        if (event.target.id === 'singleCounterpartId') {
+            const type = document.querySelector('input[name="transactions[0][type]"]:checked').value;
+            updateBudgetOptions(singleBudget, type, event.target.value);
+        }
+        if (event.target.matches('#bulkTableBody [data-field="counterpart_coa_id"]')) {
+            const row = event.target.closest('tr');
+            updateBudgetOptions(
+                row.querySelector('[data-field="id_deskripsi"]'),
+                row.querySelector('[data-field="type"]').value,
+                event.target.value
+            );
+        }
     });
     document.addEventListener('input', event => {
         if (event.target.id === 'singleDate') checkSingleLock();
@@ -659,26 +681,38 @@
         const sync = () => {
             const match = getAccounts().find(account => account.label === input.value);
             hidden.value = match ? match.id : '';
+            hidden.dispatchEvent(new Event('change', { bubbles: true }));
             if (input.id === 'singleCounterpartSearch') {
                 validateSingleAccountPair();
             } else if (input.matches('[data-search="counterpart"]')) {
                 validateBulkAccountPairs();
             }
         };
-        input.addEventListener('input', () => { hidden.value = ''; });
+        input.addEventListener('input', () => {
+            hidden.value = '';
+            hidden.dispatchEvent(new Event('change', { bubbles: true }));
+        });
         input.addEventListener('change', sync);
         input.addEventListener('blur', sync);
         setDatalist(list, getAccounts());
     }
 
-    function updateBudgetOptions(select, type) {
+    function updateBudgetOptions(select, type, counterpartCoaId = '') {
         const selected = select.value;
         select.replaceChildren(new Option('Tidak dikaitkan', ''));
         const category = type === 'income' ? 'CASH_IN' : 'CASH_OUT';
-        transactionAccounts.budget.filter(item => item.category === category).forEach(item => {
-            select.add(new Option(item.label, item.id));
+        const categoryItems = transactionAccounts.budget.filter(item => item.category === category);
+        const matchingItems = counterpartCoaId
+            ? categoryItems.filter(item => String(item.coa) === String(counterpartCoaId))
+            : categoryItems;
+        matchingItems.forEach(item => {
+            select.add(new Option(`${item.label} · ${item.line}`, item.id));
         });
-        if ([...select.options].some(option => option.value === selected)) select.value = selected;
+        if ([...select.options].some(option => option.value === selected)) {
+            select.value = selected;
+        } else if (counterpartCoaId && matchingItems.length === 1) {
+            select.value = matchingItems[0].id;
+        }
     }
 
     const singleSourceAccount = document.getElementById('singleSourceAccount');
@@ -743,8 +777,8 @@
     singleForm.addEventListener('submit', event => {
         if (!validateSingleAccountPair()) event.preventDefault();
     });
-    singleTypeInputs.forEach(input => input.addEventListener('change', () => updateBudgetOptions(singleBudget, input.value)));
-    updateBudgetOptions(singleBudget, document.querySelector('input[name="transactions[0][type]"]:checked').value);
+    singleTypeInputs.forEach(input => input.addEventListener('change', () => updateBudgetOptions(singleBudget, input.value, singleCounterpartId.value)));
+    updateBudgetOptions(singleBudget, document.querySelector('input[name="transactions[0][type]"]:checked').value, singleCounterpartId.value);
     const oldSingleBudget = singleBudget.dataset.oldValue;
     if (oldSingleBudget) singleBudget.value = oldSingleBudget;
 
@@ -800,9 +834,9 @@
         bindAccountSearch(counterpartInput, counterpartHidden, counterpartList, () => transactionAccounts.counterpart);
         updateSourceSelect(sourceSelect, fundSelect.value, values.source_coa_id);
         fundSelect.addEventListener('change', () => updateSourceSelect(sourceSelect, fundSelect.value));
-        typeSelect.addEventListener('change', () => updateBudgetOptions(budgetSelect, typeSelect.value));
-        updateBudgetOptions(budgetSelect, typeSelect.value);
-        budgetSelect.value = values.id_deskripsi || '';
+        typeSelect.addEventListener('change', () => updateBudgetOptions(budgetSelect, typeSelect.value, counterpartHidden.value));
+        updateBudgetOptions(budgetSelect, typeSelect.value, counterpartHidden.value);
+        budgetSelect.value = values.id_deskripsi || budgetSelect.value;
         restoreAccountSearch(counterpartInput, counterpartHidden, transactionAccounts.counterpart);
         row.querySelector('[data-field="amount"]').addEventListener('input', event => formatAmount(event.target));
         row.querySelector('[data-remove-row]').addEventListener('click', () => {

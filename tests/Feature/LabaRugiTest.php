@@ -7,6 +7,7 @@ use App\Models\DetailTransaksi;
 use App\Models\Transaksi;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -24,6 +25,8 @@ class LabaRugiTest extends TestCase
 
         Schema::dropIfExists('detail_transaksi');
         Schema::dropIfExists('transaksi');
+        Schema::dropIfExists('budgets');
+        Schema::dropIfExists('master_deskripsi');
         Schema::dropIfExists('coa');
         Schema::dropIfExists('users');
 
@@ -42,6 +45,28 @@ class LabaRugiTest extends TestCase
             $table->unsignedBigInteger('id_ortu')->nullable();
             $table->string('tipe_akun');
             $table->string('normal_balance');
+            $table->timestamps();
+        });
+        Schema::create('master_deskripsi', function (Blueprint $table) {
+            $table->id('id_deskripsi');
+            $table->unsignedBigInteger('id_coa')->nullable();
+            $table->string('nama_deskripsi');
+            $table->string('kategori');
+            $table->string('lini_usaha')->default('EDUKASI');
+            $table->integer('urutan')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('budgets', function (Blueprint $table) {
+            $table->id('id_budget');
+            $table->unsignedBigInteger('id_deskripsi');
+            $table->string('tahun', 4);
+            $table->tinyInteger('bulan');
+            $table->decimal('minggu_1', 15, 2)->default(0);
+            $table->decimal('minggu_2', 15, 2)->default(0);
+            $table->decimal('minggu_3', 15, 2)->default(0);
+            $table->decimal('minggu_4', 15, 2)->default(0);
+            $table->decimal('total_anggaran', 15, 2)->default(0);
+            $table->unsignedBigInteger('created_by')->nullable();
             $table->timestamps();
         });
         Schema::create('transaksi', function (Blueprint $table) {
@@ -110,6 +135,101 @@ class LabaRugiTest extends TestCase
             ->assertSee('2025</option>', false)
             ->assertDontSee('Rp1.500')
             ->assertDontSee('Rp1.900');
+    }
+
+    public function test_training_laba_rugi_shows_its_rab_actuals_and_expense_sections(): void
+    {
+        $trainingRevenue = $this->createAccount('4.130.650', 'Pendapatan Training');
+        $trainingExpense = $this->createAccount('5.130.570', 'Biaya Pengadaan Training');
+        $trainingInventory = $this->createAccount('1.500.190', 'Inventaris Training');
+        $educationRevenue = $this->createAccount('4.130.700', 'Pendapatan Edukasi');
+
+        foreach ([
+            [$trainingRevenue, 'Pendapatan Training', 'CASH_IN', 2000],
+            [$trainingExpense, 'Biaya Pengadaan Training', 'CASH_OUT', 400],
+            [$trainingInventory, 'Inventaris Training', 'CASH_OUT', 200],
+            [$educationRevenue, 'Pendapatan Edukasi', 'CASH_IN', 0],
+        ] as $index => [$account, $name, $category, $budget]) {
+            $id = DB::table('master_deskripsi')->insertGetId([
+                'id_coa' => $account->id_coa,
+                'nama_deskripsi' => $name,
+                'kategori' => $category,
+                'lini_usaha' => $name === 'Pendapatan Edukasi' ? 'EDUKASI' : 'TRAINING',
+                'urutan' => $index + 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            if ($budget > 0) {
+                DB::table('budgets')->insert([
+                    'id_deskripsi' => $id,
+                    'tahun' => '2026',
+                    'bulan' => 9,
+                    'minggu_1' => $budget,
+                    'minggu_2' => 0,
+                    'minggu_3' => 0,
+                    'minggu_4' => 0,
+                    'total_anggaran' => $budget,
+                    'created_by' => $this->user->id_user,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        $this->addDetail('2026-09-10', $trainingRevenue, 0, 1500);
+        $this->addDetail('2026-09-10', $trainingExpense, 300, 0);
+        $this->addDetail('2026-09-10', $trainingInventory, 100, 0);
+        $this->addDetail('2026-09-10', $educationRevenue, 0, 9000);
+
+        $response = $this->get(route('laporan.laba-rugi', [
+            'bulan' => 9,
+            'tahun' => 2026,
+            'lini' => 'TRAINING',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('RAB Bulanan')
+            ->assertSee('Pendapatan Training')
+            ->assertSee('Biaya Pengadaan Training')
+            ->assertSee('Inventaris Training')
+            ->assertSee('TOTAL BIAYA TRAINING')
+            ->assertSee('PROFIT / LOSS')
+            ->assertSee('Rp2.000')
+            ->assertSee('Rp1.500')
+            ->assertSee('Rp600')
+            ->assertSee('Rp400')
+            ->assertSee('75,00%')
+            ->assertSee('25,00%')
+            ->assertSee('Rp1.100')
+            ->assertDontSee('Pendapatan Edukasi')
+            ->assertDontSee('Rp9.000');
+
+        $export = $this->get(route('laporan.laba-rugi.export', [
+            'bulan' => 9,
+            'tahun' => 2026,
+            'lini' => 'TRAINING',
+        ]));
+        $export->assertOk()
+            ->assertHeader('Content-Disposition', 'attachment; filename=laba-rugi-training-2026-09.xlsx');
+
+        $path = tempnam(sys_get_temp_dir(), 'laba-rugi-training-');
+        try {
+            file_put_contents($path, $export->streamedContent());
+            $sheet = IOFactory::load($path)->getActiveSheet();
+            $this->assertSame('Laporan Laba Rugi - Training', $sheet->getCell('A1')->getValue());
+            $this->assertSame('RAB Bulanan', $sheet->getCell('B3')->getValue());
+            $profitLossRow = null;
+            for ($row = 4; $row <= $sheet->getHighestRow(); $row++) {
+                if ($sheet->getCell('A'.$row)->getValue() === 'PROFIT / LOSS') {
+                    $profitLossRow = $row;
+                    break;
+                }
+            }
+            $this->assertNotNull($profitLossRow);
+            $this->assertSame(1100, (int) $sheet->getCell('C'.$profitLossRow)->getValue());
+        } finally {
+            unlink($path);
+        }
     }
 
     public function test_report_formats_losses_as_red_accounting_amounts_and_links_account_balances(): void

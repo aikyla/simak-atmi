@@ -19,7 +19,6 @@
 ;;;;1.120.220,00;;;;;Bank Niaga IDR (9250100266001);;;;Cash/Bank;;;
 ;;;;1.120.230,00;;;;;BCA IDR (8730012111);;;;Cash/Bank;;;
 ;;;;1.120.240,00;;;;;BCA Virtual Account (0946514777);;;;Cash/Bank;;;
-;;;;1.120.250,00;;;;;BNI (5778577872);;;;Cash/Bank;;;
 ;;;;1.120.260,00;;;;;Deposito Politeknik (BCA);;;;Cash/Bank;;;
 ;;;;1.120.270,00;;;;;Bank Mandiri (156-00-2389724-4);;;;Cash/Bank;;;
 ;1.200.000,00;;;;;;;;PIUTANG;;;;Account Receivable;;;
@@ -223,6 +222,9 @@
 ;;;;4.130.630,00;;;;;Pendapatan Pengabdian Masyarakat;;;;Revenue;;;
 ;;;;4.130.640,00;;;;;Pendapatan Pelayanan/Jasa Pendidikan;;;;Revenue;;;
 ;;;;4.130.650,00;;;;;Pendapatan Training;;;;Revenue;;;
+;;;;4.130.660,00;;;;;Recycle;;;;Revenue;;;
+;;;;;4.130.661,00;;;;Jasa ARS;;;;Revenue;;;
+;;;;;4.130.662,00;;;;Penjualan ARS;;;;Revenue;;;
 ;;;4.130.700,00;;;;;;POTONGAN PENDAPATAN;;;;Revenue;;;
 ;;;;4.130.710,00;;;;;Potongan Pendapatan Pendidikan Lainnya IDR;;;;Revenue;;;
 ;;;;4.130.720,00;;;;;Potongan Pendapatan Pendidikan Lainnya USD;;;;Revenue;;;
@@ -286,6 +288,14 @@
 ;;;;;5.130.610,00;;;;Biaya Visitasi;;;;Cost of Goods Sold;;;
 ;;;;;5.130.620,00;;;;Biaya Penelitian;;;;Cost of Goods Sold;;;
 ;;;;;5.130.630,00;;;;Biaya Bengkel;;;;Cost of Goods Sold;;;
+;;;;;;5.130.631,00;;;Biaya ARS;;;;Cost of Goods Sold;;;
+;;;;;;5.130.632,00;;;Biaya Material ARS;;;;Cost of Goods Sold;;;
+;;;;;;5.130.633,00;;;Biaya Standarpart ARS;;;;Cost of Goods Sold;;;
+;;;;;;5.130.634,00;;;Biaya Supplies ARS;;;;Cost of Goods Sold;;;
+;;;;;;5.130.635,00;;;Proses Produksi (Subcon) ARS;;;;Cost of Goods Sold;;;
+;;;;;;5.130.636,00;;;Packing/Kemasan ARS;;;;Cost of Goods Sold;;;
+;;;;;;5.130.637,00;;;Biaya Bahan Bakar/Pelumas ARS;;;;Cost of Goods Sold;;;
+;;;;;;5.130.638,00;;;Transport ARS;;;;Cost of Goods Sold;;;
 ;;;;;5.130.640,00;;;;Biaya Pengabdian Masyarakat;;;;Cost of Goods Sold;;;
 ;;;;;5.130.650,00;;;;Biaya Pelayanan/Jasa Pendidikan;;;;Cost of Goods Sold;;;
 ;;;;5.130.700,00;;;;;BIAYA REPARASI & PEMELIHARAAN;;;;Cost of Goods Sold;;;

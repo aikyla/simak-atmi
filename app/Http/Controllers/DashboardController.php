@@ -53,7 +53,7 @@ class DashboardController extends Controller
             ->first();
 
         $budgets = Budget::query()
-            ->with('deskripsi:id_deskripsi,kategori')
+            ->with('deskripsi:id_deskripsi,id_coa,kategori,lini_usaha', 'deskripsi.coa:id_coa,kode_akun')
             ->where('tahun', $year)
             ->where('bulan', $month)
             ->get();
@@ -113,22 +113,100 @@ class DashboardController extends Controller
 
         $weekActual = [0.0, 0.0, 0.0, 0.0];
         $expenseTransactions = (clone $monthTransactions)
-            ->whereNotNull('id_deskripsi')
-            ->whereHas('budgetItem', fn ($query) => $query->where('kategori', 'CASH_OUT'))
-            ->with(['budgetItem:id_deskripsi,kategori', 'details:id_detail,id_transaksi,id_coa,debit,kredit'])
+            ->with([
+                'budgetItem:id_deskripsi,id_coa,kategori,lini_usaha',
+                'budgetItem.coa:id_coa,kode_akun',
+                'details:id_detail,id_transaksi,id_coa,debit,kredit',
+            ])
             ->get();
+        $uniqueCoaMappings = MasterDeskripsi::uniqueCoaMappings();
+        $allocationTotals = array_fill_keys(
+            array_keys(MasterDeskripsi::ALLOCATION_SECTIONS),
+            ['budget' => 0.0, 'actual' => 0.0]
+        );
+        foreach ($expenseBudgets as $budget) {
+            $section = MasterDeskripsi::allocationSection(
+                $budget->deskripsi?->coa?->kode_akun,
+                $budget->deskripsi?->lini_usaha ?? MasterDeskripsi::DEFAULT_BUSINESS_LINE
+            );
+            $allocationTotals[$section]['budget'] += (float) $budget->total_anggaran;
+        }
         foreach ($expenseTransactions as $transaction) {
             $sourceDetail = $transaction->details->first(
                 fn ($detail) => (int) $detail->id_coa === (int) $transaction->id_sumber_coa
             );
+            $budgetItem = $transaction->budgetItem;
+            if ($budgetItem && $budgetItem->kategori !== 'CASH_OUT') {
+                continue;
+            }
+            if (! $budgetItem && (float) ($sourceDetail?->kredit ?? 0) > 0) {
+                $counterpartDetail = $transaction->details->first(
+                    fn ($detail) => (int) $detail->id_coa !== (int) $transaction->id_sumber_coa
+                );
+                $budgetItem = $counterpartDetail
+                    ? ($uniqueCoaMappings['CASH_OUT:'.$counterpartDetail->id_coa] ?? null)
+                    : null;
+            }
+            if (! $budgetItem) {
+                continue;
+            }
             $day = (int) $transaction->tgl_transaksi->day;
             $weekIndex = $day <= 9 ? 0 : ($day <= 16 ? 1 : ($day <= 23 ? 2 : 3));
-            $weekActual[$weekIndex] += (float) ($sourceDetail?->kredit ?? 0);
+            $amount = (float) ($sourceDetail?->kredit ?? 0);
+            $weekActual[$weekIndex] += $amount;
+            $section = MasterDeskripsi::allocationSection(
+                $budgetItem->coa?->kode_akun,
+                $budgetItem->lini_usaha ?? MasterDeskripsi::DEFAULT_BUSINESS_LINE
+            );
+            $allocationTotals[$section]['actual'] += $amount;
         }
 
         $income = (float) $cashFlow->income;
         $expense = (float) $cashFlow->expense;
         $budgetRealizedExpense = array_sum($weekActual);
+        $totalExpenseBudget = array_sum(array_column($allocationTotals, 'budget'));
+        $totalClassifiedExpense = array_sum(array_column($allocationTotals, 'actual'));
+        $allocationSummary = [];
+        foreach (MasterDeskripsi::ALLOCATION_SECTIONS as $sectionCode => $sectionLabel) {
+            $budgetPercentage = $totalExpenseBudget > 0
+                ? round(($allocationTotals[$sectionCode]['budget'] / $totalExpenseBudget) * 100, 2)
+                : 0.0;
+            $actualPercentage = $totalClassifiedExpense > 0
+                ? round(($allocationTotals[$sectionCode]['actual'] / $totalClassifiedExpense) * 100, 2)
+                : 0.0;
+            $allocationSummary[$sectionCode] = [
+                'label' => $sectionLabel,
+                'budget' => round($allocationTotals[$sectionCode]['budget'], 2),
+                'budget_percentage' => $budgetPercentage,
+                'actual' => round($allocationTotals[$sectionCode]['actual'], 2),
+                'actual_percentage' => $actualPercentage,
+            ];
+        }
+        $allocationAlerts = [];
+        $allocationRatios = fn (string $key): array => [
+            'OPERASIONAL' => $allocationSummary['OPERASIONAL'][$key],
+            'OVERHEAD' => $allocationSummary['OVERHEAD'][$key],
+            'INVESTASI' => $allocationSummary['INVESTASI'][$key],
+        ];
+        $checkAllocation = function (string $basis, array $ratios) use (&$allocationAlerts): void {
+            if ($ratios['OPERASIONAL'] > 60) {
+                $allocationAlerts[] = "{$basis}: Operasional melebihi batas maksimal 60%.";
+            }
+            if ($ratios['OVERHEAD'] < 15) {
+                $allocationAlerts[] = "{$basis}: Overhead masih di bawah batas minimal 15%.";
+            } elseif ($ratios['OVERHEAD'] > 20) {
+                $allocationAlerts[] = "{$basis}: Overhead melebihi batas maksimal 20%.";
+            }
+            if ($ratios['INVESTASI'] < 15) {
+                $allocationAlerts[] = "{$basis}: Investasi masih di bawah batas minimal 15%.";
+            }
+        };
+        if ($totalExpenseBudget > 0) {
+            $checkAllocation('RAB', $allocationRatios('budget_percentage'));
+        }
+        if ($totalClassifiedExpense > 0) {
+            $checkAllocation('Realisasi', $allocationRatios('actual_percentage'));
+        }
         $periodLock = PeriodLock::query()
             ->where('month', $periodMonth)
             ->where('year', $periodYear)
@@ -147,6 +225,10 @@ class DashboardController extends Controller
             'totalBalance' => $totalBalance,
             'budgetAbsorption' => $expenseBudget > 0 ? round(($budgetRealizedExpense / $expenseBudget) * 100) : 0,
             'budgetRealizedExpense' => $budgetRealizedExpense,
+            'allocationSummary' => $allocationSummary,
+            'allocationAlerts' => $allocationAlerts,
+            'allocationHasBudget' => $totalExpenseBudget > 0,
+            'allocationHasActual' => $totalClassifiedExpense > 0,
             'latestTransactions' => $latestTransactions,
             'monthlyTransactionCount' => $transactionCount,
             'incomeCompact' => $this->formatCompactRupiah($income),

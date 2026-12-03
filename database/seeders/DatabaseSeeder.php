@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             CoaSeeder::class,
             MasterDeskripsiSeeder::class,
+            RabBusinessLineSeeder::class,
             UserSeeder::class,
         ]);
     }

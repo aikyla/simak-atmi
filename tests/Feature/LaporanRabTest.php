@@ -55,6 +55,7 @@ class LaporanRabTest extends TestCase
             $table->unsignedBigInteger('id_ortu')->nullable();
             $table->string('tipe_akun');
             $table->string('normal_balance');
+            $table->decimal('opening_balance', 15, 2)->default(0);
             $table->timestamps();
         });
         Schema::create('master_deskripsi', function (Blueprint $table) {
@@ -62,6 +63,7 @@ class LaporanRabTest extends TestCase
             $table->unsignedBigInteger('id_coa')->nullable();
             $table->string('nama_deskripsi');
             $table->enum('kategori', ['CASH_IN', 'CASH_OUT']);
+            $table->enum('lini_usaha', ['TRAINING', 'EDUKASI', 'PRODUKSI', 'ARS'])->default('EDUKASI');
             $table->integer('urutan')->default(0);
             $table->timestamps();
         });
@@ -172,6 +174,137 @@ class LaporanRabTest extends TestCase
             ->assertSee('(Rp500)');
     }
 
+    public function test_business_line_filter_scopes_report_and_excel_export(): void
+    {
+        $arsAccount = $this->createAccount('4.130.661', 'Jasa ARS');
+        $arsItem = MasterDeskripsi::create([
+            'id_coa' => $arsAccount->id_coa,
+            'nama_deskripsi' => 'Jasa ARS',
+            'kategori' => 'CASH_IN',
+            'lini_usaha' => 'ARS',
+            'urutan' => 3,
+        ]);
+        Budget::create([
+            'id_deskripsi' => $arsItem->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 100,
+        ]);
+        $this->recordTransaction('2026-09-03', $arsItem, 50, 'Pendapatan jasa recycle');
+        $this->recordTransaction('2026-09-04', $arsItem, 25, 'Pendapatan jasa recycle tanpa pos');
+        Transaksi::query()
+            ->where('deskripsi', 'Pendapatan jasa recycle tanpa pos')
+            ->update(['id_deskripsi' => null]);
+        $this->recordTransaction('2026-09-03', $this->incomeItem, 40, 'Penerimaan edukasi');
+
+        $this->get(route('laporan.rab', ['tahun' => 2026, 'bulan' => 9, 'lini' => 'ARS']))
+            ->assertOk()
+            ->assertSee('Report ARS.')
+            ->assertSee('Jasa ARS')
+            ->assertSee('Rp75')
+            ->assertDontSee('Penerimaan Kuliah')
+            ->assertDontSee('Biaya Operasional');
+
+        $this->get(route('laporan.rab.detail', [
+            'tahun' => 2026,
+            'bulan' => 9,
+            'kategori' => 'CASH_IN',
+            'lini' => 'ARS',
+        ]))
+            ->assertOk()
+            ->assertSee('Pendapatan jasa recycle')
+            ->assertSee('Pendapatan jasa recycle tanpa pos')
+            ->assertDontSee('Penerimaan edukasi');
+
+        $response = $this->get(route('laporan.rab.export', [
+            'tahun' => 2026,
+            'bulan' => 9,
+            'lini' => 'ARS',
+        ]));
+        $response->assertOk()->assertDownload('laporan-rab-2026-09-ars.xlsx');
+
+        $path = tempnam(sys_get_temp_dir(), 'laporan-rab-ars-');
+        file_put_contents($path, $response->streamedContent());
+
+        try {
+            $spreadsheet = IOFactory::load($path);
+            $sheet = $spreadsheet->getActiveSheet();
+            $this->assertSame(
+                'Periode laporan: September 2026 | Lini usaha: ARS (ATMI Recycle Studio)',
+                $sheet->getCell('A2')->getValue()
+            );
+            $this->assertStringContainsString('Jasa ARS', $sheet->getCell('A6')->getValue());
+            $this->assertStringNotContainsString('Penerimaan Kuliah', $sheet->getCell('A6')->getValue());
+            $spreadsheet->disconnectWorksheets();
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+    }
+
+    public function test_line_report_shows_expense_mix_and_computes_operating_and_investment_percentages(): void
+    {
+        $arsRevenue = $this->createAccount('4.130.661', 'Jasa ARS');
+        $arsOperating = $this->createAccount('5.130.631', 'Biaya ARS');
+        $arsInvestment = $this->createAccount('1.500.170', 'Inventaris ARS');
+        $incomeItem = MasterDeskripsi::create([
+            'id_coa' => $arsRevenue->id_coa,
+            'nama_deskripsi' => 'Jasa ARS',
+            'kategori' => 'CASH_IN',
+            'lini_usaha' => 'ARS',
+            'urutan' => 3,
+        ]);
+        $operatingItem = MasterDeskripsi::create([
+            'id_coa' => $arsOperating->id_coa,
+            'nama_deskripsi' => 'Biaya Operasional ARS',
+            'kategori' => 'CASH_OUT',
+            'lini_usaha' => 'ARS',
+            'urutan' => 4,
+        ]);
+        $investmentItem = MasterDeskripsi::create([
+            'id_coa' => $arsInvestment->id_coa,
+            'nama_deskripsi' => 'Investasi ARS',
+            'kategori' => 'CASH_OUT',
+            'lini_usaha' => 'ARS',
+            'urutan' => 5,
+        ]);
+
+        Budget::create([
+            'id_deskripsi' => $incomeItem->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 1000,
+        ]);
+        Budget::create([
+            'id_deskripsi' => $operatingItem->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 60,
+        ]);
+        Budget::create([
+            'id_deskripsi' => $investmentItem->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 40,
+        ]);
+        $this->recordTransaction('2026-09-03', $incomeItem, 1000, 'Pendapatan ARS');
+        $this->recordTransaction('2026-09-03', $operatingItem, 30, 'Biaya operasional ARS');
+        $this->recordTransaction('2026-09-03', $investmentItem, 20, 'Investasi ARS');
+
+        $this->get(route('laporan.rab', ['tahun' => 2026, 'bulan' => 9, 'lini' => 'ARS']))
+            ->assertOk()
+            ->assertSee('Ringkasan ARS')
+            ->assertSee('Operasional')
+            ->assertSee('Investasi')
+            ->assertViewHas('allocationSummary', function (array $summary) {
+                return $summary['OPERASIONAL']['budget_percentage'] === 60.0
+                    && $summary['OPERASIONAL']['realization_percentage'] === 60.0
+                    && $summary['INVESTASI']['budget_percentage'] === 40.0
+                    && $summary['INVESTASI']['realization_percentage'] === 40.0;
+            });
+    }
+
     public function test_actual_amount_links_to_the_filtered_transaction_details(): void
     {
         $this->recordTransaction('2026-09-24', $this->expenseItem, 2500, 'Pembayaran listrik');
@@ -244,7 +377,10 @@ class LaporanRabTest extends TestCase
             $spreadsheet = IOFactory::load($path);
             $sheet = $spreadsheet->getActiveSheet();
             $this->assertSame('LAPORAN RENCANA ANGGARAN BIAYA', $sheet->getCell('A1')->getValue());
-            $this->assertSame('Periode laporan: September 2026', $sheet->getCell('A2')->getValue());
+            $this->assertSame(
+                'Periode laporan: September 2026 | Lini usaha: Semua Lini Usaha',
+                $sheet->getCell('A2')->getValue()
+            );
             $this->assertSame('=SUM(B6:B6)', $sheet->getCell('B7')->getValue());
             $this->assertSame('=B7-B10', $sheet->getCell('B11')->getValue());
             $this->assertSame('=B11+D7-D10', $sheet->getCell('D11')->getValue());

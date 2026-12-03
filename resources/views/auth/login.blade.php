@@ -81,7 +81,7 @@
         <div class="left-panel">
             <img src="{{ asset('images/logo-atmi.png') }}" alt="Logo Politeknik Industri ATMI" class="logo-img">
             <h1 class="system-title">SIMAK</h1>
-            <p class="system-subtitle">Sistem Informasi Manajemen &<br>Akuntansi Keuangan</p>
+            <p class="system-subtitle">Sistem Informasi Akuntansi</p>
         </div>
 
         <div class="right-panel">

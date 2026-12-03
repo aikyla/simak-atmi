@@ -65,6 +65,7 @@ class DashboardTest extends TestCase
             $table->unsignedBigInteger('id_coa')->nullable();
             $table->string('nama_deskripsi');
             $table->enum('kategori', ['CASH_IN', 'CASH_OUT']);
+            $table->enum('lini_usaha', ['TRAINING', 'EDUKASI', 'PRODUKSI', 'ARS'])->default('EDUKASI');
             $table->integer('urutan')->default(0);
             $table->timestamps();
         });
@@ -159,6 +160,14 @@ class DashboardTest extends TestCase
             ->assertViewHas('totalBalance', 2300.0)
             ->assertViewHas('budgetAbsorption', 40)
             ->assertViewHas('budgetRealizedExpense', 800.0)
+            ->assertViewHas('allocationAlerts', function (array $alerts) {
+                return in_array('RAB: Overhead masih di bawah batas minimal 15%.', $alerts, true)
+                    && in_array('RAB: Investasi masih di bawah batas minimal 15%.', $alerts, true)
+                    && in_array('Realisasi: Operasional melebihi batas maksimal 60%.', $alerts, true);
+            })
+            ->assertViewHas('allocationSummary', function (array $summary) {
+                return $summary['OPERASIONAL']['budget_percentage'] === 100.0;
+            })
             ->assertViewHas('incomeCompact', 'Rp3rb')
             ->assertViewHas('expenseCompact', 'Rp800')
             ->assertViewHas('totalBalanceCompact', 'Rp2,3rb')
@@ -184,6 +193,47 @@ class DashboardTest extends TestCase
             ->assertDontSee('Transaksi bulan lalu')
             ->assertSee('Belum ada transaksi.')
             ->assertSee('Menampilkan 0 dari 0 transaksi bulan ini');
+    }
+
+    public function test_dashboard_counts_unlinked_transactions_when_their_coa_mapping_is_unique(): void
+    {
+        Budget::create([
+            'id_deskripsi' => $this->expenseItem->id_deskripsi,
+            'tahun' => '2026',
+            'bulan' => 9,
+            'minggu_1' => 100,
+            'minggu_2' => 100,
+            'minggu_3' => 100,
+            'minggu_4' => 100,
+        ]);
+        $transaction = Transaksi::create([
+            'tgl_transaksi' => '2026-09-12',
+            'sumber_dana' => 'kas',
+            'id_sumber_coa' => $this->cashAccount->id_coa,
+            'id_deskripsi' => null,
+            'deskripsi' => 'Pengeluaran tanpa pos RAB',
+            'created_by' => $this->user->id_user,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $this->cashAccount->id_coa,
+            'debit' => 0,
+            'kredit' => 250,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $this->expenseAccount->id_coa,
+            'debit' => 250,
+            'kredit' => 0,
+        ]);
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertViewHas('chartActual', [0.0, 250.0, 0.0, 0.0])
+            ->assertViewHas('budgetRealizedExpense', 250.0)
+            ->assertViewHas('allocationSummary', function (array $summary) {
+                return $summary['OPERASIONAL']['actual'] === 250.0;
+            });
     }
 
     private function createAccount(string $code, string $name, ?int $parentId = null): ChartOfAccount

@@ -263,6 +263,9 @@
 
         .scrollable-table-container {
             cursor: grab;
+            max-height: calc(100vh - 220px) !important;
+            overflow-y: auto !important;
+            overflow-x: auto !important;
         }
 
         .scrollable-table-container.is-dragging {
@@ -320,6 +323,10 @@
 
         .workspace-tab-close:hover {
             color: #B91C1C;
+        }
+
+        .workspace-tab-close.is-last-tab {
+            display: none !important;
         }
 
         #workspaceTabList {
@@ -610,6 +617,7 @@
                 </a>
             `;
             workspaceTabList.appendChild(item);
+            updateLastTabCloseButton();
             item.querySelector('[data-workspace-tab-link]').addEventListener('click', function (event) {
                 event.preventDefault();
                 loadWorkspaceTab(key, url).catch(() => {});
@@ -655,6 +663,16 @@
                 pane.classList.toggle('active', pane.dataset.workspacePane === key);
             });
             workspaceShell.dataset.activeWorkspace = key;
+        }
+
+        function updateLastTabCloseButton() {
+            const tabs = workspaceTabList.querySelectorAll('[data-workspace-tab-item]');
+            tabs.forEach(item => {
+                const closeButton = item.querySelector('[data-close-workspace-tab]');
+                if (closeButton) {
+                    closeButton.classList.toggle('is-last-tab', tabs.length <= 1);
+                }
+            });
         }
 
         async function loadWorkspaceTab(key, url) {
@@ -715,6 +733,10 @@
         function closeWorkspaceTab(event) {
             event.preventDefault();
             event.stopPropagation();
+            const tabs = workspaceTabList.querySelectorAll('[data-workspace-tab-item]');
+            if (tabs.length <= 1) {
+                return;
+            }
             const button = event.currentTarget;
             const key = button.dataset.closeWorkspaceTab;
             const item = document.querySelector(`[data-workspace-tab-item="${key}"]`);
@@ -732,6 +754,7 @@
             } else if (wasActive) {
                 workspaceShell.dataset.activeWorkspace = '';
             }
+            updateLastTabCloseButton();
         }
 
         document.querySelectorAll('[data-close-workspace-tab]').forEach(function (button) {
@@ -746,6 +769,7 @@
                 initialItem.classList.remove('d-none');
                 initialItem.querySelector('[data-workspace-tab-link]').classList.add('active');
                 activateWorkspaceTab(initialWorkspace);
+                updateLastTabCloseButton();
             }
         }
     </script>

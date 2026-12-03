@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Exports\LabaRugiExport;
+use App\Models\Budget;
 use App\Models\ChartOfAccount;
+use App\Models\MasterDeskripsi;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -50,10 +52,12 @@ class LabaRugiController extends Controller
             'tahun' => ['sometimes', 'integer', 'between:1900,2100'],
             'tanggal_mulai' => ['sometimes', 'required_with:tanggal_akhir', 'date_format:Y-m-d'],
             'tanggal_akhir' => ['sometimes', 'required_with:tanggal_mulai', 'date_format:Y-m-d', 'after_or_equal:tanggal_mulai'],
+            'lini' => ['sometimes', 'in:ALL,TRAINING'],
         ]);
 
         $month = (int) ($filters['bulan'] ?? date('m'));
         $year = (int) ($filters['tahun'] ?? date('Y'));
+        $businessLine = $filters['lini'] ?? 'ALL';
         $monthStart = Carbon::create($year, $month, 1)->startOfMonth();
         $monthEnd = $monthStart->copy()->endOfMonth();
         $startDate = $filters['tanggal_mulai'] ?? $monthStart->toDateString();
@@ -211,10 +215,14 @@ class LabaRugiController extends Controller
         $period = Carbon::parse($startDate)->format('j')
             .'–'.Carbon::parse($endDate)->format('j')
             .' '.self::MONTHS[$month].' '.$year;
+        $trainingReport = $businessLine === 'TRAINING'
+            ? $this->trainingReport($year, $month, $startDate, $endDate)
+            : null;
 
         return [
             'month' => $month,
             'year' => $year,
+            'displayLine' => $businessLine,
             'months' => self::MONTHS,
             'years' => $years,
             'totals' => $totals,
@@ -223,7 +231,167 @@ class LabaRugiController extends Controller
             'tanggalMulai' => $startDate,
             'tanggalAkhir' => $endDate,
             'period' => $period,
+            'trainingReport' => $trainingReport,
         ];
+    }
+
+    private function trainingReport(int $year, int $month, string $startDate, string $endDate): array
+    {
+        $items = MasterDeskripsi::query()
+            ->with('coa:id_coa,kode_akun,nama_akun')
+            ->where('lini_usaha', 'TRAINING')
+            ->whereNotNull('id_coa')
+            ->orderBy('urutan')
+            ->orderBy('nama_deskripsi')
+            ->get();
+        $itemIds = $items->pluck('id_deskripsi');
+        $accountIds = $items->pluck('id_coa')->unique()->values();
+        $budgets = Budget::query()
+            ->where('tahun', (string) $year)
+            ->where('bulan', $month)
+            ->whereIn('id_deskripsi', $itemIds)
+            ->get()
+            ->keyBy('id_deskripsi');
+        $amounts = DB::table('detail_transaksi')
+            ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
+            ->whereIn('detail_transaksi.id_coa', $accountIds)
+            ->whereBetween('transaksi.tgl_transaksi', [$startDate, $endDate])
+            ->select(
+                'detail_transaksi.id_coa',
+                DB::raw('SUM(detail_transaksi.debit) as total_debit'),
+                DB::raw('SUM(detail_transaksi.kredit) as total_kredit')
+            )
+            ->groupBy('detail_transaksi.id_coa')
+            ->get()
+            ->keyBy('id_coa');
+
+        $incomeTotals = ['budget' => 0.0, 'actual' => 0.0];
+        $incomeItems = [];
+        $expenseTotals = [];
+        $expenseItems = [];
+
+        foreach (MasterDeskripsi::ALLOCATION_SECTIONS as $sectionCode => $sectionLabel) {
+            $expenseTotals[$sectionCode] = ['budget' => 0.0, 'actual' => 0.0];
+            $expenseItems[$sectionCode] = [];
+        }
+
+        foreach ($items as $item) {
+            $budget = $budgets->get($item->id_deskripsi);
+            $budgetAmount = round(
+                (float) ($budget?->minggu_1 ?? 0)
+                + (float) ($budget?->minggu_2 ?? 0)
+                + (float) ($budget?->minggu_3 ?? 0)
+                + (float) ($budget?->minggu_4 ?? 0),
+                2
+            );
+            $accountAmount = $amounts->get($item->id_coa);
+            $debit = (float) ($accountAmount->total_debit ?? 0);
+            $credit = (float) ($accountAmount->total_kredit ?? 0);
+            $isIncome = $item->kategori === 'CASH_IN';
+            $actualAmount = round($isIncome ? $credit - $debit : $debit - $credit, 2);
+            $sectionCode = $isIncome
+                ? null
+                : MasterDeskripsi::allocationSection($item->coa?->kode_akun, 'TRAINING');
+            $row = [
+                'label' => $item->nama_deskripsi,
+                'kode_akun' => $item->coa?->kode_akun ?? '-',
+                'type' => 'detail',
+                'depth' => 1,
+                'account_id' => $item->id_coa,
+                'budget' => $budgetAmount,
+                'actual' => $actualAmount,
+                'remaining' => round($budgetAmount - $actualAmount, 2),
+            ];
+
+            if ($isIncome) {
+                $incomeTotals['budget'] += $budgetAmount;
+                $incomeTotals['actual'] += $actualAmount;
+                $incomeItems[] = $row;
+                continue;
+            }
+
+            $expenseItems[$sectionCode][] = $row;
+            $expenseTotals[$sectionCode]['budget'] += $budgetAmount;
+            $expenseTotals[$sectionCode]['actual'] += $actualAmount;
+        }
+
+        $totalExpenseBudget = round(array_sum(array_column($expenseTotals, 'budget')), 2);
+        $totalExpenseActual = round(array_sum(array_column($expenseTotals, 'actual')), 2);
+        $rows = [];
+        $rows[] = ['label' => 'PENDAPATAN', 'type' => 'section', 'depth' => 0];
+        foreach ($incomeItems as $itemRow) {
+            $rows[] = $itemRow;
+        }
+        $incomeTotals['budget'] = round($incomeTotals['budget'], 2);
+        $incomeTotals['actual'] = round($incomeTotals['actual'], 2);
+        $rows[] = $this->trainingSubtotal('TOTAL PENDAPATAN', $incomeTotals['budget'], $incomeTotals['actual']);
+
+        $rows[] = ['label' => 'PENGELUARAN', 'type' => 'section', 'depth' => 0];
+        foreach (MasterDeskripsi::ALLOCATION_SECTIONS as $sectionCode => $sectionLabel) {
+            $sectionBudget = round($expenseTotals[$sectionCode]['budget'], 2);
+            $sectionActual = round($expenseTotals[$sectionCode]['actual'], 2);
+            $rows[] = ['label' => $sectionLabel, 'type' => 'group', 'depth' => 0];
+            foreach ($expenseItems[$sectionCode] as $itemRow) {
+                $rows[] = $itemRow;
+            }
+            $sectionPercentage = $totalExpenseActual === 0.0
+                ? 0.0
+                : round(($sectionActual / $totalExpenseActual) * 100, 2);
+            $rows[] = $this->trainingSubtotal(
+                'TOTAL '.$sectionLabel,
+                $sectionBudget,
+                $sectionActual,
+                'subtotal',
+                $sectionPercentage
+            );
+        }
+
+        $profitLossBudget = round($incomeTotals['budget'] - $totalExpenseBudget, 2);
+        $profitLossActual = round($incomeTotals['actual'] - $totalExpenseActual, 2);
+        $rows[] = $this->trainingSubtotal(
+            'TOTAL BIAYA TRAINING',
+            $totalExpenseBudget,
+            $totalExpenseActual,
+            'total',
+            $totalExpenseActual === 0.0 ? 0.0 : 100.0
+        );
+        $rows[] = $this->trainingSubtotal('PROFIT / LOSS', $profitLossBudget, $profitLossActual, 'final');
+
+        return [
+            'rows' => $rows,
+            'totals' => [
+                'income_budget' => $incomeTotals['budget'],
+                'income_actual' => $incomeTotals['actual'],
+                'expense_budget' => $totalExpenseBudget,
+                'expense_actual' => $totalExpenseActual,
+                'profit_loss_budget' => $profitLossBudget,
+                'profit_loss_actual' => $profitLossActual,
+            ],
+        ];
+    }
+
+    private function trainingSubtotal(
+        string $label,
+        float $budget,
+        float $actual,
+        string $type = 'subtotal',
+        ?float $percentage = null
+    ): array
+    {
+        $row = [
+            'label' => $label,
+            'type' => $type,
+            'depth' => 0,
+            'budget' => $budget,
+            'actual' => $actual,
+            'remaining' => round($budget - $actual, 2),
+        ];
+
+        if ($percentage !== null) {
+            $row['percentage'] = $percentage;
+        }
+
+        return $row;
     }
 
     private function accountRows(Collection $accounts, Collection $accountBalances): array

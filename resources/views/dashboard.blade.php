@@ -143,6 +143,27 @@
 
     .period-lock-button.open { background: #166534; }
 
+    .allocation-panel {
+        margin-bottom: 25px;
+        padding: 18px 20px;
+        border: 1px solid #D1D5DB;
+        border-radius: 16px;
+        background: #FFFFFF;
+        box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .allocation-panel.alert { border-color: #FECACA; background: #FEF2F2; }
+    .allocation-panel.success { border-color: #A7F3D0; background: #ECFDF5; }
+    .allocation-panel.notice { border-color: #BFDBFE; background: #EFF6FF; }
+    .allocation-title { margin: 0 0 8px; color: #111827; font-size: 15px; font-weight: 800; }
+    .allocation-message { margin: 0 0 10px; color: #374151; font-size: 12px; line-height: 1.5; }
+    .allocation-alert-list { margin: 0 0 12px; padding-left: 20px; color: #991B1B; font-size: 12px; font-weight: 700; }
+    .allocation-ratios { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .allocation-ratio { padding: 10px 12px; border-radius: 9px; background: rgba(255, 255, 255, 0.75); }
+    .allocation-ratio strong, .allocation-ratio span { display: block; }
+    .allocation-ratio strong { margin-bottom: 4px; color: #111827; font-size: 12px; }
+    .allocation-ratio span { color: #4B5563; font-size: 11px; }
+
     .text-val-green { color: #047857; }
     .text-val-red   { color: #B91C1C; }
     .text-val-blue  { color: #1D4ED8; }
@@ -210,6 +231,36 @@
         </form>
     </div>
 @endcan
+
+<section class="allocation-panel {{ (!$allocationHasBudget && !$allocationHasActual) ? 'notice' : ($allocationAlerts ? 'alert' : 'success') }}" aria-labelledby="allocation-title">
+    <h2 class="allocation-title" id="allocation-title">Peringatan Proporsi Pengeluaran ({{ $monthName }})</h2>
+    @if(!$allocationHasBudget && !$allocationHasActual)
+        <p class="allocation-message">Belum ada RAB maupun realisasi pengeluaran bulan ini. Persentase Operasional, Overhead, dan Investasi belum dapat dihitung.</p>
+    @elseif($allocationAlerts)
+        <p class="allocation-message">Proporsi RAB dan/atau realisasi berikut berada di luar batas dan perlu ditinjau:</p>
+        <ul class="allocation-alert-list">
+            @foreach($allocationAlerts as $alert)
+                <li>{{ $alert }}</li>
+            @endforeach
+        </ul>
+    @else
+        <p class="allocation-message">Proporsi RAB dan realisasi pengeluaran bulan ini sudah berada dalam batas yang ditetapkan.</p>
+    @endif
+    <div class="allocation-ratios">
+        @foreach($allocationSummary as $sectionCode => $section)
+            <div class="allocation-ratio">
+                <strong>{{ $section['label'] }}
+                    @if($sectionCode === 'OPERASIONAL') (maks. 60%)
+                    @elseif($sectionCode === 'OVERHEAD') (15-20%)
+                    @else (min. 15%)
+                    @endif
+                </strong>
+                <span>RAB: {{ number_format($section['budget_percentage'], 2, ',', '.') }}% (Rp{{ number_format($section['budget'], 0, ',', '.') }})</span>
+                <span>Riil: {{ number_format($section['actual_percentage'], 2, ',', '.') }}% (Rp{{ number_format($section['actual'], 0, ',', '.') }})</span>
+            </div>
+        @endforeach
+    </div>
+</section>
 
 <div class="metrics-grid">
     <div class="floating-card metric-card metric-card-green">

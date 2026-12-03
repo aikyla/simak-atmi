@@ -43,7 +43,7 @@
 <div class="detail-header">
     <h1 class="detail-title">Rincian Realisasi RAB</h1>
     <div class="detail-actions">
-        <a class="detail-button secondary" href="{{ route('laporan.rab', ['tahun' => $tahun, 'bulan' => $bulan]) }}">
+        <a class="detail-button secondary" href="{{ route('laporan.rab', ['tahun' => $tahun, 'bulan' => $bulan, 'lini' => $liniUsaha]) }}">
             <i class="fa-solid fa-arrow-left"></i> Kembali ke Laporan
         </a>
         <button type="button" class="detail-button" onclick="window.print()">
@@ -55,6 +55,7 @@
 <div class="detail-card">
     <div class="detail-period">
         <div><strong>Periode laporan:</strong> {{ $monthName }} {{ $tahun }}{{ $weekName ? ' · '.$weekName : '' }}</div>
+        <div><strong>Lini usaha:</strong> {{ $liniUsaha === 'ALL' ? 'Semua Lini Usaha' : $businessLines[$liniUsaha] }}</div>
         @if($budgetItem)
             <div><strong>Pos RAB:</strong> {{ $budgetItem->nama_deskripsi }} ({{ $budgetItem->coa?->kode_akun ?? '-' }})</div>
         @elseif(isset($filters['kategori']))
@@ -83,7 +84,7 @@
                     <tr>
                         <td>{{ $transaction->tgl_transaksi->format('d/m/Y') }}</td>
                         <td>TRX-{{ str_pad((string) $transaction->id_transaksi, 6, '0', STR_PAD_LEFT) }}</td>
-                        <td>{{ $transaction->budgetItem?->nama_deskripsi ?? '-' }}</td>
+                        <td>{{ $row['budget_item']?->nama_deskripsi ?? $transaction->budgetItem?->nama_deskripsi ?? '-' }}</td>
                         <td>{{ $transaction->deskripsi }}</td>
                         <td>{{ $transaction->sourceAccount?->kode_akun ?? '-' }} - {{ $transaction->sourceAccount?->nama_akun ?? ucfirst($transaction->sumber_dana) }}</td>
                         <td class="amount">Rp{{ number_format($row['amount'], 0, ',', '.') }}</td>

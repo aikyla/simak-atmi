@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Budget;
+use App\Models\ChartOfAccount;
 use App\Models\MasterDeskripsi;
 use App\Models\Transaksi;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -35,12 +37,14 @@ class LaporanRabController extends Controller
     public function index(Request $request)
     {
         [$tahun, $bulan] = $this->validatedPeriod($request);
-        $report = $this->reportData($tahun, $bulan);
+        $liniUsaha = $this->validatedBusinessLine($request);
+        $report = $this->reportData($tahun, $bulan, $liniUsaha);
 
         return view('laporan.rab', [
             ...$report,
             'tahun' => $tahun,
             'bulan' => $bulan,
+            'liniUsaha' => $liniUsaha,
             'years' => $this->availableYears(),
             'monthName' => self::MONTHS[$bulan],
         ]);
@@ -49,14 +53,18 @@ class LaporanRabController extends Controller
     public function export(Request $request): StreamedResponse
     {
         [$tahun, $bulan] = $this->validatedPeriod($request);
-        $report = $this->reportData($tahun, $bulan);
+        $liniUsaha = $this->validatedBusinessLine($request);
+        $report = $this->reportData($tahun, $bulan, $liniUsaha);
+        $lineLabel = $liniUsaha === 'ALL'
+            ? 'Semua Lini Usaha'
+            : MasterDeskripsi::BUSINESS_LINES[$liniUsaha];
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Laporan RAB');
         $sheet->mergeCells('A1:L1');
         $sheet->setCellValue('A1', 'LAPORAN RENCANA ANGGARAN BIAYA');
         $sheet->mergeCells('A2:L2');
-        $sheet->setCellValue('A2', 'Periode laporan: '.self::MONTHS[$bulan].' '.$tahun);
+        $sheet->setCellValue('A2', 'Periode laporan: '.self::MONTHS[$bulan].' '.$tahun.' | Lini usaha: '.$lineLabel);
         $sheet->mergeCells('A3:A4');
         $sheet->setCellValue('A3', 'COA / Pos Anggaran');
 
@@ -82,29 +90,109 @@ class LaporanRabController extends Controller
         $row = 5;
         $categoryHeaderRows = [];
         $totalRows = [];
+        $allocationTotalRows = [];
         foreach (['CASH_IN' => 'PENERIMAAN UANG TUNAI (CASH-IN)', 'CASH_OUT' => 'PENGELUARAN UANG TUNAI (CASH-OUT)'] as $category => $label) {
+            if ($liniUsaha === 'ARS') {
+                $label = $category === 'CASH_IN' ? 'PENDAPATAN RECYCLE' : 'BIAYA RECYCLE';
+            }
             $sheet->mergeCells("A{$row}:L{$row}");
             $sheet->setCellValue("A{$row}", $label);
             $categoryHeaderRows[] = $row;
             $row++;
-            $firstItemRow = $row;
 
+            if ($category === 'CASH_OUT' && $liniUsaha !== 'ALL') {
+                foreach (MasterDeskripsi::ALLOCATION_SECTIONS as $sectionCode => $sectionLabel) {
+                    $sectionItems = array_values(array_filter(
+                        $report['items'][$category],
+                        fn ($item) => $item['allocation_section'] === $sectionCode
+                    ));
+                    if ($sectionItems === []) {
+                        continue;
+                    }
+
+                    $sheet->mergeCells("A{$row}:L{$row}");
+                    $sheet->setCellValue("A{$row}", strtoupper($sectionLabel));
+                    $categoryHeaderRows[] = $row;
+                    $row++;
+                    $firstSectionItemRow = $row;
+
+                    foreach ($sectionItems as $item) {
+                        $sheet->setCellValue("A{$row}", trim($item['kode_akun'].' - '.$item['nama_deskripsi']));
+                        for ($week = 0; $week < 4; $week++) {
+                            $planColumn = Coordinate::stringFromColumnIndex(2 + ($week * 2));
+                            $actualColumn = Coordinate::stringFromColumnIndex(3 + ($week * 2));
+                            $sheet->setCellValue("{$planColumn}{$row}", $item['plan'][$week]);
+                            $sheet->setCellValue("{$actualColumn}{$row}", $item['actual'][$week]);
+                        }
+                        $sheet->setCellValue("J{$row}", $item['budget_total']);
+                        $sheet->setCellValue("K{$row}", $item['remaining_budget']);
+                        $sheet->setCellValue("L{$row}", $item['realization_percentage']);
+                        $row++;
+                    }
+
+                    $sectionTotalRow = $row;
+                    $allocationTotalRows[$sectionCode] = $sectionTotalRow;
+                    $sheet->setCellValue("A{$sectionTotalRow}", 'TOTAL '.$sectionLabel);
+                    $actualColumns = [];
+                    for ($week = 0; $week < 4; $week++) {
+                        $planColumn = Coordinate::stringFromColumnIndex(2 + ($week * 2));
+                        $actualColumn = Coordinate::stringFromColumnIndex(3 + ($week * 2));
+                        $sheet->setCellValue(
+                            "{$planColumn}{$sectionTotalRow}",
+                            "=SUM({$planColumn}{$firstSectionItemRow}:{$planColumn}".($sectionTotalRow - 1).')'
+                        );
+                        $sheet->setCellValue(
+                            "{$actualColumn}{$sectionTotalRow}",
+                            "=SUM({$actualColumn}{$firstSectionItemRow}:{$actualColumn}".($sectionTotalRow - 1).')'
+                        );
+                        $actualColumns[] = "{$actualColumn}{$sectionTotalRow}";
+                    }
+                    $sheet->setCellValue("J{$sectionTotalRow}", '=SUM(B'.$sectionTotalRow.',D'.$sectionTotalRow.',F'.$sectionTotalRow.',H'.$sectionTotalRow.')');
+                    $sheet->setCellValue("K{$sectionTotalRow}", '=J'.$sectionTotalRow.'-SUM('.implode(',', $actualColumns).')');
+                    $sheet->setCellValue("L{$sectionTotalRow}", '=IFERROR(SUM('.implode(',', $actualColumns).')/J'.$sectionTotalRow.'*100,0)');
+                    $row++;
+                }
+
+                $totalRows[$category] = $row;
+                $totalLabel = 'TOTAL PENGELUARAN UANG TUNAI';
+                $sheet->setCellValue("A{$row}", $totalLabel);
+                for ($week = 0; $week < 4; $week++) {
+                    foreach ([0, 1] as $typeOffset) {
+                        $column = Coordinate::stringFromColumnIndex(2 + ($week * 2) + $typeOffset);
+                        $sectionCells = array_map(fn ($sectionRow) => "{$column}{$sectionRow}", $allocationTotalRows);
+                        $sheet->setCellValue("{$column}{$row}", $sectionCells === [] ? '=0' : '=SUM('.implode(',', $sectionCells).')');
+                    }
+                }
+                $sheet->setCellValue("J{$row}", $report['totals'][$category]['budget_total']);
+                $sheet->setCellValue("K{$row}", $report['totals'][$category]['remaining_budget']);
+                $sheet->setCellValue("L{$row}", $report['totals'][$category]['realization_percentage']);
+                $row++;
+
+                continue;
+            }
+
+            $firstItemRow = $row;
             foreach ($report['items'][$category] as $item) {
-                $sheet->setCellValue("A{$row}", trim($item['kode_akun'].' - '.$item['nama_deskripsi']));
+                $linePrefix = $liniUsaha === 'ALL' ? '['.$item['lini_usaha_label'].'] ' : '';
+                $sheet->setCellValue("A{$row}", $linePrefix.trim($item['kode_akun'].' - '.$item['nama_deskripsi']));
                 for ($week = 0; $week < 4; $week++) {
                     $planColumn = Coordinate::stringFromColumnIndex(2 + ($week * 2));
                     $actualColumn = Coordinate::stringFromColumnIndex(3 + ($week * 2));
                     $sheet->setCellValue("{$planColumn}{$row}", $item['plan'][$week]);
                     $sheet->setCellValue("{$actualColumn}{$row}", $item['actual'][$week]);
                 }
-                $sheet->setCellValue("J{$row}", $item['realization_total']);
+                $sheet->setCellValue("J{$row}", $item['budget_total']);
                 $sheet->setCellValue("K{$row}", $item['remaining_budget']);
                 $sheet->setCellValue("L{$row}", $item['realization_percentage']);
                 $row++;
             }
 
             $totalRows[$category] = $row;
-            $sheet->setCellValue("A{$row}", $category === 'CASH_IN' ? 'TOTAL PENERIMAAN UANG TUNAI' : 'TOTAL PENGELUARAN UANG TUNAI');
+            $totalLabel = $category === 'CASH_IN' ? 'TOTAL PENERIMAAN UANG TUNAI' : 'TOTAL PENGELUARAN UANG TUNAI';
+            if ($liniUsaha === 'ARS') {
+                $totalLabel = $category === 'CASH_IN' ? 'TOTAL PENDAPATAN RECYCLE' : 'TOTAL BIAYA RECYCLE';
+            }
+            $sheet->setCellValue("A{$row}", $totalLabel);
             for ($week = 0; $week < 4; $week++) {
                 foreach ([0, 1] as $typeOffset) {
                     $column = Coordinate::stringFromColumnIndex(2 + ($week * 2) + $typeOffset);
@@ -113,7 +201,7 @@ class LaporanRabController extends Controller
                 }
             }
             foreach ([
-                'J' => 'realization_total',
+                'J' => 'budget_total',
                 'K' => 'remaining_budget',
                 'L' => 'realization_percentage',
             ] as $column => $key) {
@@ -142,6 +230,91 @@ class LaporanRabController extends Controller
         $noteRow = $saldoRow + 1;
         $sheet->mergeCells("A{$noteRow}:L{$noteRow}");
         $sheet->setCellValue("A{$noteRow}", 'Saldo akhir dihitung kumulatif dari penerimaan dikurangi pengeluaran. Batas minggu: 1-9, 10-16, 17-23, dan 24 sampai akhir bulan.');
+        $row = $noteRow + 2;
+        $allocationSummaryStartRow = null;
+        $allocationSummaryEndRow = null;
+        if ($liniUsaha !== 'ALL') {
+            $allocationSummaryStartRow = $row;
+            $sheet->mergeCells("A{$row}:E{$row}");
+            $sheet->setCellValue("A{$row}", 'RINGKASAN PROPORSI BIAYA');
+            $row++;
+            foreach ([
+                'A' => 'Jenis Biaya',
+                'B' => 'RAB',
+                'C' => '% RAB',
+                'D' => 'Riil',
+                'E' => '% Riil',
+            ] as $column => $heading) {
+                $sheet->setCellValue("{$column}{$row}", $heading);
+            }
+            $row++;
+            foreach (MasterDeskripsi::ALLOCATION_SECTIONS as $sectionCode => $sectionLabel) {
+                $sectionRow = $allocationTotalRows[$sectionCode] ?? null;
+                $sheet->setCellValue("A{$row}", $sectionLabel);
+                if ($sectionRow) {
+                    $sheet->setCellValue("B{$row}", "=J{$sectionRow}");
+                    $sheet->setCellValue("C{$row}", "=IFERROR(B{$row}/J{$totalRows['CASH_OUT']},0)");
+                    $actualCells = [];
+                    foreach ([3, 5, 7, 9] as $columnIndex) {
+                        $column = Coordinate::stringFromColumnIndex($columnIndex);
+                        $actualCells[] = "{$column}{$sectionRow}";
+                    }
+                    $sheet->setCellValue("D{$row}", '=SUM('.implode(',', $actualCells).')');
+                    $actualTotalCells = array_map(
+                        fn ($columnIndex) => Coordinate::stringFromColumnIndex($columnIndex).$totalRows['CASH_OUT'],
+                        [3, 5, 7, 9]
+                    );
+                    $sheet->setCellValue("E{$row}", "=IFERROR(D{$row}/SUM(".implode(',', $actualTotalCells)."),0)");
+                } else {
+                    $sheet->setCellValue("B{$row}", 0);
+                    $sheet->setCellValue("C{$row}", 0);
+                    $sheet->setCellValue("D{$row}", 0);
+                    $sheet->setCellValue("E{$row}", 0);
+                }
+                $row++;
+            }
+            $sheet->setCellValue("A{$row}", 'TOTAL BIAYA');
+            $sheet->setCellValue("B{$row}", "=J{$totalRows['CASH_OUT']}");
+            $sheet->setCellValue("C{$row}", '=IFERROR(B'.$row.'/J'.$totalRows['CASH_OUT'].',0)');
+            $actualTotalCells = array_map(
+                fn ($columnIndex) => Coordinate::stringFromColumnIndex($columnIndex).$totalRows['CASH_OUT'],
+                [3, 5, 7, 9]
+            );
+            $sheet->setCellValue("D{$row}", '=SUM('.implode(',', $actualTotalCells).')');
+            $sheet->setCellValue("E{$row}", '=IFERROR(D'.$row.'/D'.$row.',0)');
+            $allocationSummaryEndRow = $row;
+            $sheet->getStyle("C".($noteRow + 3).":C{$row}")->getNumberFormat()->setFormatCode('0.00%');
+            $sheet->getStyle("E".($noteRow + 3).":E{$row}")->getNumberFormat()->setFormatCode('0.00%');
+            $row += 2;
+        }
+
+        $cashBankTitleRow = $row;
+        $sheet->mergeCells("A{$row}:E{$row}");
+        $sheet->setCellValue("A{$row}", 'REKONSILIASI SALDO KAS & BANK (SELURUH LINI USAHA)');
+        $row++;
+        foreach ([
+            'A' => 'Sumber Dana',
+            'B' => 'Saldo Awal',
+            'C' => 'Pemasukan',
+            'D' => 'Pengeluaran',
+            'E' => 'Saldo Akhir',
+        ] as $column => $heading) {
+            $sheet->setCellValue("{$column}{$row}", $heading);
+        }
+        $row++;
+        foreach ($report['cashBankReconciliation'] as $accountType => $balances) {
+            $sheet->setCellValue("A{$row}", $accountType);
+            $sheet->setCellValue("B{$row}", $balances['opening']);
+            $sheet->setCellValue("C{$row}", $balances['income']);
+            $sheet->setCellValue("D{$row}", $balances['expense']);
+            $sheet->setCellValue("E{$row}", $balances['ending']);
+            $row++;
+        }
+        $sheet->setCellValue("A{$row}", 'TOTAL KAS & BANK');
+        foreach (['B' => 'opening', 'C' => 'income', 'D' => 'expense', 'E' => 'ending'] as $column => $key) {
+            $sheet->setCellValue("{$column}{$row}", '=SUM('.$column.($row - 2).':'.$column.($row - 1).')');
+        }
+        $cashBankTotalRow = $row;
         $sheet->getStyle('A1:L4')->getFont()->setBold(true);
         $sheet->getStyle('A1:L1')->getFont()->setSize(15);
         $sheet->getStyle('A3:L4')->getFont()->getColor()->setRGB('111827');
@@ -156,6 +329,41 @@ class LaporanRabController extends Controller
             $sheet->getStyle("A{$totalRow}:L{$totalRow}")->getBorders()->getTop()->setBorderStyle(Border::BORDER_THIN);
             $sheet->getStyle("A{$totalRow}:L{$totalRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CBD5E1');
         }
+        foreach ($allocationTotalRows as $allocationTotalRow) {
+            $sheet->getStyle("A{$allocationTotalRow}:L{$allocationTotalRow}")->getFont()->setBold(true);
+            $sheet->getStyle("A{$allocationTotalRow}:L{$allocationTotalRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CBD5E1');
+        }
+        if ($allocationSummaryStartRow !== null && $allocationSummaryEndRow !== null) {
+            $sheet->getStyle("A{$allocationSummaryStartRow}:E{$allocationSummaryEndRow}")
+                ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+            $sheet->getStyle("A".($allocationSummaryStartRow + 1).":E".($allocationSummaryStartRow + 1))
+                ->getFont()->setBold(true);
+            $sheet->getStyle("A".($allocationSummaryStartRow + 1).":E".($allocationSummaryStartRow + 1))
+                ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('EAF3F8');
+            $sheet->getStyle("B".($allocationSummaryStartRow + 2).":B{$allocationSummaryEndRow}")
+                ->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);-');
+            $sheet->getStyle("D".($allocationSummaryStartRow + 2).":D{$allocationSummaryEndRow}")
+                ->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);-');
+            $sheet->getStyle("A{$allocationSummaryEndRow}:E{$allocationSummaryEndRow}")
+                ->getFont()->setBold(true);
+            $sheet->getStyle("A{$allocationSummaryEndRow}:E{$allocationSummaryEndRow}")
+                ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CBD5E1');
+        }
+        $cashBankHeaderRow = $cashBankTitleRow + 1;
+        $sheet->getStyle("A{$cashBankTitleRow}:E{$cashBankTotalRow}")
+            ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle("A{$cashBankTitleRow}:E{$cashBankTitleRow}")
+            ->getFont()->setBold(true);
+        $sheet->getStyle("A{$cashBankHeaderRow}:E{$cashBankHeaderRow}")
+            ->getFont()->setBold(true);
+        $sheet->getStyle("A{$cashBankHeaderRow}:E{$cashBankHeaderRow}")
+            ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('EAF3F8');
+        $sheet->getStyle("B".($cashBankHeaderRow + 1).":E{$cashBankTotalRow}")
+            ->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);-');
+        $sheet->getStyle("A{$cashBankTotalRow}:E{$cashBankTotalRow}")
+            ->getFont()->setBold(true);
+        $sheet->getStyle("A{$cashBankTotalRow}:E{$cashBankTotalRow}")
+            ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CBD5E1');
         $sheet->getStyle("A{$saldoRow}:L{$saldoRow}")->getFont()->setBold(true);
         $sheet->getStyle("A{$saldoRow}:L{$saldoRow}")->getBorders()->getTop()->setBorderStyle(Border::BORDER_THIN);
         $sheet->getStyle("A{$saldoRow}:L{$saldoRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
@@ -179,7 +387,8 @@ class LaporanRabController extends Controller
         $sheet->getPageSetup()->setFitToHeight(0);
         $spreadsheet->getProperties()->setTitle('Laporan RAB - '.self::MONTHS[$bulan].' '.$tahun);
 
-        $filename = "laporan-rab-{$tahun}-".str_pad((string) $bulan, 2, '0', STR_PAD_LEFT).'.xlsx';
+        $lineSuffix = $liniUsaha === 'ALL' ? '' : '-'.strtolower($liniUsaha);
+        $filename = "laporan-rab-{$tahun}-".str_pad((string) $bulan, 2, '0', STR_PAD_LEFT).$lineSuffix.'.xlsx';
 
         return response()->streamDownload(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);
@@ -198,7 +407,30 @@ class LaporanRabController extends Controller
             'id_deskripsi' => ['nullable', 'integer', 'exists:master_deskripsi,id_deskripsi'],
             'kategori' => ['nullable', 'in:CASH_IN,CASH_OUT'],
             'minggu' => ['nullable', 'integer', 'between:1,4'],
+            'lini' => ['nullable', 'in:ALL,'.implode(',', array_keys(MasterDeskripsi::BUSINESS_LINES))],
         ]);
+        $liniUsaha = $filters['lini'] ?? 'ALL';
+        $budgetItem = isset($filters['id_deskripsi'])
+            ? MasterDeskripsi::with('coa')->findOrFail($filters['id_deskripsi'])
+            : null;
+        $uniqueCoaMappings = MasterDeskripsi::uniqueCoaMappings();
+        $matchingDescriptions = MasterDeskripsi::query()
+            ->when($budgetItem, fn ($query) => $query->where('id_deskripsi', $budgetItem->id_deskripsi))
+            ->when(
+                ! $budgetItem && isset($filters['kategori']),
+                fn ($query) => $query->where('kategori', $filters['kategori'])
+            )
+            ->when(
+                $liniUsaha !== 'ALL',
+                fn ($query) => $query->where('lini_usaha', $liniUsaha)
+            )
+            ->get(['id_deskripsi', 'id_coa', 'kategori']);
+        $autoMappedAccountIds = $matchingDescriptions
+            ->filter(fn ($item) => $item->id_coa && isset($uniqueCoaMappings[$item->kategori.':'.$item->id_coa]))
+            ->pluck('id_coa')
+            ->unique()
+            ->values()
+            ->all();
         $startDate = now()->setDate($tahun, $bulan, 1)->startOfDay();
         $endDate = $startDate->copy()->endOfMonth()->endOfDay();
         $weekRanges = $this->weekRanges((int) $endDate->day);
@@ -207,11 +439,62 @@ class LaporanRabController extends Controller
             ->with(['budgetItem', 'sourceAccount', 'details'])
             ->where('tgl_transaksi', '>=', $startDate->toDateString())
             ->where('tgl_transaksi', '<', $endDate->copy()->addDay()->toDateString())
-            ->whereNotNull('id_deskripsi')
-            ->when($filters['id_deskripsi'] ?? null, fn ($query, $id) => $query->where('id_deskripsi', $id))
+            ->when($budgetItem, function ($query, $item) use ($autoMappedAccountIds) {
+                $query->where(function ($query) use ($item, $autoMappedAccountIds) {
+                    $query->where('id_deskripsi', $item->id_deskripsi);
+                    if ($autoMappedAccountIds !== []) {
+                        $query->orWhere(function ($query) use ($autoMappedAccountIds) {
+                            $query->whereNull('id_deskripsi')
+                                ->whereHas('details', fn ($details) => $details->whereIn('id_coa', $autoMappedAccountIds));
+                        });
+                    }
+                });
+            })
             ->when(
-                $filters['kategori'] ?? null,
-                fn ($query, $category) => $query->whereHas('budgetItem', fn ($items) => $items->where('kategori', $category))
+                $budgetItem && isset($filters['kategori']) && $budgetItem->kategori !== $filters['kategori'],
+                fn ($query) => $query->whereRaw('1 = 0')
+            )
+            ->when(
+                ! $budgetItem && isset($filters['kategori']),
+                function ($query) use ($filters, $autoMappedAccountIds) {
+                    $query->where(function ($query) use ($filters, $autoMappedAccountIds) {
+                        $query->whereHas('budgetItem', fn ($items) => $items->where('kategori', $filters['kategori']));
+                        if ($autoMappedAccountIds !== []) {
+                            $query->orWhere(function ($query) use ($autoMappedAccountIds) {
+                                $query->whereNull('id_deskripsi')
+                                    ->whereHas('details', fn ($details) => $details->whereIn('id_coa', $autoMappedAccountIds));
+                            });
+                        }
+                    });
+                }
+            )
+            ->when(
+                ! $budgetItem && ! isset($filters['kategori']),
+                function ($query) use ($autoMappedAccountIds) {
+                    $query->where(function ($query) use ($autoMappedAccountIds) {
+                        $query->whereNotNull('id_deskripsi');
+                        if ($autoMappedAccountIds !== []) {
+                            $query->orWhere(function ($query) use ($autoMappedAccountIds) {
+                                $query->whereNull('id_deskripsi')
+                                    ->whereHas('details', fn ($details) => $details->whereIn('id_coa', $autoMappedAccountIds));
+                            });
+                        }
+                    });
+                }
+            )
+            ->when(
+                $liniUsaha !== 'ALL',
+                function ($query) use ($liniUsaha, $autoMappedAccountIds) {
+                    $query->where(function ($query) use ($liniUsaha, $autoMappedAccountIds) {
+                        $query->whereHas('budgetItem', fn ($items) => $items->where('lini_usaha', $liniUsaha));
+                        if ($autoMappedAccountIds !== []) {
+                            $query->orWhere(function ($query) use ($autoMappedAccountIds) {
+                                $query->whereNull('id_deskripsi')
+                                    ->whereHas('details', fn ($details) => $details->whereIn('id_coa', $autoMappedAccountIds));
+                            });
+                        }
+                    });
+                }
             )
             ->when($filters['minggu'] ?? null, function ($query, $week) use ($startDate, $endDate, $weekRanges) {
                 $range = $weekRanges[$week - 1];
@@ -223,15 +506,26 @@ class LaporanRabController extends Controller
             ->orderBy('tgl_transaksi')
             ->orderBy('id_transaksi');
 
-        $transactions = $query->get()->map(function (Transaksi $transaction) {
+        $transactions = $query->get()->map(function (Transaksi $transaction) use ($uniqueCoaMappings) {
             $sourceDetail = $transaction->details->first(
                 fn ($detail) => (int) $detail->id_coa === (int) $transaction->id_sumber_coa
             );
-            $isIncome = $transaction->budgetItem?->kategori === 'CASH_IN';
+            $budgetItem = $transaction->budgetItem;
+            if (! $budgetItem && $sourceDetail) {
+                $counterpartDetail = $transaction->details->first(
+                    fn ($detail) => (int) $detail->id_coa !== (int) $transaction->id_sumber_coa
+                );
+                $category = (float) $sourceDetail->debit > 0 ? 'CASH_IN' : 'CASH_OUT';
+                $budgetItem = $counterpartDetail
+                    ? ($uniqueCoaMappings[$category.':'.$counterpartDetail->id_coa] ?? null)
+                    : null;
+            }
+            $isIncome = $budgetItem?->kategori === 'CASH_IN';
 
             return [
                 'transaction' => $transaction,
                 'amount' => (float) ($isIncome ? $sourceDetail?->debit : $sourceDetail?->kredit),
+                'budget_item' => $budgetItem,
             ];
         });
 
@@ -239,15 +533,15 @@ class LaporanRabController extends Controller
             'transactions' => $transactions,
             'tahun' => $tahun,
             'bulan' => $bulan,
+            'liniUsaha' => $liniUsaha,
+            'businessLines' => MasterDeskripsi::BUSINESS_LINES,
             'monthName' => self::MONTHS[$bulan],
             'filters' => $filters,
             'weekName' => isset($filters['minggu'])
                 ? 'Minggu '.$filters['minggu'].' ('.$weekRanges[$filters['minggu'] - 1][0].'-'.$weekRanges[$filters['minggu'] - 1][1].')'
                 : null,
             'weekRanges' => $weekRanges,
-            'budgetItem' => isset($filters['id_deskripsi'])
-                ? MasterDeskripsi::with('coa')->findOrFail($filters['id_deskripsi'])
-                : null,
+            'budgetItem' => $budgetItem,
         ]);
     }
 
@@ -262,6 +556,15 @@ class LaporanRabController extends Controller
             (int) ($period['tahun'] ?? date('Y')),
             (int) ($period['bulan'] ?? date('m')),
         ];
+    }
+
+    private function validatedBusinessLine(Request $request): string
+    {
+        $validated = $request->validate([
+            'lini' => ['sometimes', 'in:ALL,'.implode(',', array_keys(MasterDeskripsi::BUSINESS_LINES))],
+        ]);
+
+        return $validated['lini'] ?? 'ALL';
     }
 
     private function availableYears(): array
@@ -282,7 +585,7 @@ class LaporanRabController extends Controller
             ->all();
     }
 
-    private function reportData(int $tahun, int $bulan): array
+    private function reportData(int $tahun, int $bulan, string $liniUsaha): array
     {
         $budgets = Budget::query()
             ->where('tahun', (string) $tahun)
@@ -291,10 +594,12 @@ class LaporanRabController extends Controller
             ->keyBy('id_deskripsi');
         $items = MasterDeskripsi::query()
             ->with('coa')
+            ->when($liniUsaha !== 'ALL', fn ($query) => $query->where('lini_usaha', $liniUsaha))
             ->orderBy('urutan')
             ->orderBy('nama_deskripsi')
             ->get();
         $itemsById = $items->keyBy('id_deskripsi');
+        $uniqueCoaMappings = MasterDeskripsi::uniqueCoaMappings();
         $reportItems = ['CASH_IN' => [], 'CASH_OUT' => []];
         $actualByItem = [];
 
@@ -305,18 +610,27 @@ class LaporanRabController extends Controller
             ->with('details')
             ->where('tgl_transaksi', '>=', $startDate->toDateString())
             ->where('tgl_transaksi', '<', $endDate->copy()->addDay()->toDateString())
-            ->whereNotNull('id_deskripsi')
             ->get();
 
         foreach ($transactions as $transaction) {
-            $item = $itemsById->get($transaction->id_deskripsi);
-            if (! $item) {
-                continue;
-            }
-
             $sourceDetail = $transaction->details->first(
                 fn ($detail) => (int) $detail->id_coa === (int) $transaction->id_sumber_coa
             );
+            $item = $itemsById->get($transaction->id_deskripsi);
+            if (! $item && $transaction->id_deskripsi === null && $sourceDetail) {
+                $counterpartDetail = $transaction->details->first(
+                    fn ($detail) => (int) $detail->id_coa !== (int) $transaction->id_sumber_coa
+                );
+                $category = (float) $sourceDetail->debit > 0 ? 'CASH_IN' : 'CASH_OUT';
+                $mapping = $counterpartDetail
+                    ? ($uniqueCoaMappings[$category.':'.$counterpartDetail->id_coa] ?? null)
+                    : null;
+                $item = $mapping ? $itemsById->get($mapping->id_deskripsi) : null;
+            }
+            if (! $item || ! $sourceDetail) {
+                continue;
+            }
+
             $amount = (float) ($item->kategori === 'CASH_IN' ? $sourceDetail?->debit : $sourceDetail?->kredit);
             $day = (int) $transaction->tgl_transaksi->day;
             $weekIndex = $day <= 9 ? 0 : ($day <= 16 ? 1 : ($day <= 23 ? 2 : 3));
@@ -339,6 +653,12 @@ class LaporanRabController extends Controller
                 'kode_akun' => $item->coa?->kode_akun ?? '-',
                 'nama_akun' => $item->coa?->nama_akun ?? null,
                 'nama_deskripsi' => $item->nama_deskripsi,
+                'lini_usaha' => $item->lini_usaha,
+                'lini_usaha_label' => MasterDeskripsi::BUSINESS_LINES[$item->lini_usaha] ?? MasterDeskripsi::BUSINESS_LINES[MasterDeskripsi::DEFAULT_BUSINESS_LINE],
+                'allocation_section' => MasterDeskripsi::allocationSection(
+                    $item->coa?->kode_akun,
+                    $item->lini_usaha
+                ),
                 'plan' => $plan,
                 'actual' => $actual,
                 'budget_total' => $budgetTotal,
@@ -380,12 +700,95 @@ class LaporanRabController extends Controller
             $endingBalance['actual'][$week] = round($runningActual, 2);
         }
 
+        $expenseDenominators = [
+            'budget' => $totals['CASH_OUT']['budget_total'],
+            'actual' => $totals['CASH_OUT']['realization_total'],
+        ];
+        $allocationSummary = [];
+        foreach (MasterDeskripsi::ALLOCATION_SECTIONS as $sectionCode => $sectionLabel) {
+            $sectionItems = array_values(array_filter(
+                $reportItems['CASH_OUT'],
+                fn ($item) => $item['allocation_section'] === $sectionCode
+            ));
+            $sectionBudget = round(array_sum(array_column($sectionItems, 'budget_total')), 2);
+            $sectionActual = round(array_sum(array_column($sectionItems, 'realization_total')), 2);
+            $allocationSummary[$sectionCode] = [
+                'label' => $sectionLabel,
+                'budget_total' => $sectionBudget,
+                'budget_percentage' => $expenseDenominators['budget'] > 0
+                    ? round(($sectionBudget / $expenseDenominators['budget']) * 100, 2)
+                    : 0.0,
+                'realization_total' => $sectionActual,
+                'realization_percentage' => $expenseDenominators['actual'] > 0
+                    ? round(($sectionActual / $expenseDenominators['actual']) * 100, 2)
+                    : 0.0,
+            ];
+        }
+
+        $cashBankReconciliation = $this->cashBankReconciliation($startDate, $endDate);
+
         return [
             'items' => $reportItems,
             'totals' => $totals,
             'endingBalance' => $endingBalance,
+            'allocationSummary' => $allocationSummary,
+            'allocationSections' => MasterDeskripsi::ALLOCATION_SECTIONS,
+            'lineSummary' => [
+                'income_budget' => $totals['CASH_IN']['budget_total'],
+                'income_actual' => $totals['CASH_IN']['realization_total'],
+                'expense_budget' => $totals['CASH_OUT']['budget_total'],
+                'expense_actual' => $totals['CASH_OUT']['realization_total'],
+                'budget_balance' => round($totals['CASH_IN']['budget_total'] - $totals['CASH_OUT']['budget_total'], 2),
+                'actual_balance' => round($totals['CASH_IN']['realization_total'] - $totals['CASH_OUT']['realization_total'], 2),
+            ],
+            'cashBankReconciliation' => $cashBankReconciliation,
             'weekRanges' => $this->weekRanges((int) $endDate->day),
+            'businessLines' => MasterDeskripsi::BUSINESS_LINES,
+            'liniUsaha' => $liniUsaha,
         ];
+    }
+
+    private function cashBankReconciliation($startDate, $endDate): array
+    {
+        $accountGroups = [
+            'Kas' => ChartOfAccount::query()->cashSources()->get(['id_coa', 'opening_balance']),
+            'Bank' => ChartOfAccount::query()->bankSources()->get(['id_coa', 'opening_balance']),
+        ];
+        $reconciliation = [];
+
+        foreach ($accountGroups as $label => $accounts) {
+            $accountIds = $accounts->pluck('id_coa');
+            $openingBalances = (float) $accounts->sum('opening_balance');
+            $movements = DB::table('detail_transaksi')
+                ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
+                ->whereIn('detail_transaksi.id_coa', $accountIds)
+                ->whereDate('transaksi.tgl_transaksi', '<=', $endDate->toDateString())
+                ->selectRaw(
+                    'COALESCE(SUM(CASE WHEN transaksi.tgl_transaksi < ? THEN detail_transaksi.debit - detail_transaksi.kredit ELSE 0 END), 0) as prior_movement',
+                    [$startDate->toDateString()]
+                )
+                ->selectRaw(
+                    'COALESCE(SUM(CASE WHEN transaksi.tgl_transaksi >= ? AND transaksi.tgl_transaksi <= ? THEN detail_transaksi.debit ELSE 0 END), 0) as period_income',
+                    [$startDate->toDateString(), $endDate->toDateString()]
+                )
+                ->selectRaw(
+                    'COALESCE(SUM(CASE WHEN transaksi.tgl_transaksi >= ? AND transaksi.tgl_transaksi <= ? THEN detail_transaksi.kredit ELSE 0 END), 0) as period_expense',
+                    [$startDate->toDateString(), $endDate->toDateString()]
+                )
+                ->first();
+
+            $opening = round($openingBalances + (float) $movements->prior_movement, 2);
+            $income = round((float) $movements->period_income, 2);
+            $expense = round((float) $movements->period_expense, 2);
+            $reconciliation[$label] = [
+                'opening' => $opening,
+                'income' => $income,
+                'expense' => $expense,
+                'ending' => round($opening + $income - $expense, 2),
+            ];
+        }
+
+        return $reconciliation;
     }
 
     private function weekRanges(int $daysInMonth): array

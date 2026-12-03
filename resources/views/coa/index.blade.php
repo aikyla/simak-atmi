@@ -454,11 +454,6 @@
             </div>
 
             <div class="form-group">
-                <label>Saldo Awal</label>
-                <input type="text" name="opening_balance" id="inputOpeningBalance" class="form-control rupiah-input" inputmode="numeric" value="0" placeholder="0">
-            </div>
-
-            <div class="form-group">
                 <label>Akun Induk (Parent / Header)</label>
                 <select name="id_ortu" id="selectIdOrtu" class="form-control">
                     <option value="">-- Tanpa Induk (Header Utama) --</option>
@@ -468,6 +463,11 @@
                         </option>
                     @endforeach
                 </select>
+            </div>
+
+            <div class="form-group">
+                <label>Saldo Awal</label>
+                <input type="text" name="opening_balance" id="inputOpeningBalance" class="form-control rupiah-input" inputmode="numeric" value="0" placeholder="0">
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px;">

@@ -38,13 +38,15 @@ class TransaksiController extends Controller
         $budgetItems = MasterDeskripsi::query()
             ->orderBy('urutan')
             ->orderBy('nama_deskripsi')
-            ->get(['id_deskripsi', 'nama_deskripsi', 'kategori']);
+            ->get(['id_deskripsi', 'id_coa', 'nama_deskripsi', 'kategori', 'lini_usaha']);
+        $businessLines = MasterDeskripsi::BUSINESS_LINES;
 
         return view('transaksi.index', compact(
             'cashSourceAccounts',
             'bankAccounts',
             'counterpartAccounts',
             'budgetItems',
+            'businessLines',
             'periodLocked'
         ));
     }
@@ -366,11 +368,18 @@ class TransaksiController extends Controller
         });
 
         $validated = $validator->validate()['transactions'];
+        $uniqueCoaMappings = MasterDeskripsi::uniqueCoaMappings();
 
-        return array_values(array_map(function ($row) {
+        return array_values(array_map(function ($row) use ($uniqueCoaMappings) {
             unset($row['_row_number']);
             $row['amount'] = (int) $row['amount'];
             $row['id_deskripsi'] = ($row['id_deskripsi'] ?? null) ?: null;
+
+            if ($row['id_deskripsi'] === null) {
+                $expectedCategory = $row['type'] === 'income' ? 'CASH_IN' : 'CASH_OUT';
+                $mapping = $uniqueCoaMappings[$expectedCategory.':'.$row['counterpart_coa_id']] ?? null;
+                $row['id_deskripsi'] = $mapping?->id_deskripsi;
+            }
 
             return $row;
         }, $validated));
