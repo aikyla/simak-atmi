@@ -6,6 +6,7 @@
             ['id' => 'buku-kas', 'title' => 'Buku Kas & Bank', 'url' => route('buku-kas.index')],
             ['id' => 'anggaran', 'title' => 'Input Anggaran', 'url' => route('anggaran.index')],
             ['id' => 'transaksi', 'title' => 'Input Transaksi', 'url' => route('transaksi.index')],
+            ['id' => 'business-lines', 'title' => 'Pemetaan COA & Lini Usaha', 'url' => route('business-lines.index')],
             ['id' => 'laba-rugi', 'title' => 'Laporan Laba Rugi', 'url' => url('laporan/laba-rugi')],
             ['id' => 'neraca', 'title' => 'Laporan Neraca', 'url' => url('laporan/neraca')],
             ['id' => 'rab', 'title' => 'Laporan Rekap RAB', 'url' => url('laporan/rab')],
@@ -19,6 +20,8 @@
             $activeWorkspace = 'buku-kas';
         } elseif (request()->is('anggaran*')) {
             $activeWorkspace = 'anggaran';
+        } elseif (request()->is('pengaturan/lini-usaha*')) {
+            $activeWorkspace = 'business-lines';
         } elseif (request()->is('transaksi*')) {
             $activeWorkspace = 'transaksi';
         } elseif (request()->is('laporan/laba-rugi*')) {
@@ -249,6 +252,8 @@
             text-decoration: none; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.05);
             white-space: nowrap;
         }
+        .dropdown-menu-sidebar a:hover,
+        .dropdown-menu-sidebar a.active { background-color: rgba(255, 255, 255, 0.12); }
 
         /* MAIN CONTENT */
         .main-content {
@@ -483,6 +488,15 @@
                 </a>
             @endcan
 
+            @can('manage-anggaran')
+                <a href="{{ route('business-lines.index') }}" data-workspace-tab="business-lines" class="nav-item workspace-nav-link {{ request()->is('pengaturan/lini-usaha*') ? 'active' : '' }}">
+                    <div class="nav-item-content">
+                        <i class="fa-solid fa-diagram-project nav-icon"></i>
+                        <span class="menu-text">Pemetaan COA &amp; Lini Usaha</span>
+                    </div>
+                </a>
+            @endcan
+
             <a href="{{ url('/buku-kas') }}" data-workspace-tab="buku-kas" class="nav-item workspace-nav-link {{ request()->is('buku-kas*') ? 'active' : '' }}">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-book nav-icon"></i>
@@ -490,7 +504,7 @@
                 </div>
             </a>
             
-            <div class="nav-item {{ request()->is('laporan*') ? 'active' : '' }}" onclick="toggleLaporanDropdown()">
+            <div id="laporanDropdownToggle" class="nav-item {{ request()->is('laporan*') ? 'active' : '' }}" onclick="toggleLaporanDropdown(event)" aria-controls="laporanDropdown" aria-expanded="{{ request()->is('laporan*') ? 'true' : 'false' }}">
                 <div class="nav-item-content">
                     <i class="fa-solid fa-square-poll-vertical nav-icon"></i>
                     <span class="menu-text">Laporan Keuangan</span>
@@ -498,10 +512,10 @@
                 <i class="fa-solid fa-chevron-down chevron-icon" style="font-size: 12px;"></i>
             </div>
 
-            <div class="dropdown-menu-sidebar" id="laporanDropdown">
-                <a href="{{ url('laporan/laba-rugi') }}" data-workspace-tab="laba-rugi" class="workspace-nav-link"><span class="menu-text">Laporan Laba Rugi</span></a>
-                <a href="{{ url('laporan/neraca') }}" data-workspace-tab="neraca" class="workspace-nav-link"><span class="menu-text">Laporan Neraca</span></a>
-                <a href="{{ url('laporan/rab') }}" data-workspace-tab="rab" class="workspace-nav-link"><span class="menu-text">Laporan Rekap RAB</span></a>
+            <div class="dropdown-menu-sidebar{{ request()->is('laporan*') ? ' active' : '' }}" id="laporanDropdown">
+                <a href="{{ url('laporan/laba-rugi') }}" data-workspace-tab="laba-rugi" class="workspace-nav-link{{ request()->is('laporan/laba-rugi*') ? ' active' : '' }}"><span class="menu-text">Laporan Laba Rugi</span></a>
+                <a href="{{ url('laporan/neraca') }}" data-workspace-tab="neraca" class="workspace-nav-link{{ request()->is('laporan/neraca*') ? ' active' : '' }}"><span class="menu-text">Laporan Neraca</span></a>
+                <a href="{{ url('laporan/rab') }}" data-workspace-tab="rab" class="workspace-nav-link{{ request()->is('laporan/rab*') ? ' active' : '' }}"><span class="menu-text">Laporan Rekap RAB</span></a>
             </div>
         </aside>
 
@@ -535,11 +549,24 @@
             document.getElementById('userCard').classList.toggle('active');
         }
 
-        function toggleLaporanDropdown() {
+        function toggleLaporanDropdown(event) {
+            event.stopPropagation();
             if (!document.body.classList.contains('sidebar-collapsed')) {
-                document.getElementById('laporanDropdown').classList.toggle('active');
+                const dropdown = document.getElementById('laporanDropdown');
+                const toggle = document.getElementById('laporanDropdownToggle');
+                const isOpen = dropdown.classList.toggle('active');
+                toggle.setAttribute('aria-expanded', String(isOpen));
             }
         }
+
+        document.addEventListener('click', function (event) {
+            const dropdown = document.getElementById('laporanDropdown');
+            const toggle = document.getElementById('laporanDropdownToggle');
+            if (!dropdown.contains(event.target) && !toggle.contains(event.target)) {
+                dropdown.classList.remove('active');
+                toggle.setAttribute('aria-expanded', 'false');
+            }
+        });
         
         window.addEventListener('click', function() {
             document.getElementById('userCard').classList.remove('active');
@@ -593,8 +620,34 @@
         const workspaceTabList = document.getElementById('workspaceTabList');
         const workspaceContentWrapper = document.getElementById('workspace-content-wrapper');
         const initialWorkspace = workspaceShell.dataset.activeWorkspace;
+        const workspaceStorageKey = 'simak-atmi-workspace-tabs';
+        let savedWorkspaceState = { tabs: [], active: '' };
+        try {
+            const storedValue = sessionStorage.getItem(workspaceStorageKey);
+            if (storedValue) {
+                const parsedValue = JSON.parse(storedValue);
+                if (Array.isArray(parsedValue.tabs)) {
+                    savedWorkspaceState = parsedValue;
+                }
+            }
+        } catch (error) {
+            console.warn('Tab workspace tersimpan tidak dapat dibaca:', error);
+        }
         const workspaceCache = new Map(initialWorkspace ? [[initialWorkspace, true]] : []);
         const workspaceLoading = new Map();
+
+        function persistWorkspaceTabs() {
+            const tabs = Array.from(workspaceTabList.querySelectorAll('[data-workspace-tab-item]'))
+                .map(item => item.dataset.workspaceTabItem);
+            try {
+                sessionStorage.setItem(workspaceStorageKey, JSON.stringify({
+                    tabs,
+                    active: workspaceShell.dataset.activeWorkspace,
+                }));
+            } catch (error) {
+                console.warn('Tab workspace tidak dapat disimpan:', error);
+            }
+        }
 
         function workspacePane(key) {
             return document.getElementById(`content-${key}`);
@@ -618,9 +671,10 @@
             `;
             workspaceTabList.appendChild(item);
             updateLastTabCloseButton();
+            persistWorkspaceTabs();
             item.querySelector('[data-workspace-tab-link]').addEventListener('click', function (event) {
                 event.preventDefault();
-                loadWorkspaceTab(key, url).catch(() => {});
+                loadWorkspaceTab(key, url).catch(reportWorkspaceLoadError);
             });
             item.querySelector('[data-close-workspace-tab]').addEventListener('click', closeWorkspaceTab);
             return item;
@@ -652,9 +706,12 @@
                 link.classList.toggle('active', link.dataset.workspaceTab === key);
             });
             const laporanDropdown = document.querySelector('#laporanDropdown');
-            const laporanLink = laporanDropdown ? laporanDropdown.closest('.nav-item') : null;
+            const laporanLink = document.querySelector('#laporanDropdownToggle');
             if (laporanLink) {
-                laporanLink.classList.toggle('active', ['laba-rugi', 'neraca', 'rab'].includes(key));
+                const isReportActive = ['laba-rugi', 'neraca', 'rab'].includes(key);
+                laporanLink.classList.toggle('active', isReportActive);
+                laporanDropdown.classList.toggle('active', isReportActive);
+                laporanLink.setAttribute('aria-expanded', String(isReportActive));
             }
             document.querySelectorAll('[data-workspace-tab-link]').forEach(link => {
                 link.classList.toggle('active', link.dataset.workspaceTabLink === key);
@@ -663,6 +720,18 @@
                 pane.classList.toggle('active', pane.dataset.workspacePane === key);
             });
             workspaceShell.dataset.activeWorkspace = key;
+            const page = workspacePage(key);
+            if (page) {
+                const pageUrl = new URL(page.url, window.location.href);
+                const currentUrl = new URL(window.location.href);
+                const historyState = Object.assign({}, window.history.state || {}, { workspace: key });
+                if (pageUrl.pathname === currentUrl.pathname) {
+                    window.history.replaceState(historyState, '');
+                } else {
+                    window.history.replaceState(historyState, '', pageUrl.href);
+                }
+            }
+            persistWorkspaceTabs();
         }
 
         function updateLastTabCloseButton() {
@@ -675,14 +744,16 @@
             });
         }
 
-        async function loadWorkspaceTab(key, url) {
+        async function loadWorkspaceTab(key, url, shouldActivate = true) {
             let pane = workspacePane(key);
             if (!pane) {
                 createWorkspaceTab(key, url);
                 pane = createWorkspacePane(key);
             }
 
-            activateWorkspaceTab(key);
+            if (shouldActivate) {
+                activateWorkspaceTab(key);
+            }
             if (workspaceCache.has(key)) {
                 return;
             }
@@ -722,11 +793,15 @@
             return request;
         }
 
+        function reportWorkspaceLoadError(error) {
+            console.error('Gagal memuat tab workspace:', error);
+        }
+
         document.querySelectorAll('.workspace-nav-link').forEach(function (link) {
             link.addEventListener('click', function (event) {
                 event.preventDefault();
                 const key = link.dataset.workspaceTab;
-                loadWorkspaceTab(key, link.href).catch(() => {});
+                loadWorkspaceTab(key, link.href).catch(reportWorkspaceLoadError);
             });
         });
 
@@ -755,20 +830,53 @@
                 workspaceShell.dataset.activeWorkspace = '';
             }
             updateLastTabCloseButton();
+            persistWorkspaceTabs();
         }
 
         document.querySelectorAll('[data-close-workspace-tab]').forEach(function (button) {
             button.addEventListener('click', closeWorkspaceTab);
         });
 
-        if (initialWorkspace) {
-            const initialPage = workspacePage(initialWorkspace);
-            if (initialPage) {
-                createWorkspaceTab(initialWorkspace, initialPage.url);
-                const initialItem = document.querySelector(`[data-workspace-tab-item="${initialWorkspace}"]`);
+        const validSavedTabs = savedWorkspaceState.tabs.filter(key => workspacePage(key));
+        const navigationEntries = window.performance && typeof window.performance.getEntriesByType === 'function'
+            ? window.performance.getEntriesByType('navigation')
+            : [];
+        const pageWasReloaded = navigationEntries.length > 0 && navigationEntries[0].type === 'reload';
+        const storedHistoryWorkspace = window.history.state && window.history.state.workspace;
+        const historyWorkspace = workspacePage(storedHistoryWorkspace) ? storedHistoryWorkspace : '';
+        const savedActiveWorkspace = validSavedTabs.includes(savedWorkspaceState.active)
+            ? savedWorkspaceState.active
+            : validSavedTabs[0];
+        const activeWorkspace = pageWasReloaded && validSavedTabs.length > 0
+            ? (validSavedTabs.includes(historyWorkspace) ? historyWorkspace : savedActiveWorkspace)
+            : (historyWorkspace || initialWorkspace || savedActiveWorkspace);
+        const workspacesToRestore = pageWasReloaded && validSavedTabs.length > 0
+            ? validSavedTabs
+            : [...new Set([...validSavedTabs, initialWorkspace].filter(key => workspacePage(key)))];
+
+        if (activeWorkspace) {
+            const activePage = workspacePage(activeWorkspace);
+            if (activePage && !workspacePane(activeWorkspace)) {
+                createWorkspaceTab(activeWorkspace, activePage.url);
+                createWorkspacePane(activeWorkspace);
+                loadWorkspaceTab(activeWorkspace, activePage.url, false).catch(reportWorkspaceLoadError);
+            } else if (activePage && !workspaceTabList.querySelector(`[data-workspace-tab-item="${activeWorkspace}"]`)) {
+                createWorkspaceTab(activeWorkspace, activePage.url);
+            }
+
+            workspacesToRestore.forEach(key => {
+                if (key === activeWorkspace || workspacePane(key)) {
+                    return;
+                }
+                const page = workspacePage(key);
+                loadWorkspaceTab(key, page.url, false).catch(reportWorkspaceLoadError);
+            });
+
+            if (workspacePane(activeWorkspace)) {
+                const initialItem = workspaceTabList.querySelector(`[data-workspace-tab-item="${activeWorkspace}"]`);
                 initialItem.classList.remove('d-none');
                 initialItem.querySelector('[data-workspace-tab-link]').classList.add('active');
-                activateWorkspaceTab(initialWorkspace);
+                activateWorkspaceTab(activeWorkspace);
                 updateLastTabCloseButton();
             }
         }

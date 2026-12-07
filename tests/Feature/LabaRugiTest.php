@@ -74,6 +74,7 @@ class LabaRugiTest extends TestCase
             $table->date('tgl_transaksi');
             $table->string('sumber_dana');
             $table->unsignedBigInteger('id_sumber_coa');
+            $table->unsignedBigInteger('id_deskripsi')->nullable();
             $table->text('deskripsi');
             $table->unsignedBigInteger('created_by');
             $table->timestamps();
@@ -133,6 +134,11 @@ class LabaRugiTest extends TestCase
             ->assertDontSee('LABA / (RUGI)')
             ->assertSee('value="2025"', false)
             ->assertSee('2025</option>', false)
+            ->assertSee('Laba Rugi Umum')
+            ->assertSee('lini=TRAINING', false)
+            ->assertDontSee('lini=EDUKASI', false)
+            ->assertDontSee('lini=PRODUKSI', false)
+            ->assertDontSee('lini=ARS', false)
             ->assertDontSee('Rp1.500')
             ->assertDontSee('Rp1.900');
     }
@@ -142,23 +148,23 @@ class LabaRugiTest extends TestCase
         $trainingRevenue = $this->createAccount('4.130.650', 'Pendapatan Training');
         $trainingExpense = $this->createAccount('5.130.570', 'Biaya Pengadaan Training');
         $trainingInventory = $this->createAccount('1.500.190', 'Inventaris Training');
-        $educationRevenue = $this->createAccount('4.130.700', 'Pendapatan Edukasi');
-
+        $descriptionIds = [];
         foreach ([
-            [$trainingRevenue, 'Pendapatan Training', 'CASH_IN', 2000],
-            [$trainingExpense, 'Biaya Pengadaan Training', 'CASH_OUT', 400],
-            [$trainingInventory, 'Inventaris Training', 'CASH_OUT', 200],
-            [$educationRevenue, 'Pendapatan Edukasi', 'CASH_IN', 0],
-        ] as $index => [$account, $name, $category, $budget]) {
+            [$trainingRevenue, 'Pendapatan Training', 'CASH_IN', 'TRAINING', 2000],
+            [$trainingExpense, 'Biaya Pengadaan Training', 'CASH_OUT', 'TRAINING', 400],
+            [$trainingInventory, 'Inventaris Training', 'CASH_OUT', 'TRAINING', 200],
+            [$trainingRevenue, 'Pendapatan Edukasi', 'CASH_IN', 'EDUKASI', 0],
+        ] as $index => [$account, $name, $category, $line, $budget]) {
             $id = DB::table('master_deskripsi')->insertGetId([
                 'id_coa' => $account->id_coa,
                 'nama_deskripsi' => $name,
                 'kategori' => $category,
-                'lini_usaha' => $name === 'Pendapatan Edukasi' ? 'EDUKASI' : 'TRAINING',
+                'lini_usaha' => $line,
                 'urutan' => $index + 1,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+            $descriptionIds[$name] = $id;
             if ($budget > 0) {
                 DB::table('budgets')->insert([
                     'id_deskripsi' => $id,
@@ -176,10 +182,11 @@ class LabaRugiTest extends TestCase
             }
         }
 
-        $this->addDetail('2026-09-10', $trainingRevenue, 0, 1500);
-        $this->addDetail('2026-09-10', $trainingExpense, 300, 0);
-        $this->addDetail('2026-09-10', $trainingInventory, 100, 0);
-        $this->addDetail('2026-09-10', $educationRevenue, 0, 9000);
+        $cash = $this->createAccount('1.110.101', 'Kas Training');
+        $this->addBalancedDetail('2026-09-10', $cash, $trainingRevenue, 1500, true, $descriptionIds['Pendapatan Training']);
+        $this->addBalancedDetail('2026-09-10', $cash, $trainingExpense, 300, false, $descriptionIds['Biaya Pengadaan Training']);
+        $this->addBalancedDetail('2026-09-10', $cash, $trainingInventory, 100, false, $descriptionIds['Inventaris Training']);
+        $this->addBalancedDetail('2026-09-10', $cash, $trainingRevenue, 9000, true, $descriptionIds['Pendapatan Edukasi']);
 
         $response = $this->get(route('laporan.laba-rugi', [
             'bulan' => 9,
@@ -227,6 +234,62 @@ class LabaRugiTest extends TestCase
             }
             $this->assertNotNull($profitLossRow);
             $this->assertSame(1100, (int) $sheet->getCell('C'.$profitLossRow)->getValue());
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_each_business_line_has_its_own_laba_rugi_report_and_export(): void
+    {
+        $businessLines = [
+            'TRAINING' => 'Training',
+            'EDUKASI' => 'Edukasi',
+            'PRODUKSI' => 'Produksi',
+            'ARS' => 'ARS (ATMI Recycle Studio)',
+        ];
+        $accountNumber = 651;
+        foreach ($businessLines as $lineCode => $lineName) {
+            $account = $this->createAccount('4.130.'.$accountNumber, 'Pendapatan '.$lineName);
+            DB::table('master_deskripsi')->insert([
+                'id_coa' => $account->id_coa,
+                'nama_deskripsi' => 'Pos Pendapatan '.$lineName,
+                'kategori' => 'CASH_IN',
+                'lini_usaha' => $lineCode,
+                'urutan' => $accountNumber,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $accountNumber++;
+        }
+
+        foreach ($businessLines as $lineCode => $lineName) {
+            $otherLineName = $lineCode === 'ARS' ? 'Training' : 'ARS (ATMI Recycle Studio)';
+            $this->get(route('laporan.laba-rugi', [
+                'bulan' => 9,
+                'tahun' => 2026,
+                'lini' => $lineCode,
+            ]))
+                ->assertOk()
+                ->assertSee($lineName)
+                ->assertSee('Pos Pendapatan '.$lineName)
+                ->assertSee('TOTAL BIAYA '.$lineCode)
+                ->assertDontSee('Pos Pendapatan '.$otherLineName);
+        }
+
+        $export = $this->get(route('laporan.laba-rugi.export', [
+            'bulan' => 9,
+            'tahun' => 2026,
+            'lini' => 'ARS',
+        ]));
+        $export->assertOk()
+            ->assertHeader('Content-Disposition', 'attachment; filename=laba-rugi-ars-2026-09.xlsx');
+
+        $path = tempnam(sys_get_temp_dir(), 'laba-rugi-ars-');
+        try {
+            file_put_contents($path, $export->streamedContent());
+            $sheet = IOFactory::load($path)->getActiveSheet();
+            $this->assertSame('ARS (ATMI Recycle Studio)', $sheet->getTitle());
+            $this->assertSame('Laporan Laba Rugi - ARS (ATMI Recycle Studio)', $sheet->getCell('A1')->getValue());
         } finally {
             unlink($path);
         }
@@ -390,6 +453,37 @@ class LabaRugiTest extends TestCase
             'id_coa' => $account->id_coa,
             'debit' => $debit,
             'kredit' => $credit,
+        ]);
+    }
+
+    private function addBalancedDetail(
+        string $date,
+        ChartOfAccount $sourceAccount,
+        ChartOfAccount $counterpartAccount,
+        float $amount,
+        bool $income,
+        int $descriptionId
+    ): void {
+        $transaction = Transaksi::create([
+            'tgl_transaksi' => $date,
+            'sumber_dana' => 'kas',
+            'id_sumber_coa' => $sourceAccount->id_coa,
+            'id_deskripsi' => $descriptionId,
+            'deskripsi' => 'Transaksi uji lini usaha',
+            'created_by' => $this->user->id_user,
+        ]);
+
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $sourceAccount->id_coa,
+            'debit' => $income ? $amount : 0,
+            'kredit' => $income ? 0 : $amount,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $counterpartAccount->id_coa,
+            'debit' => $income ? 0 : $amount,
+            'kredit' => $income ? $amount : 0,
         ]);
     }
 }

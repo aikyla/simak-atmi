@@ -233,18 +233,18 @@
 @endcan
 
 <section class="allocation-panel {{ (!$allocationHasBudget && !$allocationHasActual) ? 'notice' : ($allocationAlerts ? 'alert' : 'success') }}" aria-labelledby="allocation-title">
-    <h2 class="allocation-title" id="allocation-title">Peringatan Proporsi Pengeluaran ({{ $monthName }})</h2>
+    <h2 class="allocation-title" id="allocation-title">Peringatan Proporsi Biaya Laba Rugi ({{ $monthName }})</h2>
     @if(!$allocationHasBudget && !$allocationHasActual)
-        <p class="allocation-message">Belum ada RAB maupun realisasi pengeluaran bulan ini. Persentase Operasional, Overhead, dan Investasi belum dapat dihitung.</p>
+        <p class="allocation-message">Belum ada anggaran maupun realisasi biaya Laba Rugi bulan ini. Persentase Operasional, Overhead, dan Investasi belum dapat dihitung.</p>
     @elseif($allocationAlerts)
-        <p class="allocation-message">Proporsi RAB dan/atau realisasi berikut berada di luar batas dan perlu ditinjau:</p>
+        <p class="allocation-message">Proporsi anggaran dan/atau realisasi biaya Laba Rugi berikut berada di luar batas dan perlu ditinjau:</p>
         <ul class="allocation-alert-list">
             @foreach($allocationAlerts as $alert)
                 <li>{{ $alert }}</li>
             @endforeach
         </ul>
     @else
-        <p class="allocation-message">Proporsi RAB dan realisasi pengeluaran bulan ini sudah berada dalam batas yang ditetapkan.</p>
+        <p class="allocation-message">Proporsi anggaran dan realisasi biaya Laba Rugi bulan ini sudah berada dalam batas yang ditetapkan.</p>
     @endif
     <div class="allocation-ratios">
         @foreach($allocationSummary as $sectionCode => $section)
@@ -255,8 +255,8 @@
                     @else (min. 15%)
                     @endif
                 </strong>
-                <span>RAB: {{ number_format($section['budget_percentage'], 2, ',', '.') }}% (Rp{{ number_format($section['budget'], 0, ',', '.') }})</span>
-                <span>Riil: {{ number_format($section['actual_percentage'], 2, ',', '.') }}% (Rp{{ number_format($section['actual'], 0, ',', '.') }})</span>
+                <span>Anggaran: {{ number_format($section['budget_percentage'], 2, ',', '.') }}% (Rp{{ number_format($section['budget'], 0, ',', '.') }})</span>
+                <span>Realisasi Laba Rugi: {{ number_format($section['actual_percentage'], 2, ',', '.') }}% (Rp{{ number_format($section['actual'], 0, ',', '.') }})</span>
             </div>
         @endforeach
     </div>
@@ -266,12 +266,12 @@
     <div class="floating-card metric-card metric-card-green">
         <div>
             <div class="card-title-container">
-                <span style="font-size: 11.5px; color: #065F46; font-weight: 700; display:block;">Total Realisasi Pendapatan ({{ $monthName }})</span>
+                <span style="font-size: 11.5px; color: #065F46; font-weight: 700; display:block;">Total Pendapatan Laba Rugi ({{ $monthName }})</span>
             </div>
             <h2 class="text-val-green" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">{{ $incomeCompact }}</h2>
         </div>
         <div class="card-footer-info">
-            <span>Target: <b style="color: #065F46;">Rp{{ number_format($incomeBudget, 0, ',', '.') }}</b></span>
+            <span>Anggaran: <b style="color: #065F46;">Rp{{ number_format($incomeBudget, 0, ',', '.') }}</b></span>
             <span>Sisa:
                 @if ($incomeRemaining < 0)
                     <b class="negative-amount">(Rp{{ number_format(abs($incomeRemaining), 0, ',', '.') }})</b>
@@ -285,12 +285,12 @@
     <div class="floating-card metric-card metric-card-red">
         <div>
             <div class="card-title-container">
-                <span style="font-size: 11.5px; color: #991B1B; font-weight: 700; display:block;">Total Realisasi Pengeluaran ({{ $monthName }})</span>
+                <span style="font-size: 11.5px; color: #991B1B; font-weight: 700; display:block;">Total Beban Laba Rugi ({{ $monthName }})</span>
             </div>
             <h2 class="text-val-red" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">{{ $expenseCompact }}</h2>
         </div>
         <div class="card-footer-info">
-            <span>Budget: <b style="color: #991B1B;">Rp{{ number_format($expenseBudget, 0, ',', '.') }}</b></span>
+            <span>Anggaran: <b style="color: #991B1B;">Rp{{ number_format($expenseBudget, 0, ',', '.') }}</b></span>
             <span>Sisa:
                 @if ($expenseRemaining < 0)
                     <b class="negative-amount">(Rp{{ number_format(abs($expenseRemaining), 0, ',', '.') }})</b>
@@ -298,6 +298,19 @@
                     <b style="color: #991B1B;">Rp{{ number_format($expenseRemaining, 0, ',', '.') }}</b>
                 @endif
             </span>
+        </div>
+    </div>
+
+    <div class="floating-card metric-card metric-card-amber">
+        <div>
+            <div class="card-title-container">
+                <span style="font-size: 11.5px; color: #92400E; font-weight: 700; display:block;">Laba / Rugi Bersih ({{ $monthName }})</span>
+            </div>
+            <h2 class="{{ $profitLoss < 0 ? 'negative-amount' : 'text-val-green' }}" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">{{ $profitLossCompact }}</h2>
+        </div>
+        <div class="card-footer-info">
+            <span>Pendapatan: <b>Rp{{ number_format($income, 0, ',', '.') }}</b></span>
+            <span>Beban: <b>Rp{{ number_format($expense, 0, ',', '.') }}</b></span>
         </div>
     </div>
 
@@ -329,7 +342,7 @@
     <div class="floating-card metric-card metric-card-amber">
         <div>
             <div class="card-title-container">
-                <span style="font-size: 11.5px; color: #92400E; font-weight: 700; display:block;">% Serapan Anggaran RAB ({{ $monthName }})</span>
+                <span style="font-size: 11.5px; color: #92400E; font-weight: 700; display:block;">% Serapan Anggaran Laba Rugi ({{ $monthName }})</span>
             </div>
             <h2 class="text-val-amber" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">{{ $budgetAbsorption }}%</h2>
         </div>
@@ -384,23 +397,28 @@
 
     <div class="floating-card chart-card">
         <h3 style="font-size: 14px; font-weight: 700; margin-bottom: 16px; color: #374151;">
-            Komparasi Anggaran RAB vs Realisasi Pengeluaran per Bulan ({{ $monthName }})
+            Ringkasan Laba Rugi Mingguan ({{ $monthName }})
         </h3>
         <div style="position: relative; height: 250px; width: 100%;">
-            <canvas id="rabChart"></canvas>
+            <canvas id="profitLossChart"></canvas>
         </div>
     </div>
 </div>
 
 <script>
-    const ctx = document.getElementById('rabChart').getContext('2d');
-    new Chart(ctx, {
+    (function () {
+        const canvas = document.getElementById('profitLossChart');
+        if (!canvas) {
+            return;
+        }
+        new Chart(canvas.getContext('2d'), {
         type: 'line',
         data: {
             labels: @json($chartLabels),
             datasets: [
-                { label: 'Anggaran RAB', data: @json($chartPlan), borderColor: '#09354C', backgroundColor: '#09354C', tension: 0.3, fill: false },
-                { label: 'Realisasi Pengeluaran', data: @json($chartActual), borderColor: '#FBAA19', backgroundColor: '#FBAA19', tension: 0.3, fill: false }
+                { label: 'Pendapatan', data: @json($chartIncome), borderColor: '#047857', backgroundColor: '#047857', tension: 0.3, fill: false },
+                { label: 'Beban', data: @json($chartExpenses), borderColor: '#B91C1C', backgroundColor: '#B91C1C', tension: 0.3, fill: false },
+                { label: 'Laba / Rugi Bersih', data: @json($chartProfitLoss), borderColor: '#074768', backgroundColor: '#074768', tension: 0.3, fill: false }
             ]
         },
         options: {
@@ -423,6 +441,7 @@
                 }
             }
         }
-    });
+        });
+    })();
 </script>
 @endsection

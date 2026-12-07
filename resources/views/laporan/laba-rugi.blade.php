@@ -344,17 +344,17 @@
         background: #074768;
     }
 
-    .training-table .row-section { background: #D1D5DB; }
-    .training-table .row-group { background: #F3F4F6; }
-    .training-table .row-subtotal { background: #E5E7EB; }
-    .training-table .row-total,
-    .training-table .row-final { background: #D1D5DB; font-weight: 800; }
-    .training-table .row-detail:nth-child(even) { background: #FAFAFA; }
-    .training-table td.amount-cell { text-align: right; white-space: nowrap; }
-    .training-table th:nth-child(2) { background: #EDE9FE; }
-    .training-table th:nth-child(3) { background: #FCE7F3; }
-    .training-table td:nth-child(2) { background: #F5F3FF; }
-    .training-table td:nth-child(3) { background: #FDF2F8; }
+    .business-line-table .row-section { background: #D1D5DB; }
+    .business-line-table .row-group { background: #F3F4F6; }
+    .business-line-table .row-subtotal { background: #E5E7EB; }
+    .business-line-table .row-total,
+    .business-line-table .row-final { background: #D1D5DB; font-weight: 800; }
+    .business-line-table .row-detail:nth-child(even) { background: #FAFAFA; }
+    .business-line-table td.amount-cell { text-align: right; white-space: nowrap; }
+    .business-line-table th:nth-child(2) { background: #EDE9FE; }
+    .business-line-table th:nth-child(3) { background: #FCE7F3; }
+    .business-line-table td:nth-child(2) { background: #F5F3FF; }
+    .business-line-table td:nth-child(3) { background: #FDF2F8; }
     .coa-code { display: block; margin-bottom: 2px; color: #6B7280; font-size: 11px; }
     .table-note { margin-top: 10px; color: #6B7280; font-size: 11px; }
 
@@ -494,11 +494,15 @@
 
     <nav class="report-tabs" aria-label="Pilih tampilan laporan laba rugi">
         <a class="report-tab{{ $displayLine === 'ALL' ? ' active' : '' }}" href="{{ route('laporan.laba-rugi', ['bulan' => $month, 'tahun' => $year, 'tanggal_mulai' => $tanggalMulai, 'tanggal_akhir' => $tanggalAkhir, 'lini' => 'ALL']) }}">Laba Rugi Umum</a>
-        <a class="report-tab{{ $displayLine === 'TRAINING' ? ' active' : '' }}" href="{{ route('laporan.laba-rugi', ['bulan' => $month, 'tahun' => $year, 'tanggal_mulai' => $tanggalMulai, 'tanggal_akhir' => $tanggalAkhir, 'lini' => 'TRAINING']) }}">Training</a>
+        @foreach ($businessLines as $lineCode => $lineLabel)
+            @if ($lineCode === 'TRAINING')
+                <a class="report-tab{{ $displayLine === $lineCode ? ' active' : '' }}" href="{{ route('laporan.laba-rugi', ['bulan' => $month, 'tahun' => $year, 'tanggal_mulai' => $tanggalMulai, 'tanggal_akhir' => $tanggalAkhir, 'lini' => $lineCode]) }}">{{ $lineLabel }}</a>
+            @endif
+        @endforeach
     </nav>
 
-    @if ($displayLine === 'TRAINING')
-        <div class="table-container training-table">
+    @if ($displayLine !== 'ALL')
+        <div class="table-container business-line-table">
             <table class="laporan-table">
                 <thead>
                     <tr>
@@ -510,7 +514,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($trainingReport['rows'] as $row)
+                    @foreach ($businessLineReport['rows'] as $row)
                         <tr class="row-{{ $row['type'] }}">
                             <td style="padding-left: {{ 12 + ($row['depth'] * 18) }}px">
                                 @if (isset($row['kode_akun']))
@@ -540,7 +544,7 @@
                 </tbody>
             </table>
         </div>
-        <p class="table-note">Realisasi dihitung dari transaksi pada rentang tanggal terpilih. Total Biaya mencakup Operasional, Overhead, dan Investasi, mengikuti format Training RAB Riil.</p>
+        <p class="table-note">Realisasi {{ $businessLines[$displayLine] }} dihitung dari transaksi pada rentang tanggal terpilih. Total Biaya mencakup Operasional, Overhead, dan Investasi.</p>
     @else
     <div class="metrics-grid-4">
         <div class="metric-item-card metric-card-green">

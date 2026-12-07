@@ -52,7 +52,7 @@ class LabaRugiController extends Controller
             'tahun' => ['sometimes', 'integer', 'between:1900,2100'],
             'tanggal_mulai' => ['sometimes', 'required_with:tanggal_akhir', 'date_format:Y-m-d'],
             'tanggal_akhir' => ['sometimes', 'required_with:tanggal_mulai', 'date_format:Y-m-d', 'after_or_equal:tanggal_mulai'],
-            'lini' => ['sometimes', 'in:ALL,TRAINING'],
+            'lini' => ['sometimes', 'in:ALL,TRAINING,EDUKASI,PRODUKSI,ARS'],
         ]);
 
         $month = (int) ($filters['bulan'] ?? date('m'));
@@ -215,8 +215,8 @@ class LabaRugiController extends Controller
         $period = Carbon::parse($startDate)->format('j')
             .'–'.Carbon::parse($endDate)->format('j')
             .' '.self::MONTHS[$month].' '.$year;
-        $trainingReport = $businessLine === 'TRAINING'
-            ? $this->trainingReport($year, $month, $startDate, $endDate)
+        $businessLineReport = $businessLine !== 'ALL'
+            ? $this->businessLineReport($businessLine, $year, $month, $startDate, $endDate)
             : null;
 
         return [
@@ -231,39 +231,69 @@ class LabaRugiController extends Controller
             'tanggalMulai' => $startDate,
             'tanggalAkhir' => $endDate,
             'period' => $period,
-            'trainingReport' => $trainingReport,
+            'businessLines' => MasterDeskripsi::BUSINESS_LINES,
+            'businessLineReport' => $businessLineReport,
         ];
     }
 
-    private function trainingReport(int $year, int $month, string $startDate, string $endDate): array
+    private function businessLineReport(string $businessLine, int $year, int $month, string $startDate, string $endDate): array
     {
         $items = MasterDeskripsi::query()
             ->with('coa:id_coa,kode_akun,nama_akun')
-            ->where('lini_usaha', 'TRAINING')
+            ->where('lini_usaha', $businessLine)
             ->whereNotNull('id_coa')
             ->orderBy('urutan')
             ->orderBy('nama_deskripsi')
             ->get();
         $itemIds = $items->pluck('id_deskripsi');
-        $accountIds = $items->pluck('id_coa')->unique()->values();
         $budgets = Budget::query()
             ->where('tahun', (string) $year)
             ->where('bulan', $month)
             ->whereIn('id_deskripsi', $itemIds)
             ->get()
             ->keyBy('id_deskripsi');
-        $amounts = DB::table('detail_transaksi')
-            ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
-            ->whereIn('detail_transaksi.id_coa', $accountIds)
+        $itemsById = $items->keyBy('id_deskripsi');
+        $uniqueCoaMappings = MasterDeskripsi::uniqueCoaMappings();
+        $transactions = DB::table('transaksi')
+            ->join('detail_transaksi as source_detail', function ($join) {
+                $join->on('source_detail.id_transaksi', '=', 'transaksi.id_transaksi')
+                    ->on('source_detail.id_coa', '=', 'transaksi.id_sumber_coa');
+            })
+            ->join('detail_transaksi as counterpart_detail', function ($join) {
+                $join->on('counterpart_detail.id_transaksi', '=', 'transaksi.id_transaksi')
+                    ->whereColumn('counterpart_detail.id_coa', '!=', 'transaksi.id_sumber_coa');
+            })
             ->whereBetween('transaksi.tgl_transaksi', [$startDate, $endDate])
-            ->select(
-                'detail_transaksi.id_coa',
-                DB::raw('SUM(detail_transaksi.debit) as total_debit'),
-                DB::raw('SUM(detail_transaksi.kredit) as total_kredit')
-            )
-            ->groupBy('detail_transaksi.id_coa')
-            ->get()
-            ->keyBy('id_coa');
+            ->get([
+                'transaksi.id_deskripsi',
+                'source_detail.debit as source_debit',
+                'counterpart_detail.id_coa as counterpart_coa_id',
+                'counterpart_detail.debit as counterpart_debit',
+                'counterpart_detail.kredit as counterpart_credit',
+            ]);
+        $actualByItem = [];
+
+        foreach ($transactions as $transaction) {
+            $category = (float) $transaction->source_debit > 0 ? 'CASH_IN' : 'CASH_OUT';
+            $item = $transaction->id_deskripsi
+                ? $itemsById->get($transaction->id_deskripsi)
+                : null;
+            if ($item && $item->kategori !== $category) {
+                continue;
+            }
+            if (! $item) {
+                $mapping = $uniqueCoaMappings[$category.':'.$transaction->counterpart_coa_id] ?? null;
+                $item = $mapping ? $itemsById->get($mapping->id_deskripsi) : null;
+            }
+            if (! $item) {
+                continue;
+            }
+
+            $amount = $category === 'CASH_IN'
+                ? (float) $transaction->counterpart_credit
+                : (float) $transaction->counterpart_debit;
+            $actualByItem[$item->id_deskripsi] = ($actualByItem[$item->id_deskripsi] ?? 0) + $amount;
+        }
 
         $incomeTotals = ['budget' => 0.0, 'actual' => 0.0];
         $incomeItems = [];
@@ -284,14 +314,11 @@ class LabaRugiController extends Controller
                 + (float) ($budget?->minggu_4 ?? 0),
                 2
             );
-            $accountAmount = $amounts->get($item->id_coa);
-            $debit = (float) ($accountAmount->total_debit ?? 0);
-            $credit = (float) ($accountAmount->total_kredit ?? 0);
             $isIncome = $item->kategori === 'CASH_IN';
-            $actualAmount = round($isIncome ? $credit - $debit : $debit - $credit, 2);
+            $actualAmount = round((float) ($actualByItem[$item->id_deskripsi] ?? 0), 2);
             $sectionCode = $isIncome
                 ? null
-                : MasterDeskripsi::allocationSection($item->coa?->kode_akun, 'TRAINING');
+                : MasterDeskripsi::allocationSection($item->coa?->kode_akun, $businessLine);
             $row = [
                 'label' => $item->nama_deskripsi,
                 'kode_akun' => $item->coa?->kode_akun ?? '-',
@@ -324,7 +351,7 @@ class LabaRugiController extends Controller
         }
         $incomeTotals['budget'] = round($incomeTotals['budget'], 2);
         $incomeTotals['actual'] = round($incomeTotals['actual'], 2);
-        $rows[] = $this->trainingSubtotal('TOTAL PENDAPATAN', $incomeTotals['budget'], $incomeTotals['actual']);
+        $rows[] = $this->lineSubtotal('TOTAL PENDAPATAN', $incomeTotals['budget'], $incomeTotals['actual']);
 
         $rows[] = ['label' => 'PENGELUARAN', 'type' => 'section', 'depth' => 0];
         foreach (MasterDeskripsi::ALLOCATION_SECTIONS as $sectionCode => $sectionLabel) {
@@ -337,7 +364,7 @@ class LabaRugiController extends Controller
             $sectionPercentage = $totalExpenseActual === 0.0
                 ? 0.0
                 : round(($sectionActual / $totalExpenseActual) * 100, 2);
-            $rows[] = $this->trainingSubtotal(
+            $rows[] = $this->lineSubtotal(
                 'TOTAL '.$sectionLabel,
                 $sectionBudget,
                 $sectionActual,
@@ -348,14 +375,14 @@ class LabaRugiController extends Controller
 
         $profitLossBudget = round($incomeTotals['budget'] - $totalExpenseBudget, 2);
         $profitLossActual = round($incomeTotals['actual'] - $totalExpenseActual, 2);
-        $rows[] = $this->trainingSubtotal(
-            'TOTAL BIAYA TRAINING',
+        $rows[] = $this->lineSubtotal(
+            'TOTAL BIAYA '.$businessLine,
             $totalExpenseBudget,
             $totalExpenseActual,
             'total',
             $totalExpenseActual === 0.0 ? 0.0 : 100.0
         );
-        $rows[] = $this->trainingSubtotal('PROFIT / LOSS', $profitLossBudget, $profitLossActual, 'final');
+        $rows[] = $this->lineSubtotal('PROFIT / LOSS', $profitLossBudget, $profitLossActual, 'final');
 
         return [
             'rows' => $rows,
@@ -370,7 +397,7 @@ class LabaRugiController extends Controller
         ];
     }
 
-    private function trainingSubtotal(
+    private function lineSubtotal(
         string $label,
         float $budget,
         float $actual,

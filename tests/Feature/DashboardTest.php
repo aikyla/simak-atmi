@@ -122,7 +122,7 @@ class DashboardTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_dashboard_displays_current_month_metrics_latest_transactions_and_rab_chart_data(): void
+    public function test_dashboard_displays_current_month_income_statement_and_weekly_profit_loss_data(): void
     {
         Budget::create([
             'id_deskripsi' => $this->incomeItem->id_deskripsi,
@@ -155,26 +155,29 @@ class DashboardTest extends TestCase
             ->assertViewHas('monthName', 'September')
             ->assertViewHas('income', 3000.0)
             ->assertViewHas('expense', 800.0)
+            ->assertViewHas('profitLoss', 2200.0)
             ->assertViewHas('cashBalance', 800.0)
             ->assertViewHas('bankBalance', 1500.0)
             ->assertViewHas('totalBalance', 2300.0)
             ->assertViewHas('budgetAbsorption', 40)
             ->assertViewHas('budgetRealizedExpense', 800.0)
             ->assertViewHas('allocationAlerts', function (array $alerts) {
-                return in_array('RAB: Overhead masih di bawah batas minimal 15%.', $alerts, true)
-                    && in_array('RAB: Investasi masih di bawah batas minimal 15%.', $alerts, true)
-                    && in_array('Realisasi: Operasional melebihi batas maksimal 60%.', $alerts, true);
+                return in_array('Anggaran Laba Rugi: Overhead masih di bawah batas minimal 15%.', $alerts, true)
+                    && in_array('Anggaran Laba Rugi: Investasi masih di bawah batas minimal 15%.', $alerts, true)
+                    && in_array('Realisasi Laba Rugi: Operasional melebihi batas maksimal 60%.', $alerts, true);
             })
             ->assertViewHas('allocationSummary', function (array $summary) {
                 return $summary['OPERASIONAL']['budget_percentage'] === 100.0;
             })
             ->assertViewHas('incomeCompact', 'Rp3rb')
             ->assertViewHas('expenseCompact', 'Rp800')
+            ->assertViewHas('profitLossCompact', 'Rp2,2rb')
             ->assertViewHas('totalBalanceCompact', 'Rp2,3rb')
             ->assertViewHas('monthlyTransactionCount', 4)
-            ->assertViewHas('chartPlan', [500.0, 500.0, 500.0, 500.0])
-            ->assertViewHas('chartActual', [300.0, 500.0, 0.0, 0.0])
-            ->assertSee('Total Realisasi Pendapatan (September)')
+            ->assertViewHas('chartIncome', [1000.0, 2000.0, 0.0, 0.0])
+            ->assertViewHas('chartExpenses', [300.0, 500.0, 0.0, 0.0])
+            ->assertViewHas('chartProfitLoss', [700.0, 1500.0, 0.0, 0.0])
+            ->assertSee('Total Pendapatan Laba Rugi (September)')
             ->assertSee('Pendapatan bank')
             ->assertSee('Rp3.000');
     }
@@ -229,7 +232,8 @@ class DashboardTest extends TestCase
 
         $this->get(route('dashboard'))
             ->assertOk()
-            ->assertViewHas('chartActual', [0.0, 250.0, 0.0, 0.0])
+            ->assertViewHas('chartExpenses', [0.0, 250.0, 0.0, 0.0])
+            ->assertViewHas('chartProfitLoss', [0.0, -250.0, 0.0, 0.0])
             ->assertViewHas('budgetRealizedExpense', 250.0)
             ->assertViewHas('allocationSummary', function (array $summary) {
                 return $summary['OPERASIONAL']['actual'] === 250.0;

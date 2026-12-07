@@ -4,6 +4,7 @@ use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\AnggaranController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BukuKasController;
+use App\Http\Controllers\BusinessLineMappingController;
 use App\Http\Controllers\CoaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LabaRugiController;
@@ -47,6 +48,15 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/anggaran/import', [AnggaranController::class, 'import'])->middleware('period.lock')->name('anggaran.import');
     });
     Route::middleware('can:manage-anggaran')->group(function () {
+        Route::get('/pengaturan/lini-usaha', [BusinessLineMappingController::class, 'index'])
+            ->name('business-lines.index');
+        Route::post('/pengaturan/lini-usaha', [BusinessLineMappingController::class, 'store'])
+            ->name('business-lines.store');
+        Route::put('/pengaturan/lini-usaha/{id}', [BusinessLineMappingController::class, 'update'])
+            ->name('business-lines.update');
+        Route::delete('/pengaturan/lini-usaha/{id}', [BusinessLineMappingController::class, 'destroy'])
+            ->name('business-lines.destroy');
+
         Route::put('/anggaran/deskripsi/urutan', [AnggaranController::class, 'updateUrutan'])->middleware('period.lock')->name('anggaran.deskripsi.urutan');
         Route::put('/anggaran/deskripsi/{id}', [AnggaranController::class, 'updateDeskripsi'])->middleware('period.lock')->name('anggaran.deskripsi.update');
     });

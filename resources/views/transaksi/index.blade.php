@@ -426,11 +426,11 @@
             </div>
 
             <div class="form-group-transaksi">
-                <label class="form-label-transaksi" for="singleBudgetItem">Pos RAB (opsional)</label>
+                <label class="form-label-transaksi" for="singleBudgetItem">Pos anggaran (opsional)</label>
                 <select class="input-gray custom-select-arrow" id="singleBudgetItem" name="transactions[0][id_deskripsi]" data-old-value="{{ old('transactions.0.id_deskripsi') }}">
-                    <option value="">Tidak dikaitkan ke pos RAB</option>
+                    <option value="">Tidak dikaitkan ke pos anggaran</option>
                 </select>
-                <div class="helper-text">Pilih pos agar transaksi dapat masuk ke laporan realisasi RAB.</div>
+                <div class="helper-text">Pilih pos agar realisasi transaksi terpetakan pada lini usaha di Laporan Laba Rugi.</div>
             </div>
 
             <div class="form-group-transaksi">
@@ -460,7 +460,7 @@
                             <th style="width:130px;">Jenis</th>
                             <th style="width:240px;">Kode & Nama COA</th>
                             <th>Deskripsi</th>
-                            <th style="width:200px;">Pos RAB (opsional)</th>
+                            <th style="width:200px;">Pos anggaran (opsional)</th>
                             <th style="width:150px;">Nominal (Rp)</th>
                             <th style="width:50px;">#</th>
                         </tr>
@@ -517,7 +517,7 @@
     <div class="modal-box">
         <h2 id="importModalTitle" style="font-size:18px; font-weight:800; color:#111827; margin-bottom:16px;">Import Excel Transaksi</h2>
         <p style="font-size:13px; color:#6B7280; margin-bottom:10px;">Unggah .xls, .xlsx, atau .csv. Baris pertama harus berisi judul kolom:</p>
-        <p style="font-size:12px; color:#374151; margin-bottom:16px;">no ref, tanggal, sumber, kode coa sumber (akun kas/rekening bank sesuai sumber), jenis, kode coa lawan, deskripsi, nominal, pos rab (opsional)</p>
+        <p style="font-size:12px; color:#374151; margin-bottom:16px;">no ref, tanggal, sumber, kode coa sumber (akun kas/rekening bank sesuai sumber), jenis, kode coa lawan, deskripsi, nominal, pos anggaran (opsional; pos rab masih diterima)</p>
         <form action="{{ route('transaksi.import') }}" method="POST" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="input_mode" value="import">

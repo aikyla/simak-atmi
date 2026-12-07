@@ -149,7 +149,7 @@ class TransaksiController extends Controller
             $position = array_search($header, $headers, true);
             if ($position === false) {
                 throw ValidationException::withMessages([
-                    'file' => 'Kolom wajib tidak lengkap. Gunakan kolom: '.implode(', ', $requiredHeaders).', pos rab (opsional).',
+                    'file' => 'Kolom wajib tidak lengkap. Gunakan kolom: '.implode(', ', $requiredHeaders).', pos anggaran (opsional; pos rab lama tetap diterima).',
                 ]);
             }
             $headerPositions[$header] = $position;
@@ -163,7 +163,10 @@ class TransaksiController extends Controller
                 'file' => 'Kolom kode coa sumber wajib tersedia dan berisi akun kas atau rekening bank sesuai sumber dana.',
             ]);
         }
-        $budgetPosition = array_search('pos rab', $headers, true);
+        $budgetPosition = array_search('pos anggaran', $headers, true);
+        if ($budgetPosition === false) {
+            $budgetPosition = array_search('pos rab', $headers, true);
+        }
 
         $accountsByCode = ChartOfAccount::query()->get(['id_coa', 'kode_akun'])->keyBy('kode_akun');
         $rows = [];
@@ -237,7 +240,7 @@ class TransaksiController extends Controller
                     ->first();
                 if (! $budget) {
                     throw ValidationException::withMessages([
-                        'file' => "Pos RAB pada baris {$lineNumber} tidak ditemukan. Isi dengan nama pos yang tersedia atau kosongkan.",
+                        'file' => "Pos anggaran pada baris {$lineNumber} tidak ditemukan. Isi dengan nama pos yang tersedia atau kosongkan.",
                     ]);
                 }
                 $row['id_deskripsi'] = $budget->id_deskripsi;
@@ -353,7 +356,7 @@ class TransaksiController extends Controller
                     $budget = MasterDeskripsi::find($budgetId);
                     $expectedCategory = $row['type'] === 'income' ? 'CASH_IN' : 'CASH_OUT';
                     if ($budget && $budget->kategori !== $expectedCategory) {
-                        $validator->errors()->add("transactions.{$index}.id_deskripsi", 'Pos RAB harus sesuai dengan jenis uang masuk/keluar.');
+                        $validator->errors()->add("transactions.{$index}.id_deskripsi", 'Pos anggaran harus sesuai dengan jenis uang masuk/keluar.');
                     }
                     if (
                         $budget
@@ -361,7 +364,7 @@ class TransaksiController extends Controller
                         && isset($row['counterpart_coa_id'])
                         && (int) $budget->id_coa !== (int) $row['counterpart_coa_id']
                     ) {
-                        $validator->errors()->add("transactions.{$index}.id_deskripsi", 'COA transaksi tidak sesuai dengan COA pada pos RAB yang dipilih.');
+                        $validator->errors()->add("transactions.{$index}.id_deskripsi", 'COA transaksi tidak sesuai dengan COA pada pos anggaran yang dipilih.');
                     }
                 }
             }

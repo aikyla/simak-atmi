@@ -45,12 +45,45 @@ class DashboardController extends Controller
 
         $monthTransactions = Transaksi::query()
             ->whereBetween('tgl_transaksi', [$monthStart->toDateString(), $today->toDateString()]);
-        $cashFlow = DB::table('detail_transaksi')
+        $incomeStatementAccounts = ChartOfAccount::query()
+            ->where(function ($query) {
+                foreach (['4', '5', '6', '7', '8'] as $prefix) {
+                    $query->orWhere('kode_akun', 'like', $prefix.'%');
+                }
+            })
+            ->whereDoesntHave('children')
+            ->get(['id_coa', 'kode_akun']);
+        $incomeStatementDetails = DB::table('detail_transaksi')
             ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
-            ->whereColumn('detail_transaksi.id_coa', 'transaksi.id_sumber_coa')
+            ->join('coa', 'coa.id_coa', '=', 'detail_transaksi.id_coa')
+            ->whereIn('detail_transaksi.id_coa', $incomeStatementAccounts->pluck('id_coa'))
             ->whereBetween('transaksi.tgl_transaksi', [$monthStart->toDateString(), $today->toDateString()])
-            ->selectRaw('COALESCE(SUM(detail_transaksi.debit), 0) as income, COALESCE(SUM(detail_transaksi.kredit), 0) as expense')
-            ->first();
+            ->get([
+                'transaksi.tgl_transaksi',
+                'coa.kode_akun',
+                'detail_transaksi.debit',
+                'detail_transaksi.kredit',
+            ]);
+        $weekIncome = array_fill(0, 4, 0.0);
+        $weekExpense = array_fill(0, 4, 0.0);
+        $income = 0.0;
+        $expense = 0.0;
+        foreach ($incomeStatementDetails as $detail) {
+            $day = (int) substr((string) $detail->tgl_transaksi, 8, 2);
+            $weekIndex = $day <= 9 ? 0 : ($day <= 16 ? 1 : ($day <= 23 ? 2 : 3));
+            $isIncomeAccount = in_array(substr((string) $detail->kode_akun, 0, 1), ['4', '7'], true);
+            $amount = $isIncomeAccount
+                ? (float) $detail->kredit - (float) $detail->debit
+                : (float) $detail->debit - (float) $detail->kredit;
+
+            if ($isIncomeAccount) {
+                $income += $amount;
+                $weekIncome[$weekIndex] += $amount;
+            } else {
+                $expense += $amount;
+                $weekExpense[$weekIndex] += $amount;
+            }
+        }
 
         $budgets = Budget::query()
             ->with('deskripsi:id_deskripsi,id_coa,kategori,lini_usaha', 'deskripsi.coa:id_coa,kode_akun')
@@ -104,13 +137,6 @@ class DashboardController extends Controller
             });
         $transactionCount = (clone $monthTransactions)->count();
 
-        $weekPlan = [0.0, 0.0, 0.0, 0.0];
-        foreach ($expenseBudgets as $budget) {
-            for ($week = 1; $week <= 4; $week++) {
-                $weekPlan[$week - 1] += (float) $budget->{"minggu_{$week}"};
-            }
-        }
-
         $weekActual = [0.0, 0.0, 0.0, 0.0];
         $expenseTransactions = (clone $monthTransactions)
             ->with([
@@ -161,8 +187,6 @@ class DashboardController extends Controller
             $allocationTotals[$section]['actual'] += $amount;
         }
 
-        $income = (float) $cashFlow->income;
-        $expense = (float) $cashFlow->expense;
         $budgetRealizedExpense = array_sum($weekActual);
         $totalExpenseBudget = array_sum(array_column($allocationTotals, 'budget'));
         $totalClassifiedExpense = array_sum(array_column($allocationTotals, 'actual'));
@@ -202,10 +226,10 @@ class DashboardController extends Controller
             }
         };
         if ($totalExpenseBudget > 0) {
-            $checkAllocation('RAB', $allocationRatios('budget_percentage'));
+            $checkAllocation('Anggaran Laba Rugi', $allocationRatios('budget_percentage'));
         }
         if ($totalClassifiedExpense > 0) {
-            $checkAllocation('Realisasi', $allocationRatios('actual_percentage'));
+            $checkAllocation('Realisasi Laba Rugi', $allocationRatios('actual_percentage'));
         }
         $periodLock = PeriodLock::query()
             ->where('month', $periodMonth)
@@ -220,6 +244,7 @@ class DashboardController extends Controller
             'expense' => $expense,
             'expenseBudget' => $expenseBudget,
             'expenseRemaining' => $expenseBudget - $expense,
+            'profitLoss' => round($income - $expense, 2),
             'cashBalance' => $cashBalance,
             'bankBalance' => $bankBalance,
             'totalBalance' => $totalBalance,
@@ -233,10 +258,16 @@ class DashboardController extends Controller
             'monthlyTransactionCount' => $transactionCount,
             'incomeCompact' => $this->formatCompactRupiah($income),
             'expenseCompact' => $this->formatCompactRupiah($expense),
+            'profitLossCompact' => $this->formatCompactRupiah($income - $expense),
             'totalBalanceCompact' => $this->formatCompactRupiah($totalBalance),
             'chartLabels' => ['Minggu 1', 'Minggu 2', 'Minggu 3', 'Minggu 4'],
-            'chartPlan' => $weekPlan,
-            'chartActual' => $weekActual,
+            'chartIncome' => $weekIncome,
+            'chartExpenses' => $weekExpense,
+            'chartProfitLoss' => array_map(
+                fn (float $weeklyIncome, float $weeklyExpense): float => $weeklyIncome - $weeklyExpense,
+                $weekIncome,
+                $weekExpense
+            ),
             'periodLock' => $periodLock,
             'periodMonth' => $periodMonth,
             'periodMonthName' => self::MONTHS[$periodMonth],

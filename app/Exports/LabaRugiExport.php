@@ -16,8 +16,8 @@ class LabaRugiExport
 
     public function download(array $report): StreamedResponse
     {
-        if (($report['displayLine'] ?? 'ALL') === 'TRAINING') {
-            return $this->downloadTrainingReport($report);
+        if (($report['displayLine'] ?? 'ALL') !== 'ALL') {
+            return $this->downloadBusinessLineReport($report);
         }
 
         $spreadsheet = new Spreadsheet;
@@ -109,13 +109,15 @@ class LabaRugiExport
         ]);
     }
 
-    private function downloadTrainingReport(array $report): StreamedResponse
+    private function downloadBusinessLineReport(array $report): StreamedResponse
     {
+        $businessLine = $report['displayLine'];
+        $businessLineName = $report['businessLines'][$businessLine];
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Training');
+        $sheet->setTitle($businessLineName);
         $sheet->mergeCells('A1:E1');
-        $sheet->setCellValue('A1', 'Laporan Laba Rugi - Training');
+        $sheet->setCellValue('A1', 'Laporan Laba Rugi - '.$businessLineName);
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(16);
         $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->mergeCells('A2:E2');
@@ -130,7 +132,7 @@ class LabaRugiExport
             $sheet->getColumnDimension($column)->setWidth($width);
         }
 
-        $lastRow = 3 + count($report['trainingReport']['rows']);
+        $lastRow = 3 + count($report['businessLineReport']['rows']);
         $sheet->getStyle('A3:E'.$lastRow)->getBorders()->getAllBorders()
             ->setBorderStyle(Border::BORDER_THIN)
             ->getColor()->setARGB('FF111827');
@@ -143,7 +145,7 @@ class LabaRugiExport
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
 
-        foreach ($report['trainingReport']['rows'] as $index => $row) {
+        foreach ($report['businessLineReport']['rows'] as $index => $row) {
             $rowNumber = $index + 4;
             $label = isset($row['kode_akun'])
                 ? trim($row['kode_akun'].' - '.$row['label'])
@@ -202,7 +204,7 @@ class LabaRugiExport
             } finally {
                 $spreadsheet->disconnectWorksheets();
             }
-        }, 'laba-rugi-training-'.$report['year'].'-'.str_pad((string) $report['month'], 2, '0', STR_PAD_LEFT).'.xlsx', [
+        }, 'laba-rugi-'.strtolower($businessLine).'-'.$report['year'].'-'.str_pad((string) $report['month'], 2, '0', STR_PAD_LEFT).'.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }
