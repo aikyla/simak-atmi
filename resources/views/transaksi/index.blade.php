@@ -3,6 +3,7 @@
 @section('title', 'Input Transaksi - SIMAK ATMI')
 
 @section('content')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/css/tom-select.css">
 <style>
     .header-section { 
     margin-bottom: 24px; 
@@ -212,21 +213,52 @@
     outline: none; 
     }
 
-    .search-cell { 
-    position: relative; 
+    .transaction-coa-search,
+    .transaction-coa-search .ts-wrapper {
+        width: 100%;
     }
 
-    .search-cell input { 
-    padding-right: 28px; 
+    .transaction-coa-search .ts-wrapper.input-gray {
+        padding: 0;
+        border: 0;
+        background: transparent;
     }
 
-    .search-cell i { 
-    position: absolute; 
-    right: 10px; 
-    top: 50%; 
-    transform: translateY(-50%); 
-    color: #4B5563; 
-    pointer-events: none; 
+    .transaction-coa-search .ts-control {
+        min-height: 46px;
+        padding: 12px 16px;
+        border: 1px solid #E5E7EB;
+        border-radius: 10px;
+        color: #1F2937;
+        background: #EFEFEF;
+        font-size: 14px;
+        box-shadow: none;
+    }
+
+    .transaction-coa-search .ts-wrapper.focus .ts-control {
+        border-color: #09354C;
+        background: #FFF;
+        box-shadow: none;
+    }
+
+    .bulk-table .ts-wrapper {
+        width: 100%;
+        min-width: 150px;
+    }
+
+    .bulk-table .ts-wrapper .ts-control {
+        min-height: 35px;
+        padding: 8px;
+        border: 1px solid #D1D5DB;
+        border-radius: 6px;
+        color: #1F2937;
+        background: #FFF;
+        font-size: 12.5px;
+        box-shadow: none;
+    }
+
+    .ts-dropdown {
+        z-index: 3001;
     }
 
     .btn-add-row { 
@@ -409,12 +441,16 @@
             </div>
 
             <div class="form-group-transaksi">
-                <label class="form-label-transaksi" for="singleCounterpartSearch">Kode & Nama COA</label>
-                <div class="input-icon-wrapper">
-                    <input type="text" class="input-gray" id="singleCounterpartSearch" list="singleCounterpartOptions" placeholder="Pilih / cari kode atau nama COA" autocomplete="off" required style="padding-right:42px;">
-                    <datalist id="singleCounterpartOptions"></datalist>
-                    <input type="hidden" id="singleCounterpartId" name="transactions[0][counterpart_coa_id]" value="{{ old('transactions.0.counterpart_coa_id') }}">
-                    <i class="fa-solid fa-magnifying-glass icon-inside"></i>
+                <label class="form-label-transaksi" for="singleCounterpartId">Kode & Nama COA</label>
+                <div class="transaction-coa-search">
+                    <select class="input-gray transaction-counterpart-select" id="singleCounterpartId" name="transactions[0][counterpart_coa_id]" required>
+                        <option value="">Ketik kode atau nama COA...</option>
+                        @foreach ($counterpartAccounts as $counterpartAccount)
+                            <option value="{{ $counterpartAccount->id_coa }}" @selected((string) old('transactions.0.counterpart_coa_id') === (string) $counterpartAccount->id_coa)>
+                                {{ $counterpartAccount->kode_akun }} - {{ $counterpartAccount->nama_akun }}
+                            </option>
+                        @endforeach
+                    </select>
                 </div>
                 <div id="singleCircularAccountError" class="field-error" hidden>Akun sumber dan akun lawan transaksi tidak boleh sama.</div>
                 @error('transactions.0.counterpart_coa_id')<div class="field-error">{{ $message }}</div>@enderror
@@ -426,11 +462,11 @@
             </div>
 
             <div class="form-group-transaksi">
-                <label class="form-label-transaksi" for="singleBudgetItem">Pos anggaran (opsional)</label>
+                <label class="form-label-transaksi" for="singleBudgetItem">Pos anggaran / lini usaha</label>
                 <select class="input-gray custom-select-arrow" id="singleBudgetItem" name="transactions[0][id_deskripsi]" data-old-value="{{ old('transactions.0.id_deskripsi') }}">
                     <option value="">Tidak dikaitkan ke pos anggaran</option>
                 </select>
-                <div class="helper-text">Pilih pos agar realisasi transaksi terpetakan pada lini usaha di Laporan Laba Rugi.</div>
+                <div class="helper-text" id="singleBudgetHelper">Pos menghubungkan realisasi ke lini usaha di Laporan Laba Rugi per lini dan Laporan Rekap RAB. Jurnal dan Laba Rugi Umum tetap mengikuti COA.</div>
             </div>
 
             <div class="form-group-transaksi">
@@ -499,12 +535,9 @@
             </select>
         </td>
         <td>
-            <div class="search-cell">
-                <input type="text" class="input-table-cell" data-search="counterpart" placeholder="Pilih / cari kode atau nama COA" autocomplete="off" required>
-                <datalist></datalist>
-                <input type="hidden" data-field="counterpart_coa_id">
-                <i class="fa-solid fa-magnifying-glass"></i>
-            </div>
+            <select class="input-table-cell transaction-counterpart-select" data-field="counterpart_coa_id" required>
+                <option value="">Ketik kode atau nama COA...</option>
+            </select>
         </td>
         <td><input type="text" class="input-table-cell" data-field="description" placeholder="Keterangan transaksi" maxlength="2000" required></td>
         <td><select class="input-table-cell" data-field="id_deskripsi"><option value="">Tidak dikaitkan</option></select></td>
@@ -547,6 +580,48 @@
         counterpart: @json($counterpartAccounts->map(fn ($account) => ['id' => $account->id_coa, 'label' => $account->kode_akun.' - '.$account->nama_akun])->values()),
         budget: @json($transactionBudgetOptions)
     };
+
+    function ensureTomSelectLoaded() {
+        if (window.TomSelect) {
+            return Promise.resolve();
+        }
+        if (!window.tomSelectLoadPromise) {
+            window.tomSelectLoadPromise = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/js/tom-select.complete.min.js';
+                script.onload = () => window.TomSelect
+                    ? resolve()
+                    : reject(new Error('Tom Select did not initialize.'));
+                script.onerror = () => reject(new Error('Tom Select could not be loaded.'));
+                document.head.appendChild(script);
+            });
+        }
+        return window.tomSelectLoadPromise;
+    }
+
+    function initializeCoaSearch(select) {
+        if (window.TomSelect && !select.tomselect) {
+            new TomSelect(select, {
+                create: false,
+                maxOptions: null,
+                placeholder: 'Ketik kode atau nama COA...',
+                searchField: ['text'],
+                dropdownParent: 'body',
+            });
+        }
+    }
+
+    const tomSelectReady = ensureTomSelectLoaded();
+    tomSelectReady.then(() => {
+        document.querySelectorAll('.transaction-counterpart-select').forEach(initializeCoaSearch);
+    }).catch(error => {
+        console.error('Pencarian COA tidak dapat dimuat:', error);
+        const alert = document.createElement('div');
+        alert.className = 'form-alert';
+        alert.setAttribute('role', 'alert');
+        alert.textContent = 'Pencarian COA tidak dapat dimuat. COA tetap dapat dipilih dari daftar.';
+        document.querySelector('#viewSingleInput .transaksi-card').prepend(alert);
+    });
 
     const periodLockAlert = document.getElementById('periodLockAlert');
     const periodLockEndpoint = @json(route('transaksi.check-period-lock'));
@@ -646,8 +721,8 @@
     document.addEventListener('change', event => {
         if (event.target.id === 'singleDate') checkSingleLock();
         if (event.target.matches('#bulkTableBody .period-date-input')) checkBulkLock();
-        if (event.target.id === 'singleSourceAccount' || event.target.id === 'singleCounterpartSearch') validateSingleAccountPair();
-        if (event.target.matches('#bulkTableBody [data-field="source_coa_id"], #bulkTableBody [data-search="counterpart"]')) validateBulkAccountPairs();
+        if (event.target.id === 'singleSourceAccount' || event.target.id === 'singleCounterpartId') validateSingleAccountPair();
+        if (event.target.matches('#bulkTableBody [data-field="source_coa_id"], #bulkTableBody [data-field="counterpart_coa_id"]')) validateBulkAccountPairs();
         if (event.target.id === 'singleCounterpartId') {
             const type = document.querySelector('input[name="transactions[0][type]"]:checked').value;
             updateBudgetOptions(singleBudget, type, event.target.value);
@@ -664,47 +739,30 @@
     document.addEventListener('input', event => {
         if (event.target.id === 'singleDate') checkSingleLock();
         if (event.target.matches('#bulkTableBody .period-date-input')) checkBulkLock();
-        if (event.target.id === 'singleCounterpartSearch') validateSingleAccountPair();
-        if (event.target.matches('#bulkTableBody [data-search="counterpart"]')) validateBulkAccountPairs();
     });
-
-    function setDatalist(list, accounts) {
-        list.replaceChildren();
-        accounts.forEach(account => {
-            const option = document.createElement('option');
-            option.value = account.label;
-            list.append(option);
-        });
-    }
-
-    function bindAccountSearch(input, hidden, list, getAccounts) {
-        const sync = () => {
-            const match = getAccounts().find(account => account.label === input.value);
-            hidden.value = match ? match.id : '';
-            hidden.dispatchEvent(new Event('change', { bubbles: true }));
-            if (input.id === 'singleCounterpartSearch') {
-                validateSingleAccountPair();
-            } else if (input.matches('[data-search="counterpart"]')) {
-                validateBulkAccountPairs();
-            }
-        };
-        input.addEventListener('input', () => {
-            hidden.value = '';
-            hidden.dispatchEvent(new Event('change', { bubbles: true }));
-        });
-        input.addEventListener('change', sync);
-        input.addEventListener('blur', sync);
-        setDatalist(list, getAccounts());
-    }
 
     function updateBudgetOptions(select, type, counterpartCoaId = '') {
         const selected = select.value;
-        select.replaceChildren(new Option('Tidak dikaitkan', ''));
         const category = type === 'income' ? 'CASH_IN' : 'CASH_OUT';
         const categoryItems = transactionAccounts.budget.filter(item => item.category === category);
         const matchingItems = counterpartCoaId
             ? categoryItems.filter(item => String(item.coa) === String(counterpartCoaId))
             : categoryItems;
+        select.replaceChildren(new Option(
+            matchingItems.length > 1 ? 'Pilih pos anggaran / lini usaha' : 'Tidak dikaitkan',
+            ''
+        ));
+        select.required = Boolean(counterpartCoaId && matchingItems.length > 1);
+        const helper = select.id === 'singleBudgetItem' ? document.getElementById('singleBudgetHelper') : null;
+        if (helper) {
+            helper.textContent = !counterpartCoaId
+                ? 'Pos menghubungkan realisasi ke lini usaha di Laporan Laba Rugi per lini dan Laporan Rekap RAB. Jurnal dan Laba Rugi Umum tetap mengikuti COA.'
+                : matchingItems.length > 1
+                    ? 'COA ini digunakan oleh beberapa pos/lini usaha. Pilih pos yang sesuai agar transaksi muncul pada laporan lini yang benar.'
+                    : matchingItems.length === 0
+                        ? 'COA ini belum memiliki pemetaan lini usaha. Tambahkan pemetaan di halaman Pemetaan COA & Lini Usaha.'
+                        : 'Pos anggaran akan dipilih otomatis karena COA ini memiliki satu pemetaan lini usaha.';
+        }
         matchingItems.forEach(item => {
             select.add(new Option(`${item.label} · ${item.line}`, item.id));
         });
@@ -766,12 +824,6 @@
     fundInputs.forEach(input => input.addEventListener('change', () => {
         updateSourceSelect(singleSourceAccount, input.value);
     }));
-    bindAccountSearch(
-        document.getElementById('singleCounterpartSearch'),
-        document.getElementById('singleCounterpartId'),
-        document.getElementById('singleCounterpartOptions'),
-        () => transactionAccounts.counterpart
-    );
     singleSourceAccount.addEventListener('change', validateSingleAccountPair);
     singleCounterpartId.addEventListener('change', validateSingleAccountPair);
     singleForm.addEventListener('submit', event => {
@@ -781,16 +833,6 @@
     updateBudgetOptions(singleBudget, document.querySelector('input[name="transactions[0][type]"]:checked').value, singleCounterpartId.value);
     const oldSingleBudget = singleBudget.dataset.oldValue;
     if (oldSingleBudget) singleBudget.value = oldSingleBudget;
-
-    function restoreAccountSearch(input, hidden, accounts) {
-        const match = accounts.find(account => String(account.id) === hidden.value);
-        if (match) input.value = match.label;
-    }
-    restoreAccountSearch(
-        document.getElementById('singleCounterpartSearch'),
-        document.getElementById('singleCounterpartId'),
-        transactionAccounts.counterpart
-    );
 
     function formatAmount(input) {
         const digits = input.value.replace(/\D/g, '');
@@ -814,11 +856,10 @@
 
         const sourceSelect = row.querySelector('[data-field="source_coa_id"]');
 
-        const counterpartInput = row.querySelector('[data-search="counterpart"]');
-        const counterpartHidden = row.querySelector('[data-field="counterpart_coa_id"]');
-        const counterpartList = row.querySelector('td:nth-child(6) datalist');
-        counterpartList.id = `bulkCounterpartList${index}`;
-        counterpartInput.setAttribute('list', counterpartList.id);
+        const counterpartSelect = row.querySelector('[data-field="counterpart_coa_id"]');
+        transactionAccounts.counterpart.forEach(account => {
+            counterpartSelect.add(new Option(account.label, account.id));
+        });
 
         const fundSelect = row.querySelector('[data-field="fund_type"]');
         const typeSelect = row.querySelector('[data-field="type"]');
@@ -830,14 +871,16 @@
         dateInput.max = today;
         row.querySelector('[data-field="description"]').value = values.description || '';
         row.querySelector('[data-field="amount"]').value = values.amount || '';
-        counterpartHidden.value = values.counterpart_coa_id || '';
-        bindAccountSearch(counterpartInput, counterpartHidden, counterpartList, () => transactionAccounts.counterpart);
+        counterpartSelect.value = values.counterpart_coa_id || '';
+        initializeCoaSearch(counterpartSelect);
+        if (!window.TomSelect) {
+            tomSelectReady.then(() => initializeCoaSearch(counterpartSelect)).catch(() => {});
+        }
         updateSourceSelect(sourceSelect, fundSelect.value, values.source_coa_id);
         fundSelect.addEventListener('change', () => updateSourceSelect(sourceSelect, fundSelect.value));
-        typeSelect.addEventListener('change', () => updateBudgetOptions(budgetSelect, typeSelect.value, counterpartHidden.value));
-        updateBudgetOptions(budgetSelect, typeSelect.value, counterpartHidden.value);
+        typeSelect.addEventListener('change', () => updateBudgetOptions(budgetSelect, typeSelect.value, counterpartSelect.value));
+        updateBudgetOptions(budgetSelect, typeSelect.value, counterpartSelect.value);
         budgetSelect.value = values.id_deskripsi || budgetSelect.value;
-        restoreAccountSearch(counterpartInput, counterpartHidden, transactionAccounts.counterpart);
         row.querySelector('[data-field="amount"]').addEventListener('input', event => formatAmount(event.target));
         row.querySelector('[data-remove-row]').addEventListener('click', () => {
             if (document.querySelectorAll('#bulkTableBody tr').length > 1) {

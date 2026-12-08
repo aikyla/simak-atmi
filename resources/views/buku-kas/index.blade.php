@@ -701,11 +701,11 @@
                     <i class="fa-solid fa-magnifying-glass search-icon"></i>
                     <div id="editTransactionCoaOptions" class="coa-searchable-options" role="listbox"></div>
                 </div>
-                <label for="editTransactionBudget">Pos RAB</label>
+                <label for="editTransactionBudget">Pos anggaran / lini usaha</label>
                 <select id="editTransactionBudget" name="id_deskripsi" class="form-control">
-                    <option value="">Tidak dikaitkan ke pos RAB</option>
+                    <option value="">Tidak dikaitkan ke pos anggaran</option>
                     @foreach ($budgetItems as $budgetItem)
-                        <option value="{{ $budgetItem->id_deskripsi }}" data-category="{{ $budgetItem->kategori }}">{{ $budgetItem->nama_deskripsi }}</option>
+                        <option value="{{ $budgetItem->id_deskripsi }}" data-category="{{ $budgetItem->kategori }}" data-coa="{{ $budgetItem->id_coa }}">{{ $budgetItem->nama_deskripsi }} · {{ \App\Models\MasterDeskripsi::BUSINESS_LINES[$budgetItem->lini_usaha] ?? $budgetItem->lini_usaha }}</option>
                     @endforeach
                 </select>
                 <label for="editTransactionAmount">Nominal (Rp)</label>

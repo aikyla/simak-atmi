@@ -14,7 +14,7 @@ class RabBusinessLineSeeder extends Seeder
         $this->syncArsAccounts();
 
         $items = [
-            ['TRAINING', 'Pendapatan Training', '4.130.650', 'CASH_IN'],
+            ['TRAINING', 'Pendapatan Training', '4.130.530', 'CASH_IN'],
             ['TRAINING', 'Biaya Pengadaan Training', '5.130.570', 'CASH_OUT'],
             ['TRAINING', 'Inventaris Training', '1.500.190', 'CASH_OUT'],
 

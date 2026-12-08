@@ -136,9 +136,13 @@ class LabaRugiTest extends TestCase
             ->assertSee('2025</option>', false)
             ->assertSee('Laba Rugi Umum')
             ->assertSee('lini=TRAINING', false)
-            ->assertDontSee('lini=EDUKASI', false)
-            ->assertDontSee('lini=PRODUKSI', false)
-            ->assertDontSee('lini=ARS', false)
+            ->assertSee('lini=EDUKASI', false)
+            ->assertSee('lini=PRODUKSI', false)
+            ->assertSee('lini=ARS', false)
+            ->assertSee('Training')
+            ->assertSee('Edukasi')
+            ->assertSee('Produksi')
+            ->assertSee('ARS (ATMI Recycle Studio)')
             ->assertDontSee('Rp1.500')
             ->assertDontSee('Rp1.900');
     }
@@ -237,6 +241,36 @@ class LabaRugiTest extends TestCase
         } finally {
             unlink($path);
         }
+    }
+
+    public function test_training_line_includes_unlinked_transactions_for_the_mapped_training_coa(): void
+    {
+        $revenueParent = $this->createAccount('4.130.500', 'PENDAPATAN TRAINING');
+        $trainingRevenue = $this->createAccount('4.130.530', 'Training', $revenueParent->id_coa);
+        DB::table('master_deskripsi')->insert([
+            'id_coa' => $trainingRevenue->id_coa,
+            'nama_deskripsi' => 'Pendapatan Training',
+            'kategori' => 'CASH_IN',
+            'lini_usaha' => 'TRAINING',
+            'urutan' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $bank = $this->createAccount('1.120.210', 'BCA');
+        $this->addBalancedDetail('2026-12-04', $bank, $trainingRevenue, 47500000, true, null);
+
+        $this->get(route('laporan.laba-rugi', [
+            'bulan' => 12,
+            'tahun' => 2026,
+            'lini' => 'TRAINING',
+        ]))
+            ->assertOk()
+            ->assertSee('Pendapatan Training')
+            ->assertSee('4.130.530')
+            ->assertSee('Rp47.500.000')
+            ->assertViewHas('businessLineReport', function (array $report) {
+                return $report['totals']['income_actual'] === 47500000.0;
+            });
     }
 
     public function test_each_business_line_has_its_own_laba_rugi_report_and_export(): void
@@ -462,7 +496,7 @@ class LabaRugiTest extends TestCase
         ChartOfAccount $counterpartAccount,
         float $amount,
         bool $income,
-        int $descriptionId
+        ?int $descriptionId
     ): void {
         $transaction = Transaksi::create([
             'tgl_transaksi' => $date,

@@ -495,9 +495,7 @@
     <nav class="report-tabs" aria-label="Pilih tampilan laporan laba rugi">
         <a class="report-tab{{ $displayLine === 'ALL' ? ' active' : '' }}" href="{{ route('laporan.laba-rugi', ['bulan' => $month, 'tahun' => $year, 'tanggal_mulai' => $tanggalMulai, 'tanggal_akhir' => $tanggalAkhir, 'lini' => 'ALL']) }}">Laba Rugi Umum</a>
         @foreach ($businessLines as $lineCode => $lineLabel)
-            @if ($lineCode === 'TRAINING')
-                <a class="report-tab{{ $displayLine === $lineCode ? ' active' : '' }}" href="{{ route('laporan.laba-rugi', ['bulan' => $month, 'tahun' => $year, 'tanggal_mulai' => $tanggalMulai, 'tanggal_akhir' => $tanggalAkhir, 'lini' => $lineCode]) }}">{{ $lineLabel }}</a>
-            @endif
+            <a class="report-tab{{ $displayLine === $lineCode ? ' active' : '' }}" href="{{ route('laporan.laba-rugi', ['bulan' => $month, 'tahun' => $year, 'tanggal_mulai' => $tanggalMulai, 'tanggal_akhir' => $tanggalAkhir, 'lini' => $lineCode]) }}">{{ $lineLabel }}</a>
         @endforeach
     </nav>
 

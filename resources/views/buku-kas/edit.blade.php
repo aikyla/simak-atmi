@@ -89,11 +89,11 @@
             <input id="editDescription" type="text" name="description" value="{{ $transaction->deskripsi }}" maxlength="2000" required>
         </div>
         <div class="edit-field">
-            <label for="editBudget">Pos RAB</label>
+            <label for="editBudget">Pos anggaran / lini usaha</label>
             <select id="editBudget" name="id_deskripsi">
-                <option value="">Tidak dikaitkan ke pos RAB</option>
+                <option value="">Tidak dikaitkan ke pos anggaran</option>
                 @foreach($budgetItems as $budget)
-                    <option value="{{ $budget->id_deskripsi }}" @selected($transaction->id_deskripsi == $budget->id_deskripsi)>{{ $budget->nama_deskripsi }}</option>
+                    <option value="{{ $budget->id_deskripsi }}" @selected($transaction->id_deskripsi == $budget->id_deskripsi)>{{ $budget->nama_deskripsi }} · {{ \App\Models\MasterDeskripsi::BUSINESS_LINES[$budget->lini_usaha] ?? $budget->lini_usaha }}</option>
                 @endforeach
             </select>
         </div>

@@ -45,7 +45,7 @@ class BukuKasController extends Controller
         $data['budgetItems'] = MasterDeskripsi::query()
             ->orderBy('urutan')
             ->orderBy('nama_deskripsi')
-            ->get(['id_deskripsi', 'nama_deskripsi', 'kategori']);
+            ->get(['id_deskripsi', 'id_coa', 'nama_deskripsi', 'kategori', 'lini_usaha']);
         $printQuery = clone $data['query'];
         $data['transactions'] = $this->ledgerCollection(
             $data['query'],
@@ -252,12 +252,32 @@ class BukuKasController extends Controller
         $amount = (int) $validated['amount'];
         $sourceIsDebit = $validated['type'] === 'debit';
         $counterpartDetail = $counterpartDetails->first();
+        $expectedCategory = $sourceIsDebit ? 'CASH_IN' : 'CASH_OUT';
+        $budgetCandidates = MasterDeskripsi::query()
+            ->where('kategori', $expectedCategory)
+            ->where('id_coa', $validated['coa_id'])
+            ->get();
+        $budgetItem = isset($validated['id_deskripsi'])
+            ? $budgetCandidates->firstWhere('id_deskripsi', (int) $validated['id_deskripsi'])
+            : null;
+        if (isset($validated['id_deskripsi']) && ! $budgetItem) {
+            return redirect()->back()->withErrors([
+                'id_deskripsi' => 'Pos anggaran harus sesuai dengan jenis transaksi dan COA lawan.',
+            ]);
+        }
+        if (! isset($validated['id_deskripsi']) && $budgetCandidates->count() > 1) {
+            return redirect()->back()->withErrors([
+                'id_deskripsi' => 'COA ini digunakan oleh beberapa lini usaha. Pilih pos anggaran/lini usaha yang sesuai.',
+            ]);
+        }
+        $descriptionId = $budgetItem?->id_deskripsi
+            ?? ($budgetCandidates->count() === 1 ? $budgetCandidates->first()->id_deskripsi : null);
 
-        DB::transaction(function () use ($transaction, $sourceDetail, $counterpartDetail, $sourceIsDebit, $amount, $validated) {
+        DB::transaction(function () use ($transaction, $sourceDetail, $counterpartDetail, $sourceIsDebit, $amount, $validated, $descriptionId) {
             $transaction->update([
                 'no_ref' => trim($validated['no_ref']),
                 'tgl_transaksi' => $validated['transaction_date'],
-                'id_deskripsi' => $validated['id_deskripsi'] ?? null,
+                'id_deskripsi' => $descriptionId,
                 'deskripsi' => trim($validated['description']),
             ]);
             $sourceDetail->update([
@@ -295,7 +315,10 @@ class BukuKasController extends Controller
             'cashAccounts' => ChartOfAccount::query()->cashSources()->orderBy('kode_akun')->get(['id_coa', 'kode_akun', 'nama_akun']),
             'bankAccounts' => ChartOfAccount::query()->bankSources()->orderBy('kode_akun')->get(['id_coa', 'kode_akun', 'nama_akun']),
             'coaOptions' => ChartOfAccount::query()->whereDoesntHave('children')->orderBy('kode_akun')->get(['id_coa', 'kode_akun', 'nama_akun']),
-            'budgetItems' => MasterDeskripsi::query()->orderBy('urutan')->orderBy('nama_deskripsi')->get(['id_deskripsi', 'nama_deskripsi', 'kategori']),
+            'budgetItems' => MasterDeskripsi::query()
+                ->orderBy('urutan')
+                ->orderBy('nama_deskripsi')
+                ->get(['id_deskripsi', 'id_coa', 'nama_deskripsi', 'kategori', 'lini_usaha']),
             'accountKey' => $account,
             'month' => $request->query('month', $transaction->tgl_transaksi->month),
             'year' => $request->query('year', $transaction->tgl_transaksi->year),
@@ -421,7 +444,7 @@ class BukuKasController extends Controller
             ? (object) ['id_coa' => null, 'kode_akun' => '', 'nama_akun' => 'Buku Kas']
             : $bankAccounts->firstWhere('id_coa', (int) $accountKey));
         $accountIds = $ledgerCoaId !== null
-            ? [$ledgerCoaId]
+            ? $this->accountFamilyIds($ledgerCoaId)
             : ($accountKey === 'cash'
             ? $cashAccounts->pluck('id_coa')->all()
             : [(int) $accountKey]);
@@ -465,7 +488,7 @@ class BukuKasController extends Controller
             ->with(['details.coa', 'budgetItem'])
             ->when($generalLedger, fn (Builder $builder) => $builder->whereHas(
                 'details',
-                fn (Builder $details) => $details->where('id_coa', $ledgerCoaId)
+                fn (Builder $details) => $details->whereIn('id_coa', $accountIds)
             ), fn (Builder $builder) => $builder->whereIn('id_sumber_coa', $accountIds))
             ->whereBetween('tgl_transaksi', [$startDate, $endDate])
             ->orderBy('tgl_transaksi')
@@ -486,7 +509,7 @@ class BukuKasController extends Controller
 
         $yearsQuery = Transaksi::query();
         if ($generalLedger) {
-            $yearsQuery->whereHas('details', fn (Builder $builder) => $builder->where('id_coa', $ledgerCoaId));
+            $yearsQuery->whereHas('details', fn (Builder $builder) => $builder->whereIn('id_coa', $accountIds));
         } else {
             $yearsQuery->whereIn('id_sumber_coa', array_merge($cashAccounts->pluck('id_coa')->all(), $bankAccounts->pluck('id_coa')->all()));
         }
@@ -538,7 +561,7 @@ class BukuKasController extends Controller
         $query = DB::table('detail_transaksi')
             ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi');
         if ($ledgerCoaId !== null) {
-            $query->where('detail_transaksi.id_coa', $ledgerCoaId);
+            $query->whereIn('detail_transaksi.id_coa', $accountIds);
         } else {
             $query->whereIn('transaksi.id_sumber_coa', $accountIds)
                 ->whereIn('detail_transaksi.id_coa', $accountIds);
@@ -596,7 +619,7 @@ class BukuKasController extends Controller
         $query = DB::table('detail_transaksi')
             ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi');
         if ($ledgerCoaId !== null) {
-            $query->where('detail_transaksi.id_coa', $ledgerCoaId);
+            $query->whereIn('detail_transaksi.id_coa', $accountIds);
         } else {
             $query->whereIn('transaksi.id_sumber_coa', $accountIds)
                 ->whereIn('detail_transaksi.id_coa', $accountIds);
@@ -631,7 +654,7 @@ class BukuKasController extends Controller
         $query = DB::table('detail_transaksi')
             ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi');
         if ($ledgerCoaId !== null) {
-            $query->where('detail_transaksi.id_coa', $ledgerCoaId);
+            $query->whereIn('detail_transaksi.id_coa', $accountIds);
         } else {
             $query->whereIn('transaksi.id_sumber_coa', $accountIds)
                 ->whereIn('detail_transaksi.id_coa', $accountIds);
@@ -693,7 +716,7 @@ class BukuKasController extends Controller
             $ledgerCoaId,
             $normalBalance
         ) {
-            $targetIds = $ledgerCoaId === null ? $accountIds : [$ledgerCoaId];
+            $targetIds = $accountIds;
             $targetDetails = $transaction->details->filter(
                 fn ($detail) => in_array((int) $detail->id_coa, $targetIds, true)
             );
@@ -763,5 +786,27 @@ class BukuKasController extends Controller
             'amount' => 0,
             'balance' => $openingBalance,
         ]]);
+    }
+
+    private function accountFamilyIds(int $accountId): array
+    {
+        $accountsByParent = ChartOfAccount::query()
+            ->get(['id_coa', 'id_ortu'])
+            ->groupBy('id_ortu');
+        $accountIds = [$accountId];
+        $pendingIds = [$accountId];
+
+        while ($pendingIds !== []) {
+            $parentId = array_pop($pendingIds);
+            foreach ($accountsByParent->get($parentId, collect()) as $child) {
+                $childId = (int) $child->id_coa;
+                if (! in_array($childId, $accountIds, true)) {
+                    $accountIds[] = $childId;
+                    $pendingIds[] = $childId;
+                }
+            }
+        }
+
+        return $accountIds;
     }
 }

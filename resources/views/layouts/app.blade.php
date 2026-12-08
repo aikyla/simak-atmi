@@ -1,4 +1,5 @@
 @php
+    $isStandalonePage = request()->routeIs('users.*', 'activity-log.index');
     if (! isset($pages)) {
         $pages = [
             ['id' => 'dashboard', 'title' => 'Dashboard', 'url' => route('dashboard')],
@@ -520,11 +521,13 @@
         </aside>
 
         <main class="main-content">
-            <section id="workspaceShell" data-active-workspace="{{ $activeWorkspace ?? '' }}">
+            <section id="workspaceShell" data-active-workspace="{{ $activeWorkspace ?? '' }}" data-workspace-mode="{{ $isStandalonePage ? 'standalone' : 'tabs' }}">
+                @unless ($isStandalonePage)
                 <div class="workspace-tabs">
                     <ul id="workspaceTabList" class="nav nav-tabs list-unstyled" role="tablist" style="display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; gap: 8px; list-style: none; padding: 0; margin-bottom: 15px;">
                     </ul>
                 </div>
+                @endunless
                 <div id="workspace-content-wrapper">
                     <div id="content-{{ $activeWorkspace ?? 'default' }}" class="tab-content-pane active" data-workspace-pane="{{ $activeWorkspace ?? 'default' }}">
                         <div class="workspace-page-content">
@@ -615,8 +618,9 @@
 
         initializeDragScroll(document);
 
-        const workspacePages = @json($pages);
         const workspaceShell = document.getElementById('workspaceShell');
+        if (workspaceShell.dataset.workspaceMode !== 'standalone') {
+        const workspacePages = @json($pages);
         const workspaceTabList = document.getElementById('workspaceTabList');
         const workspaceContentWrapper = document.getElementById('workspace-content-wrapper');
         const initialWorkspace = workspaceShell.dataset.activeWorkspace;
@@ -879,6 +883,7 @@
                 activateWorkspaceTab(activeWorkspace);
                 updateLastTabCloseButton();
             }
+        }
         }
     </script>
 </body>

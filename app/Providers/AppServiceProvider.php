@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,5 +33,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-transaksi', fn (User $user) => $user->hasRole('Admin', 'Staf'));
         Gate::define('manage-bank-transactions', fn (User $user) => $user->hasRole('Admin'));
         Gate::define('manage-period-lock', fn (User $user) => $user->hasRole('Admin'));
+        
+        if (str_contains(request()->getHost(), 'ngrok')) {
+            URL::forceScheme('https');
+        }
     }
 }

@@ -310,6 +310,10 @@ class TransaksiController extends Controller
             ->pluck('id_coa')
             ->map(fn ($id) => (string) $id);
         $counterpartAccounts = $this->counterpartAccounts();
+        $budgetMappingsByCoa = MasterDeskripsi::query()
+            ->whereNotNull('id_coa')
+            ->get(['id_deskripsi', 'id_coa', 'kategori', 'lini_usaha'])
+            ->groupBy(fn (MasterDeskripsi $item) => $item->kategori.':'.$item->id_coa);
 
         $validator = Validator::make(['transactions' => $rows], [
             'transactions' => ['required', 'array', 'min:1', 'max:100'],
@@ -330,7 +334,7 @@ class TransaksiController extends Controller
             'transactions.*.amount.min' => 'Nominal harus lebih besar dari nol.',
         ]);
 
-        $validator->after(function ($validator) use ($rows, $cashSourceAccounts, $bankAccounts) {
+        $validator->after(function ($validator) use ($rows, $cashSourceAccounts, $bankAccounts, $budgetMappingsByCoa) {
             foreach ($rows as $index => $row) {
                 $sourceValue = $row['source_coa_id'] ?? null;
                 $sourceId = is_scalar($sourceValue) ? (string) $sourceValue : '';
@@ -352,9 +356,9 @@ class TransaksiController extends Controller
                 }
 
                 $budgetId = $row['id_deskripsi'] ?? null;
+                $expectedCategory = ($row['type'] ?? null) === 'income' ? 'CASH_IN' : 'CASH_OUT';
                 if ($budgetId && isset($row['type'])) {
                     $budget = MasterDeskripsi::find($budgetId);
-                    $expectedCategory = $row['type'] === 'income' ? 'CASH_IN' : 'CASH_OUT';
                     if ($budget && $budget->kategori !== $expectedCategory) {
                         $validator->errors()->add("transactions.{$index}.id_deskripsi", 'Pos anggaran harus sesuai dengan jenis uang masuk/keluar.');
                     }
@@ -366,6 +370,16 @@ class TransaksiController extends Controller
                     ) {
                         $validator->errors()->add("transactions.{$index}.id_deskripsi", 'COA transaksi tidak sesuai dengan COA pada pos anggaran yang dipilih.');
                     }
+                }
+                if (
+                    ! $budgetId
+                    && isset($row['counterpart_coa_id'])
+                    && $budgetMappingsByCoa->get($expectedCategory.':'.$row['counterpart_coa_id'], collect())->count() > 1
+                ) {
+                    $validator->errors()->add(
+                        "transactions.{$index}.id_deskripsi",
+                        'COA ini digunakan oleh beberapa lini usaha. Pilih pos anggaran/lini usaha yang sesuai.'
+                    );
                 }
             }
         });
