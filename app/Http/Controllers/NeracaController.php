@@ -7,7 +7,6 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 class NeracaController extends Controller
@@ -38,7 +37,7 @@ class NeracaController extends Controller
 
         return response($this->spreadsheetXml($report), 200, [
             'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="neraca-'.$report['year'].'-'.str_pad((string) $report['month'], 2, '0', STR_PAD_LEFT).'.xls"',
+            'Content-Disposition' => 'attachment; filename="neraca-'.$report['tanggalAkhir'].'.xls"',
         ]);
     }
 
@@ -47,25 +46,22 @@ class NeracaController extends Controller
         $filters = $request->validate([
             'bulan' => ['sometimes', 'integer', 'between:1,12'],
             'tahun' => ['sometimes', 'integer', 'between:1900,2100'],
-            'tanggal_mulai' => ['sometimes', 'required_with:tanggal_akhir', 'date_format:Y-m-d'],
-            'tanggal_akhir' => ['sometimes', 'required_with:tanggal_mulai', 'date_format:Y-m-d', 'after_or_equal:tanggal_mulai'],
+            'tanggal' => ['sometimes', 'date_format:Y-m-d'],
+            'tanggal_mulai' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'tanggal_akhir' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
         ]);
 
         $month = (int) ($filters['bulan'] ?? date('m'));
         $year = (int) ($filters['tahun'] ?? date('Y'));
         $monthStart = Carbon::create($year, $month, 1)->startOfMonth();
         $monthEnd = $monthStart->copy()->endOfMonth();
-        $startDate = $filters['tanggal_mulai'] ?? $monthStart->toDateString();
-        $endDate = $filters['tanggal_akhir'] ?? $monthEnd->toDateString();
-
-        if (
-            Carbon::parse($startDate)->format('Y-m') !== $monthStart->format('Y-m')
-            || Carbon::parse($endDate)->format('Y-m') !== $monthStart->format('Y-m')
-        ) {
-            throw ValidationException::withMessages([
-                'tanggal_mulai' => 'Rentang tanggal harus berada di bulan dan tahun yang dipilih.',
-            ]);
-        }
+        $endDate = $filters['tanggal']
+            ?? $filters['tanggal_akhir']
+            ?? $monthEnd->toDateString();
+        $asOfDate = Carbon::parse($endDate);
+        $month = $asOfDate->month;
+        $year = $asOfDate->year;
+        $startDate = $asOfDate->copy()->startOfMonth()->toDateString();
 
         $balances = DB::table('detail_transaksi')
             ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
@@ -130,9 +126,7 @@ class NeracaController extends Controller
             ->sortDesc()
             ->values();
 
-        $period = Carbon::parse($startDate)->format('j')
-            .'–'.Carbon::parse($endDate)->format('j')
-            .' '.self::MONTHS[$month].' '.$year;
+        $period = 'Posisi per '.$asOfDate->format('j').' '.self::MONTHS[$month].' '.$year;
 
         return [
             'month' => $month,
@@ -143,7 +137,8 @@ class NeracaController extends Controller
             'rows' => collect($rows),
             'allRows' => $rows,
             'tanggalMulai' => $startDate,
-            'tanggalAkhir' => $endDate,
+            'tanggalAkhir' => $asOfDate->toDateString(),
+            'tanggal' => $asOfDate->toDateString(),
             'period' => $period,
         ];
     }
@@ -279,7 +274,7 @@ class NeracaController extends Controller
         }
         $xml .= '</Styles><Worksheet ss:Name="Neraca"><Table><Column ss:Width="520"/><Column ss:AutoFitWidth="1" ss:Width="190"/>';
         $xml .= '<Row><Cell ss:MergeAcross="1" ss:StyleID="Title"><Data ss:Type="String">Laporan Neraca</Data></Cell></Row>';
-        $xml .= '<Row><Cell ss:MergeAcross="1" ss:StyleID="Period"><Data ss:Type="String">Periode laporan: '.$this->xmlEscape($report['period']).' (saldo s.d. '.$this->xmlEscape(Carbon::parse($report['tanggalAkhir'])->format('d/m/Y')).')</Data></Cell></Row>';
+        $xml .= '<Row><Cell ss:MergeAcross="1" ss:StyleID="Period"><Data ss:Type="String">'.$this->xmlEscape($report['period']).'</Data></Cell></Row>';
         $xml .= '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Total Aset</Data></Cell>'.$this->xmlAmount($report['totals']['assets'], 'SummaryAmount').'</Row>';
         $xml .= '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Total Liabilities</Data></Cell>'.$this->xmlAmount($report['totals']['liabilities'], 'SummaryAmount').'</Row>';
         $xml .= '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Total Equities</Data></Cell>'.$this->xmlAmount($report['totals']['equities'], 'SummaryAmount').'</Row>';

@@ -125,15 +125,15 @@ class LabaRugiTest extends TestCase
         $response = $this->get(route('laporan.laba-rugi', ['bulan' => 9, 'tahun' => 2026]));
 
         $response->assertOk()
-            ->assertSee('1–30 September 2026')
+            ->assertSee('September 2026')
             ->assertSee('Rp1.000')
             ->assertSee('Rp100')
             ->assertSee('Rp30')
             ->assertSee('Rp680')
             ->assertSee('LABA / RUGI BERSIH SETELAH PAJAK')
             ->assertDontSee('LABA / (RUGI)')
-            ->assertSee('value="2025"', false)
-            ->assertSee('2025</option>', false)
+            ->assertSee('Rentang tanggal')
+            ->assertSee('Bulan penuh')
             ->assertSee('Laba Rugi Umum')
             ->assertSee('lini=TRAINING', false)
             ->assertSee('lini=EDUKASI', false)
@@ -145,6 +145,96 @@ class LabaRugiTest extends TestCase
             ->assertSee('ARS (ATMI Recycle Studio)')
             ->assertDontSee('Rp1.500')
             ->assertDontSee('Rp1.900');
+    }
+
+    public function test_custom_date_range_shows_monthly_subtotals_and_full_month_selection(): void
+    {
+        $this->addDetail('2026-02-04', $this->accounts['revenue'], 0, 1000);
+        $this->addDetail('2026-02-05', $this->accounts['revenue'], 0, 500);
+        $this->addDetail('2026-04-01', $this->accounts['revenue'], 0, 700);
+        $this->addDetail('2026-08-08', $this->accounts['revenue'], 0, 300);
+        $this->addDetail('2026-08-09', $this->accounts['revenue'], 0, 900);
+
+        $this->get(route('laporan.laba-rugi', [
+            'periode_mode' => 'dates',
+            'tanggal_mulai' => '2026-02-05',
+            'tanggal_akhir' => '2026-08-08',
+        ]))
+            ->assertOk()
+            ->assertSee('5 Februari 2026 – 8 Agustus 2026')
+            ->assertSee('TOTAL AKUMULASI PERIODE')
+            ->assertViewHas('monthlySummary', function (array $summary) {
+                return count($summary) === 7
+                    && $summary[0]['totals']['revenue'] === 500.0
+                    && $summary[2]['totals']['revenue'] === 700.0
+                    && $summary[6]['totals']['revenue'] === 300.0;
+            })
+            ->assertViewHas('totals', fn (array $totals) => $totals['revenue'] === 1500.0);
+
+        $this->get(route('laporan.laba-rugi', [
+            'periode_mode' => 'months',
+            'bulan_mulai' => '2026-02',
+            'bulan_akhir' => '2026-08',
+        ]))
+            ->assertOk()
+            ->assertSee('Februari 2026 – Agustus 2026')
+            ->assertViewHas('totals', fn (array $totals) => $totals['revenue'] === 3400.0);
+    }
+
+    public function test_business_line_range_sums_full_month_budgets_and_partial_date_actuals(): void
+    {
+        $cash = $this->createAccount('1.110.101', 'Kas Training');
+        $incomeItemId = DB::table('master_deskripsi')->insertGetId([
+            'id_coa' => $this->accounts['revenue']->id_coa,
+            'nama_deskripsi' => 'Pendapatan Training',
+            'kategori' => 'CASH_IN',
+            'lini_usaha' => 'TRAINING',
+            'urutan' => 1,
+        ]);
+        $expenseItemId = DB::table('master_deskripsi')->insertGetId([
+            'id_coa' => $this->accounts['expense']->id_coa,
+            'nama_deskripsi' => 'Biaya Training',
+            'kategori' => 'CASH_OUT',
+            'lini_usaha' => 'TRAINING',
+            'urutan' => 2,
+        ]);
+        foreach ([
+            [$incomeItemId, 2, 1000],
+            [$incomeItemId, 8, 2000],
+            [$expenseItemId, 2, 300],
+            [$expenseItemId, 8, 400],
+        ] as [$itemId, $month, $amount]) {
+            DB::table('budgets')->insert([
+                'id_deskripsi' => $itemId,
+                'tahun' => '2026',
+                'bulan' => $month,
+                'minggu_1' => $amount,
+                'created_by' => $this->user->id_user,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $this->addBalancedDetail('2026-02-04', $cash, $this->accounts['revenue'], 1000, true, $incomeItemId);
+        $this->addBalancedDetail('2026-02-05', $cash, $this->accounts['revenue'], 100, true, $incomeItemId);
+        $this->addBalancedDetail('2026-03-01', $cash, $this->accounts['expense'], 20, false, $expenseItemId);
+        $this->addBalancedDetail('2026-08-08', $cash, $this->accounts['expense'], 30, false, $expenseItemId);
+        $this->addBalancedDetail('2026-08-09', $cash, $this->accounts['expense'], 500, false, $expenseItemId);
+
+        $this->get(route('laporan.laba-rugi', [
+            'periode_mode' => 'dates',
+            'tanggal_mulai' => '2026-02-05',
+            'tanggal_akhir' => '2026-08-08',
+            'lini' => 'TRAINING',
+        ]))
+            ->assertOk()
+            ->assertViewHas('businessLineReport', function (array $report) {
+                return $report['totals']['income_budget'] === 3000.0
+                    && $report['totals']['income_actual'] === 100.0
+                    && $report['totals']['expense_budget'] === 700.0
+                    && $report['totals']['expense_actual'] === 50.0
+                    && count($report['monthlySummary']) === 7;
+            });
     }
 
     public function test_training_laba_rugi_shows_its_rab_actuals_and_expense_sections(): void
@@ -395,7 +485,7 @@ class LabaRugiTest extends TestCase
             $sheet = IOFactory::load($path)->getActiveSheet();
 
             $this->assertSame('Laporan Laba Rugi', $sheet->getCell('A1')->getValue());
-            $this->assertSame('Periode: 1–15 September 2026', $sheet->getCell('A2')->getValue());
+            $this->assertSame('Periode: 1 September 2026 – 15 September 2026', $sheet->getCell('A2')->getValue());
             $this->assertSame('Chart of Accounts', $sheet->getCell('A3')->getValue());
             $this->assertSame('FBAA19', $sheet->getStyle('A3')->getFill()->getStartColor()->getRGB());
             $this->assertNotSame(
@@ -453,7 +543,7 @@ class LabaRugiTest extends TestCase
         ]));
 
         $response->assertOk()
-            ->assertSee('1–15 September 2026')
+            ->assertSee('1 September 2026 – 15 September 2026')
             ->assertSee('Akun paginasi 1')
             ->assertSee('Akun paginasi 40')
             ->assertSee('Menampilkan 31–')

@@ -108,6 +108,12 @@
         gap: 6px;
     }
 
+    .period-filter-control { display: grid; gap: 8px; }
+    .period-mode-options { display: flex; gap: 14px; flex-wrap: wrap; }
+    .period-mode-options label { display: inline-flex; gap: 6px; align-items: center; color: #374151; font-size: 12px; font-weight: 600; }
+    .period-inputs { display: flex; gap: 12px; flex-wrap: wrap; border: 0; margin: 0; padding: 0; min-width: 0; }
+    .period-inputs[disabled] { display: none; }
+
     .filter-field label {
         color: #374151;
         font-size: 12px;
@@ -418,15 +424,27 @@
             border-radius: 0;
             box-shadow: none;
         }
+        .header-section { display: none !important; }
         .metrics-grid-4 { gap: 8px; margin-bottom: 14px; }
         .metric-item-card { min-height: 0; padding: 10px; box-shadow: none; }
         .metric-val { font-size: 14px; }
         .table-container { overflow: visible; }
-        .laporan-table { font-size: 9px; }
+        .laporan-table {
+            width: 100% !important;
+            max-width: 100% !important;
+            table-layout: fixed;
+            font-size: 7pt;
+        }
         .laporan-table th,
-        .laporan-table td { padding: 4px 6px; }
+        .laporan-table td {
+            padding: 3px 4px;
+            overflow-wrap: anywhere;
+            white-space: normal !important;
+        }
         .laporan-table tr { break-inside: avoid; }
         .laporan-table thead { display: table-header-group; }
+        .monthly-summary-table th:last-child,
+        .monthly-summary-table td:last-child { width: auto; }
         .screen-only-table-body { display: none !important; }
         .print-only-table-body { display: table-row-group !important; }
         * {
@@ -458,32 +476,19 @@
 </div>
 
 <div class="laporan-card">
+    <div class="print-document-title">
+        Laporan Laba Rugi{{ $displayLine !== 'ALL' ? ' - '.$businessLines[$displayLine] : '' }}
+        <p>Periode: {{ $period }}</p>
+    </div>
     <form class="filter-bar" method="GET" action="{{ route('laporan.laba-rugi') }}">
         <input type="hidden" name="lini" value="{{ $displayLine }}">
-        <div class="filter-field">
-            <label for="bulan">Bulan</label>
-            <select class="periode-select" name="bulan" id="bulan">
-                @foreach ($months as $monthNumber => $monthName)
-                    <option value="{{ $monthNumber }}" @selected($month === $monthNumber)>{{ $monthName }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="filter-field">
-            <label for="tahun">Tahun</label>
-            <select class="periode-select" name="tahun" id="tahun">
-                @foreach ($years as $yearOption)
-                    <option value="{{ $yearOption }}" @selected($year === $yearOption)>{{ $yearOption }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="filter-field">
-            <label for="tanggal_mulai">Tanggal mulai</label>
-            <input class="periode-select date-select" type="date" name="tanggal_mulai" id="tanggal_mulai" value="{{ $tanggalMulai }}">
-        </div>
-        <div class="filter-field">
-            <label for="tanggal_akhir">Tanggal akhir</label>
-            <input class="periode-select date-select" type="date" name="tanggal_akhir" id="tanggal_akhir" value="{{ $tanggalAkhir }}">
-        </div>
+        @include('laporan.partials.period-filter', [
+            'periodMode' => $periodMode,
+            'tanggalMulai' => $tanggalMulai,
+            'tanggalAkhir' => $tanggalAkhir,
+            'bulanMulai' => $bulanMulai,
+            'bulanAkhir' => $bulanAkhir,
+        ])
         <button type="submit" class="btn-filter"><i class="fa-solid fa-filter" aria-hidden="true"></i> Tampilkan</button>
         @if ($errors->has('tanggal_mulai') || $errors->has('tanggal_akhir'))
             <div class="filter-error">{{ $errors->first('tanggal_mulai') ?: $errors->first('tanggal_akhir') }}</div>
@@ -500,12 +505,48 @@
     </nav>
 
     @if ($displayLine !== 'ALL')
+        <div class="table-container">
+            <table class="laporan-table monthly-summary-table">
+                <thead>
+                    <tr>
+                        <th>Bulan</th>
+                        <th>Rentang Aktual</th>
+                        <th>RAB Pendapatan</th>
+                        <th>Realisasi Pendapatan</th>
+                        <th>RAB Pengeluaran</th>
+                        <th>Realisasi Pengeluaran</th>
+                        <th>Laba / Rugi Aktual</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($monthlySummary as $monthSummary)
+                        <tr>
+                            <td>{{ $monthSummary['label'] }}</td>
+                            <td>{{ $monthSummary['dates'] }}</td>
+                            <td class="amount-cell">{{ $formatAmount($monthSummary['income_budget']) }}</td>
+                            <td class="amount-cell">{{ $formatAmount($monthSummary['income_actual']) }}</td>
+                            <td class="amount-cell">{{ $formatAmount($monthSummary['expense_budget']) }}</td>
+                            <td class="amount-cell">{{ $formatAmount($monthSummary['expense_actual']) }}</td>
+                            <td class="amount-cell">{{ $formatAmount($monthSummary['profit_loss_actual']) }}</td>
+                        </tr>
+                    @endforeach
+                    <tr class="row-total">
+                        <td colspan="2">TOTAL AKUMULASI PERIODE</td>
+                        <td class="amount-cell">{{ $formatAmount($businessLineReport['totals']['income_budget']) }}</td>
+                        <td class="amount-cell">{{ $formatAmount($businessLineReport['totals']['income_actual']) }}</td>
+                        <td class="amount-cell">{{ $formatAmount($businessLineReport['totals']['expense_budget']) }}</td>
+                        <td class="amount-cell">{{ $formatAmount($businessLineReport['totals']['expense_actual']) }}</td>
+                        <td class="amount-cell">{{ $formatAmount($businessLineReport['totals']['profit_loss_actual']) }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
         <div class="table-container business-line-table">
             <table class="laporan-table">
                 <thead>
                     <tr>
                         <th>COA / Pos Anggaran</th>
-                        <th>RAB Bulanan</th>
+                        <th>RAB Periode (Bulan Penuh)</th>
                         <th>Realisasi ({{ $period }})</th>
                         <th>Sisa Anggaran</th>
                         <th>Persentase Riil</th>
@@ -542,8 +583,50 @@
                 </tbody>
             </table>
         </div>
-        <p class="table-note">Realisasi {{ $businessLines[$displayLine] }} dihitung dari transaksi pada rentang tanggal terpilih. Total Biaya mencakup Operasional, Overhead, dan Investasi.</p>
+        <p class="table-note">Realisasi dihitung dari tanggal yang dipilih. RAB dijumlahkan penuh untuk setiap bulan yang tersentuh rentang (tanpa prorata). Total Biaya mencakup Operasional, Overhead, dan Investasi.</p>
     @else
+    <div class="table-container">
+        <table class="laporan-table monthly-summary-table">
+            <thead>
+                <tr>
+                    <th>Bulan</th>
+                    <th>Rentang Aktual</th>
+                    <th>Pendapatan</th>
+                    <th>Harga Pokok</th>
+                    <th>Beban Operasional</th>
+                    <th>Pendapatan Nonoperasional</th>
+                    <th>Beban Nonoperasional</th>
+                    <th>Pajak</th>
+                    <th>Laba / Rugi Bersih</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($monthlySummary as $monthSummary)
+                    <tr>
+                        <td>{{ $monthSummary['label'] }}</td>
+                        <td>{{ $monthSummary['dates'] }}</td>
+                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['revenue']) }}</td>
+                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['cost_of_sales']) }}</td>
+                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['operating_expenses']) }}</td>
+                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['other_income']) }}</td>
+                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['other_expenses']) }}</td>
+                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['tax']) }}</td>
+                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['net_income']) }}</td>
+                    </tr>
+                @endforeach
+                <tr class="row-total">
+                    <td colspan="2">TOTAL AKUMULASI PERIODE</td>
+                    <td class="amount-cell">{{ $formatAmount($totals['revenue']) }}</td>
+                    <td class="amount-cell">{{ $formatAmount($totals['cost_of_sales']) }}</td>
+                    <td class="amount-cell">{{ $formatAmount($totals['operating_expenses']) }}</td>
+                    <td class="amount-cell">{{ $formatAmount($totals['other_income']) }}</td>
+                    <td class="amount-cell">{{ $formatAmount($totals['other_expenses']) }}</td>
+                    <td class="amount-cell">{{ $formatAmount($totals['tax']) }}</td>
+                    <td class="amount-cell">{{ $formatAmount($totals['net_income']) }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
     <div class="metrics-grid-4">
         <div class="metric-item-card metric-card-green">
             <span class="metric-label metric-label-green">Total Pendapatan</span>
@@ -626,30 +709,4 @@
     </p>
     @endif
 </div>
-<script>
-    (() => {
-        const monthSelect = document.getElementById('bulan');
-        const yearSelect = document.getElementById('tahun');
-        const startDate = document.getElementById('tanggal_mulai');
-        const endDate = document.getElementById('tanggal_akhir');
-
-        const updateDateRange = () => {
-            const year = Number(yearSelect.value);
-            const month = Number(monthSelect.value);
-            const monthStart = `${year}-${String(month).padStart(2, '0')}-01`;
-            const monthEnd = new Date(year, month, 0).getDate();
-            const monthLast = `${year}-${String(month).padStart(2, '0')}-${String(monthEnd).padStart(2, '0')}`;
-
-            startDate.min = monthStart;
-            startDate.max = monthLast;
-            endDate.min = monthStart;
-            endDate.max = monthLast;
-            startDate.value = monthStart;
-            endDate.value = monthLast;
-        };
-
-        monthSelect.addEventListener('change', updateDateRange);
-        yearSelect.addEventListener('change', updateDateRange);
-    })();
-</script>
 @endsection

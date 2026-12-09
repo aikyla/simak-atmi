@@ -149,13 +149,18 @@
         }
         .app-body { display: block !important; width: auto !important; height: auto !important; padding: 0 !important; overflow: visible !important; }
         .main-content { width: auto !important; height: auto !important; padding: 0 !important; overflow: visible !important; }
-        .header-section { margin-bottom: 12px; }
-        .page-title { font-size: 22px; }
-        .print-period { display: block; }
+        .header-section { display: none !important; }
         .laporan-card { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
         .table-container { overflow: visible; }
-        .laporan-table { font-size: 9px; }
-        .laporan-table th, .laporan-table td { padding: 4px 6px; }
+        .laporan-table {
+            width: 100% !important;
+            max-width: 100% !important;
+            table-layout: fixed;
+            font-size: 8pt;
+        }
+        .laporan-table th, .laporan-table td { padding: 3px 5px; overflow-wrap: anywhere; }
+        .laporan-table th:first-child, .laporan-table td:first-child { width: 78%; }
+        .laporan-table th:last-child, .laporan-table td:last-child { width: 22%; }
         .laporan-table tr { break-inside: avoid; }
         .laporan-table thead { display: table-header-group; }
         .screen-only-table-body { display: none !important; }
@@ -193,17 +198,14 @@
 <div class="header-section">
     <div>
         <h1 class="page-title">Laporan Neraca</h1>
-        <p class="print-period">Periode laporan: {{ $period }} (saldo s.d. {{ \Carbon\Carbon::parse($tanggalAkhir)->format('d/m/Y') }})</p>
+        <p class="print-period">{{ $period }}</p>
     </div>
     <div class="btn-action-row">
         <button type="button" class="btn-cetak-pdf" onclick="window.print()">
             <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Cetak PDF
         </button>
         <a class="btn-ekspor-excel" href="{{ route('laporan.neraca.export', [
-            'bulan' => $month,
-            'tahun' => $year,
-            'tanggal_mulai' => $tanggalMulai,
-            'tanggal_akhir' => $tanggalAkhir,
+            'tanggal' => $tanggal,
         ]) }}">
             <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Ekspor Excel
         </a>
@@ -211,41 +213,19 @@
 </div>
 
 <div class="laporan-card">
+    <div class="print-document-title">
+        Laporan Neraca
+        <p>{{ $period }}</p>
+    </div>
     <form class="filter-bar" method="GET" action="{{ route('laporan.neraca') }}">
         <div class="filter-field">
-            <label for="bulan">Bulan</label>
-            <select class="periode-select" name="bulan" id="bulan">
-                @foreach ($months as $monthNumber => $monthName)
-                    <option value="{{ $monthNumber }}" @selected($month === $monthNumber)>{{ $monthName }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="filter-field">
-            <label for="tahun">Tahun</label>
-            <select class="periode-select" name="tahun" id="tahun">
-                @foreach ($years as $yearOption)
-                    <option value="{{ $yearOption }}" @selected($year === $yearOption)>{{ $yearOption }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="filter-field">
-            <label for="tanggal_mulai">Tanggal mulai</label>
-            <input class="periode-select date-select" type="date" name="tanggal_mulai" id="tanggal_mulai" value="{{ $tanggalMulai }}">
-        </div>
-        <div class="filter-field">
-            <label for="tanggal_akhir">Tanggal akhir</label>
-            <input class="periode-select date-select" type="date" name="tanggal_akhir" id="tanggal_akhir" value="{{ $tanggalAkhir }}">
+            <label for="tanggal">Tanggal saldo (per tanggal)</label>
+            <input class="periode-select date-select" type="date" name="tanggal" id="tanggal" value="{{ $tanggal }}">
         </div>
         <button type="submit" class="btn-filter"><i class="fa-solid fa-filter" aria-hidden="true"></i> Tampilkan</button>
-        @if ($errors->has('tanggal_mulai') || $errors->has('tanggal_akhir'))
-            <div class="filter-error">{{ $errors->first('tanggal_mulai') ?: $errors->first('tanggal_akhir') }}</div>
-        @endif
     </form>
 
-    <p class="period-label">
-        Periode laporan: <strong>{{ $period }}</strong>
-        <span>(saldo kumulatif s.d. {{ \Carbon\Carbon::parse($tanggalAkhir)->format('d/m/Y') }})</span>
-    </p>
+    <p class="period-label">Posisi saldo kumulatif per <strong>{{ \Carbon\Carbon::parse($tanggalAkhir)->format('d/m/Y') }}</strong>.</p>
 
     <div class="metrics-grid-4">
         <div class="metric-item-card metric-card-green">
@@ -348,30 +328,4 @@
         Menampilkan {{ $rows->count() }} baris laporan
     </p>
 </div>
-<script>
-    (() => {
-        const monthSelect = document.getElementById('bulan');
-        const yearSelect = document.getElementById('tahun');
-        const startDate = document.getElementById('tanggal_mulai');
-        const endDate = document.getElementById('tanggal_akhir');
-
-        const updateDateRange = () => {
-            const year = Number(yearSelect.value);
-            const month = Number(monthSelect.value);
-            const monthStart = `${year}-${String(month).padStart(2, '0')}-01`;
-            const monthEnd = new Date(year, month, 0).getDate();
-            const monthLast = `${year}-${String(month).padStart(2, '0')}-${String(monthEnd).padStart(2, '0')}`;
-
-            startDate.min = monthStart;
-            startDate.max = monthLast;
-            endDate.min = monthStart;
-            endDate.max = monthLast;
-            startDate.value = monthStart;
-            endDate.value = monthLast;
-        };
-
-        monthSelect.addEventListener('change', updateDateRange);
-        yearSelect.addEventListener('change', updateDateRange);
-    })();
-</script>
 @endsection

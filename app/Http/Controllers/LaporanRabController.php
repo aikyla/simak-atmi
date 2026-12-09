@@ -6,6 +6,8 @@ use App\Models\Budget;
 use App\Models\ChartOfAccount;
 use App\Models\MasterDeskripsi;
 use App\Models\Transaksi;
+use App\Support\FinancialReportPeriod;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -36,9 +38,13 @@ class LaporanRabController extends Controller
 
     public function index(Request $request)
     {
-        [$tahun, $bulan] = $this->validatedPeriod($request);
+        $period = FinancialReportPeriod::resolve($request);
+        $tahun = $period['year'];
+        $bulan = $period['month'];
         $liniUsaha = $this->validatedBusinessLine($request);
-        $report = $this->reportData($tahun, $bulan, $liniUsaha);
+        $monthlyReports = $this->monthlyReports($period, $liniUsaha);
+        $periodTotals = $this->periodTotals($monthlyReports);
+        $report = $monthlyReports->last()['data'];
 
         return view('laporan.rab', [
             ...$report,
@@ -47,14 +53,36 @@ class LaporanRabController extends Controller
             'liniUsaha' => $liniUsaha,
             'years' => $this->availableYears(),
             'monthName' => self::MONTHS[$bulan],
+            'period' => $period,
+            'periodMode' => $period['mode'],
+            'tanggalMulai' => $period['start'],
+            'tanggalAkhir' => $period['end'],
+            'bulanMulai' => substr($period['months'][0]['start'], 0, 7),
+            'bulanAkhir' => substr($period['months'][count($period['months']) - 1]['end'], 0, 7),
+            'monthlyReports' => $monthlyReports,
+            'periodTotals' => $periodTotals,
         ]);
     }
 
     public function export(Request $request): StreamedResponse
     {
-        [$tahun, $bulan] = $this->validatedPeriod($request);
+        $period = FinancialReportPeriod::resolve($request);
+        $tahun = $period['year'];
+        $bulan = $period['month'];
         $liniUsaha = $this->validatedBusinessLine($request);
-        $report = $this->reportData($tahun, $bulan, $liniUsaha);
+        $monthlyReports = $this->monthlyReports($period, $liniUsaha);
+        $periodTotals = $this->periodTotals($monthlyReports);
+        if (count($period['months']) > 1) {
+            return $this->exportPeriodSummary($period, $liniUsaha, $monthlyReports, $periodTotals);
+        }
+        $monthPeriod = $period['months'][0];
+        $report = $this->reportData(
+            $tahun,
+            $bulan,
+            $liniUsaha,
+            $monthPeriod['start'],
+            $monthPeriod['end']
+        );
         $lineLabel = $liniUsaha === 'ALL'
             ? 'Semua Lini Usaha'
             : MasterDeskripsi::BUSINESS_LINES[$liniUsaha];
@@ -64,7 +92,7 @@ class LaporanRabController extends Controller
         $sheet->mergeCells('A1:L1');
         $sheet->setCellValue('A1', 'LAPORAN RENCANA ANGGARAN BIAYA');
         $sheet->mergeCells('A2:L2');
-        $sheet->setCellValue('A2', 'Periode laporan: '.self::MONTHS[$bulan].' '.$tahun.' | Lini usaha: '.$lineLabel);
+        $sheet->setCellValue('A2', 'Periode laporan: '.$period['period'].' | Lini usaha: '.$lineLabel);
         $sheet->mergeCells('A3:A4');
         $sheet->setCellValue('A3', 'COA / Pos Anggaran');
 
@@ -388,7 +416,10 @@ class LaporanRabController extends Controller
         $spreadsheet->getProperties()->setTitle('Laporan RAB - '.self::MONTHS[$bulan].' '.$tahun);
 
         $lineSuffix = $liniUsaha === 'ALL' ? '' : '-'.strtolower($liniUsaha);
-        $filename = "laporan-rab-{$tahun}-".str_pad((string) $bulan, 2, '0', STR_PAD_LEFT).$lineSuffix.'.xlsx';
+        $periodSuffix = $period['full_month_range']
+            ? $tahun.'-'.str_pad((string) $bulan, 2, '0', STR_PAD_LEFT)
+            : $period['start'].'-sampai-'.$period['end'];
+        $filename = 'laporan-rab-'.$periodSuffix.$lineSuffix.'.xlsx';
 
         return response()->streamDownload(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);
@@ -408,6 +439,8 @@ class LaporanRabController extends Controller
             'kategori' => ['nullable', 'in:CASH_IN,CASH_OUT'],
             'minggu' => ['nullable', 'integer', 'between:1,4'],
             'lini' => ['nullable', 'in:ALL,'.implode(',', array_keys(MasterDeskripsi::BUSINESS_LINES))],
+            'tanggal_mulai' => ['nullable', 'required_with:tanggal_akhir', 'date_format:Y-m-d'],
+            'tanggal_akhir' => ['nullable', 'required_with:tanggal_mulai', 'date_format:Y-m-d'],
         ]);
         $liniUsaha = $filters['lini'] ?? 'ALL';
         $budgetItem = isset($filters['id_deskripsi'])
@@ -431,9 +464,22 @@ class LaporanRabController extends Controller
             ->unique()
             ->values()
             ->all();
-        $startDate = now()->setDate($tahun, $bulan, 1)->startOfDay();
-        $endDate = $startDate->copy()->endOfMonth()->endOfDay();
-        $weekRanges = $this->weekRanges((int) $endDate->day);
+        $monthStart = Carbon::create($tahun, $bulan, 1)->startOfMonth();
+        $monthEnd = $monthStart->copy()->endOfMonth();
+        $startDate = isset($filters['tanggal_mulai'])
+            ? Carbon::parse($filters['tanggal_mulai'])->startOfDay()
+            : $monthStart->copy()->startOfDay();
+        $endDate = isset($filters['tanggal_akhir'])
+            ? Carbon::parse($filters['tanggal_akhir'])->endOfDay()
+            : $monthEnd->copy()->endOfDay();
+        if (
+            $startDate->greaterThan($endDate)
+            || $startDate->format('Y-m') !== $monthStart->format('Y-m')
+            || $endDate->format('Y-m') !== $monthStart->format('Y-m')
+        ) {
+            abort(422, 'Rentang rincian transaksi harus berada dalam bulan yang dipilih.');
+        }
+        $weekRanges = $this->weekRanges((int) $monthEnd->day);
 
         $query = Transaksi::query()
             ->with(['budgetItem', 'sourceAccount', 'details'])
@@ -496,10 +542,10 @@ class LaporanRabController extends Controller
                     });
                 }
             )
-            ->when($filters['minggu'] ?? null, function ($query, $week) use ($startDate, $endDate, $weekRanges) {
+            ->when($filters['minggu'] ?? null, function ($query, $week) use ($startDate, $endDate, $monthStart, $weekRanges) {
                 $range = $weekRanges[$week - 1];
-                $weekStart = $startDate->copy()->setDay($range[0]);
-                $weekEndExclusive = $endDate->copy()->setDay($range[1])->addDay();
+                $weekStart = $monthStart->copy()->setDay($range[0])->max($startDate);
+                $weekEndExclusive = $monthStart->copy()->setDay($range[1])->addDay()->min($endDate->copy()->addDay());
                 $query->where('tgl_transaksi', '>=', $weekStart->toDateString())
                     ->where('tgl_transaksi', '<', $weekEndExclusive->toDateString());
             })
@@ -545,6 +591,159 @@ class LaporanRabController extends Controller
         ]);
     }
 
+    private function monthlyReports(array $period, string $liniUsaha): \Illuminate\Support\Collection
+    {
+        return collect($period['months'])->map(function (array $monthPeriod) use ($liniUsaha) {
+            return [
+                ...$monthPeriod,
+                'data' => $this->reportData(
+                    $monthPeriod['year'],
+                    $monthPeriod['month'],
+                    $liniUsaha,
+                    $monthPeriod['start'],
+                    $monthPeriod['end']
+                ),
+            ];
+        });
+    }
+
+    private function periodTotals(\Illuminate\Support\Collection $monthlyReports): array
+    {
+        $keys = [
+            'income_budget',
+            'income_actual',
+            'expense_budget',
+            'expense_actual',
+            'budget_balance',
+            'actual_balance',
+        ];
+        $totals = [];
+        foreach ($keys as $key) {
+            $totals[$key] = round($monthlyReports->sum(fn ($month) => $month['data']['lineSummary'][$key]), 2);
+        }
+
+        return $totals;
+    }
+
+    private function exportPeriodSummary(
+        array $period,
+        string $liniUsaha,
+        \Illuminate\Support\Collection $monthlyReports,
+        array $periodTotals
+    ): StreamedResponse {
+        $spreadsheet = new Spreadsheet;
+        $summary = $spreadsheet->getActiveSheet();
+        $summary->setTitle('Ringkasan Periode');
+        $lineLabel = $liniUsaha === 'ALL'
+            ? 'Semua Lini Usaha'
+            : MasterDeskripsi::BUSINESS_LINES[$liniUsaha];
+        $summary->mergeCells('A1:H1');
+        $summary->setCellValue('A1', 'LAPORAN RAB AKUMULATIF');
+        $summary->mergeCells('A2:H2');
+        $summary->setCellValue('A2', 'Periode: '.$period['period'].' | Lini usaha: '.$lineLabel);
+        $summary->fromArray([
+            ['Bulan', 'Tanggal Realisasi', 'RAB Penerimaan', 'Realisasi Penerimaan', 'RAB Pengeluaran', 'Realisasi Pengeluaran', 'Saldo Anggaran', 'Saldo Realisasi'],
+        ], null, 'A4');
+        $row = 5;
+        foreach ($monthlyReports as $monthReport) {
+            $monthSummary = $monthReport['data']['lineSummary'];
+            $summary->fromArray([[
+                $monthReport['label'],
+                $monthReport['start'].' – '.$monthReport['end'],
+                $monthSummary['income_budget'],
+                $monthSummary['income_actual'],
+                $monthSummary['expense_budget'],
+                $monthSummary['expense_actual'],
+                $monthSummary['budget_balance'],
+                $monthSummary['actual_balance'],
+            ]], null, 'A'.$row);
+            $row++;
+        }
+        $summary->fromArray([[
+            'TOTAL AKUMULASI PERIODE',
+            '',
+            $periodTotals['income_budget'],
+            $periodTotals['income_actual'],
+            $periodTotals['expense_budget'],
+            $periodTotals['expense_actual'],
+            $periodTotals['budget_balance'],
+            $periodTotals['actual_balance'],
+        ]], null, 'A'.$row);
+        $summary->getStyle('A1:H1')->getFont()->setBold(true)->setSize(16);
+        $summary->getStyle('A4:H4')->getFont()->setBold(true);
+        $summary->getStyle('A4:H4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
+        $summary->getStyle('A4:H'.$row)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $summary->getStyle('C5:H'.$row)->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);-');
+        $summary->getStyle('A'.$row.':H'.$row)->getFont()->setBold(true);
+        foreach (range('A', 'H') as $column) {
+            $summary->getColumnDimension($column)->setAutoSize(true);
+        }
+
+        foreach ($monthlyReports as $monthReport) {
+            $monthSheet = $spreadsheet->createSheet();
+            $monthSheet->setTitle(substr($monthReport['label'], 0, 31));
+            $monthSheet->mergeCells('A1:G1');
+            $monthSheet->setCellValue('A1', 'RINCIAN RAB - '.$monthReport['label']);
+            $monthSheet->mergeCells('A2:G2');
+            $monthSheet->setCellValue(
+                'A2',
+                'Realisasi: '.$monthReport['start'].' – '.$monthReport['end'].' | RAB menggunakan anggaran bulanan penuh.'
+            );
+            $monthSheet->fromArray([[
+                'COA / Pos Anggaran',
+                'Kategori',
+                'Lini Usaha',
+                'RAB Bulanan',
+                'Realisasi',
+                'Sisa Anggaran',
+                'Persentase Riil',
+            ]], null, 'A4');
+            $detailRow = 5;
+            foreach (['CASH_IN', 'CASH_OUT'] as $category) {
+                foreach ($monthReport['data']['items'][$category] as $item) {
+                    $monthSheet->fromArray([[
+                        trim($item['kode_akun'].' - '.$item['nama_deskripsi']),
+                        $category === 'CASH_IN' ? 'Penerimaan' : 'Pengeluaran',
+                        $item['lini_usaha_label'],
+                        $item['budget_total'],
+                        $item['realization_total'],
+                        $item['remaining_budget'],
+                        $item['realization_percentage'],
+                    ]], null, 'A'.$detailRow);
+                    $detailRow++;
+                }
+            }
+            $monthSheet->getStyle('A1:G1')->getFont()->setBold(true)->setSize(14);
+            $monthSheet->getStyle('A4:G4')->getFont()->setBold(true);
+            $monthSheet->getStyle('A4:G4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
+            if ($detailRow > 5) {
+                $monthSheet->getStyle('A4:G'.($detailRow - 1))->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+                $monthSheet->getStyle('D5:F'.($detailRow - 1))->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);-');
+                $monthSheet->getStyle('G5:G'.($detailRow - 1))->getNumberFormat()->setFormatCode('0.00"%"');
+            }
+            foreach (range('A', 'G') as $column) {
+                $monthSheet->getColumnDimension($column)->setAutoSize(true);
+            }
+            $monthSheet->freezePane('A5');
+        }
+
+        $start = $period['start'];
+        $end = $period['end'];
+        $lineSuffix = $liniUsaha === 'ALL' ? '' : '-'.strtolower($liniUsaha);
+        $filename = "laporan-rab-{$start}-sampai-{$end}{$lineSuffix}.xlsx";
+        $spreadsheet->setActiveSheetIndex(0);
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            try {
+                (new Xlsx($spreadsheet))->save('php://output');
+            } finally {
+                $spreadsheet->disconnectWorksheets();
+            }
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
     private function validatedPeriod(Request $request): array
     {
         $period = $request->validate([
@@ -585,7 +784,13 @@ class LaporanRabController extends Controller
             ->all();
     }
 
-    private function reportData(int $tahun, int $bulan, string $liniUsaha): array
+    private function reportData(
+        int $tahun,
+        int $bulan,
+        string $liniUsaha,
+        ?string $rangeStart = null,
+        ?string $rangeEnd = null
+    ): array
     {
         $budgets = Budget::query()
             ->where('tahun', (string) $tahun)
@@ -603,9 +808,13 @@ class LaporanRabController extends Controller
         $reportItems = ['CASH_IN' => [], 'CASH_OUT' => []];
         $actualByItem = [];
 
-        $startDate = now()->setDate($tahun, $bulan, 1)->startOfDay();
-        $endDate = $startDate->copy()->endOfMonth()->endOfDay();
-        $weekRanges = $this->weekRanges((int) $endDate->day);
+        $startDate = $rangeStart
+            ? Carbon::parse($rangeStart)->startOfDay()
+            : now()->setDate($tahun, $bulan, 1)->startOfDay();
+        $endDate = $rangeEnd
+            ? Carbon::parse($rangeEnd)->endOfDay()
+            : $startDate->copy()->endOfMonth()->endOfDay();
+        $weekRanges = $this->weekRanges((int) $startDate->daysInMonth);
         $transactions = Transaksi::query()
             ->with('details')
             ->where('tgl_transaksi', '>=', $startDate->toDateString())
@@ -742,7 +951,7 @@ class LaporanRabController extends Controller
                 'actual_balance' => round($totals['CASH_IN']['realization_total'] - $totals['CASH_OUT']['realization_total'], 2),
             ],
             'cashBankReconciliation' => $cashBankReconciliation,
-            'weekRanges' => $this->weekRanges((int) $endDate->day),
+            'weekRanges' => $weekRanges,
             'businessLines' => MasterDeskripsi::BUSINESS_LINES,
             'liniUsaha' => $liniUsaha,
         ];

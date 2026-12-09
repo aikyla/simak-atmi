@@ -164,6 +164,70 @@ class LaporanRabTest extends TestCase
             ->assertDontSee('Rp999');
     }
 
+    public function test_date_range_reports_monthly_totals_and_keeps_each_month_budget_whole(): void
+    {
+        foreach ([
+            [$this->incomeItem, 2, 1000],
+            [$this->incomeItem, 8, 2000],
+            [$this->expenseItem, 2, 300],
+            [$this->expenseItem, 8, 400],
+        ] as [$item, $month, $amount]) {
+            Budget::create([
+                'id_deskripsi' => $item->id_deskripsi,
+                'tahun' => '2026',
+                'bulan' => $month,
+                'minggu_1' => $amount,
+                'total_anggaran' => $amount,
+            ]);
+        }
+        $this->recordTransaction('2026-02-04', $this->incomeItem, 1000, 'Di luar rentang awal');
+        $this->recordTransaction('2026-02-05', $this->incomeItem, 100, 'Pendapatan awal');
+        $this->recordTransaction('2026-03-01', $this->expenseItem, 20, 'Biaya tengah periode');
+        $this->recordTransaction('2026-08-08', $this->expenseItem, 30, 'Biaya akhir');
+        $this->recordTransaction('2026-08-09', $this->expenseItem, 500, 'Di luar rentang akhir');
+
+        $this->get(route('laporan.rab', [
+            'periode_mode' => 'dates',
+            'tanggal_mulai' => '2026-02-05',
+            'tanggal_akhir' => '2026-08-08',
+        ]))
+            ->assertOk()
+            ->assertSee('5 Februari 2026 – 8 Agustus 2026')
+            ->assertSee('TOTAL AKUMULASI PERIODE')
+            ->assertViewHas('periodTotals', function (array $totals) {
+                return $totals['income_budget'] === 3000.0
+                    && $totals['income_actual'] === 100.0
+                    && $totals['expense_budget'] === 700.0
+                    && $totals['expense_actual'] === 50.0;
+            })
+            ->assertViewHas('monthlyReports', function ($reports) {
+                return $reports->count() === 7
+                    && $reports->first()['full_month'] === false
+                    && $reports->last()['full_month'] === false;
+            });
+
+        $response = $this->get(route('laporan.rab.export', [
+            'periode_mode' => 'dates',
+            'tanggal_mulai' => '2026-02-05',
+            'tanggal_akhir' => '2026-08-08',
+        ]));
+        $response->assertOk()->assertDownload('laporan-rab-2026-02-05-sampai-2026-08-08.xlsx');
+
+        $path = tempnam(sys_get_temp_dir(), 'laporan-rab-range-');
+        try {
+            file_put_contents($path, $response->streamedContent());
+            $spreadsheet = IOFactory::load($path);
+            $this->assertCount(8, $spreadsheet->getAllSheets());
+            $this->assertSame('Ringkasan Periode', $spreadsheet->getSheet(0)->getTitle());
+            $this->assertSame(3000, (int) $spreadsheet->getSheet(0)->getCell('C12')->getValue());
+        } finally {
+            if (isset($spreadsheet)) {
+                $spreadsheet->disconnectWorksheets();
+            }
+            unlink($path);
+        }
+    }
+
     public function test_zero_budget_shows_zero_realization_percentage_without_dividing_by_zero(): void
     {
         $this->recordTransaction('2026-09-03', $this->expenseItem, 500, 'Pembayaran tanpa pagu');

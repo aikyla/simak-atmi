@@ -98,13 +98,15 @@ class LabaRugiExport
             }
         }
 
+        $this->addMonthlySummarySheet($spreadsheet, $report);
+
         return response()->streamDownload(function () use ($spreadsheet) {
             try {
                 (new Xlsx($spreadsheet))->save('php://output');
             } finally {
                 $spreadsheet->disconnectWorksheets();
             }
-        }, 'laba-rugi-'.$report['year'].'-'.str_pad((string) $report['month'], 2, '0', STR_PAD_LEFT).'.xlsx', [
+        }, $this->filename($report), [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }
@@ -124,7 +126,7 @@ class LabaRugiExport
         $sheet->setCellValue('A2', 'Periode: '.$report['period']);
         $sheet->getStyle('A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->fromArray(
-            ['COA / Pos Anggaran', 'RAB Bulanan', 'Realisasi Periode', 'Sisa Anggaran', 'Persentase Riil'],
+            ['COA / Pos Anggaran', 'RAB Periode (Bulan Penuh)', 'Realisasi Periode', 'Sisa Anggaran', 'Persentase Riil'],
             null,
             'A3'
         );
@@ -198,14 +200,110 @@ class LabaRugiExport
             }
         }
 
+        $this->addMonthlySummarySheet($spreadsheet, $report);
+
         return response()->streamDownload(function () use ($spreadsheet) {
             try {
                 (new Xlsx($spreadsheet))->save('php://output');
             } finally {
                 $spreadsheet->disconnectWorksheets();
             }
-        }, 'laba-rugi-'.strtolower($businessLine).'-'.$report['year'].'-'.str_pad((string) $report['month'], 2, '0', STR_PAD_LEFT).'.xlsx', [
+        }, $this->filename($report, strtolower($businessLine)), [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
+    }
+
+    private function addMonthlySummarySheet(Spreadsheet $spreadsheet, array $report): void
+    {
+        $sheet = $spreadsheet->createSheet();
+        $sheet->setTitle('Ringkasan Bulanan');
+        $isBusinessLine = ($report['displayLine'] ?? 'ALL') !== 'ALL';
+        $headers = $isBusinessLine
+            ? ['Bulan', 'Tanggal Aktual', 'RAB Pendapatan', 'Realisasi Pendapatan', 'RAB Pengeluaran', 'Realisasi Pengeluaran', 'Laba / Rugi']
+            : ['Bulan', 'Tanggal Aktual', 'Pendapatan', 'Harga Pokok', 'Beban Operasional', 'Pendapatan Nonoperasional', 'Beban Nonoperasional', 'Pajak', 'Laba / Rugi Bersih'];
+        $lastColumn = $isBusinessLine ? 'G' : 'I';
+        $sheet->mergeCells("A1:{$lastColumn}1");
+        $sheet->setCellValue('A1', 'RINGKASAN BULANAN - '.$report['period']);
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+        $sheet->fromArray([$headers], null, 'A3');
+        $row = 4;
+
+        foreach ($report['monthlySummary'] as $monthSummary) {
+            if ($isBusinessLine) {
+                $sheet->fromArray([[
+                    $monthSummary['label'],
+                    $monthSummary['dates'],
+                    $monthSummary['income_budget'],
+                    $monthSummary['income_actual'],
+                    $monthSummary['expense_budget'],
+                    $monthSummary['expense_actual'],
+                    $monthSummary['profit_loss_actual'],
+                ]], null, 'A'.$row);
+            } else {
+                $totals = $monthSummary['totals'];
+                $sheet->fromArray([[
+                    $monthSummary['label'],
+                    $monthSummary['dates'],
+                    $totals['revenue'],
+                    $totals['cost_of_sales'],
+                    $totals['operating_expenses'],
+                    $totals['other_income'],
+                    $totals['other_expenses'],
+                    $totals['tax'],
+                    $totals['net_income'],
+                ]], null, 'A'.$row);
+            }
+            $row++;
+        }
+
+        if ($isBusinessLine) {
+            $totals = $report['businessLineReport']['totals'];
+            $sheet->fromArray([[
+                'TOTAL AKUMULASI PERIODE',
+                '',
+                $totals['income_budget'],
+                $totals['income_actual'],
+                $totals['expense_budget'],
+                $totals['expense_actual'],
+                $totals['profit_loss_actual'],
+            ]], null, 'A'.$row);
+            $amountRange = 'C4:G'.$row;
+        } else {
+            $totals = $report['totals'];
+            $sheet->fromArray([[
+                'TOTAL AKUMULASI PERIODE',
+                '',
+                $totals['revenue'],
+                $totals['cost_of_sales'],
+                $totals['operating_expenses'],
+                $totals['other_income'],
+                $totals['other_expenses'],
+                $totals['tax'],
+                $totals['net_income'],
+            ]], null, 'A'.$row);
+            $amountRange = 'C4:I'.$row;
+        }
+
+        $sheet->getStyle("A3:{$lastColumn}3")->getFont()->setBold(true);
+        $sheet->getStyle("A3:{$lastColumn}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
+        $sheet->getStyle("A3:{$lastColumn}{$row}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle($amountRange)->getNumberFormat()->setFormatCode(self::ACCOUNTING_FORMAT);
+        $sheet->getStyle("A{$row}:{$lastColumn}{$row}")->getFont()->setBold(true);
+        foreach (range('A', $lastColumn) as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+        $spreadsheet->setActiveSheetIndex(0);
+    }
+
+    private function filename(array $report, string $line = ''): string
+    {
+        $start = $report['tanggalMulai'];
+        $end = $report['tanggalAkhir'];
+        $period = substr($start, 0, 7) === substr($end, 0, 7)
+            ? str_replace('-', '-', substr($end, 0, 7))
+            : $start.'-sampai-'.$end;
+        $lineSuffix = $line === '' ? '' : '-'.$line;
+
+        return "laba-rugi{$lineSuffix}-{$period}.xlsx";
     }
 }

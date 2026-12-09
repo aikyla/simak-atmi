@@ -6,11 +6,11 @@ use App\Exports\LabaRugiExport;
 use App\Models\Budget;
 use App\Models\ChartOfAccount;
 use App\Models\MasterDeskripsi;
+use App\Support\FinancialReportPeriod;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class LabaRugiController extends Controller
 {
@@ -47,30 +47,16 @@ class LabaRugiController extends Controller
 
     private function report(Request $request): array
     {
+        $period = FinancialReportPeriod::resolve($request);
         $filters = $request->validate([
-            'bulan' => ['sometimes', 'integer', 'between:1,12'],
-            'tahun' => ['sometimes', 'integer', 'between:1900,2100'],
-            'tanggal_mulai' => ['sometimes', 'required_with:tanggal_akhir', 'date_format:Y-m-d'],
-            'tanggal_akhir' => ['sometimes', 'required_with:tanggal_mulai', 'date_format:Y-m-d', 'after_or_equal:tanggal_mulai'],
             'lini' => ['sometimes', 'in:ALL,TRAINING,EDUKASI,PRODUKSI,ARS'],
         ]);
 
-        $month = (int) ($filters['bulan'] ?? date('m'));
-        $year = (int) ($filters['tahun'] ?? date('Y'));
+        $month = $period['month'];
+        $year = $period['year'];
         $businessLine = $filters['lini'] ?? 'ALL';
-        $monthStart = Carbon::create($year, $month, 1)->startOfMonth();
-        $monthEnd = $monthStart->copy()->endOfMonth();
-        $startDate = $filters['tanggal_mulai'] ?? $monthStart->toDateString();
-        $endDate = $filters['tanggal_akhir'] ?? $monthEnd->toDateString();
-
-        if (
-            Carbon::parse($startDate)->format('Y-m') !== $monthStart->format('Y-m')
-            || Carbon::parse($endDate)->format('Y-m') !== $monthStart->format('Y-m')
-        ) {
-            throw ValidationException::withMessages([
-                'tanggal_mulai' => 'Rentang tanggal harus berada di bulan dan tahun yang dipilih.',
-            ]);
-        }
+        $startDate = $period['start'];
+        $endDate = $period['end'];
 
         $accountAmounts = DB::table('detail_transaksi')
             ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
@@ -212,12 +198,12 @@ class LabaRugiController extends Controller
             ->sortDesc()
             ->values();
 
-        $period = Carbon::parse($startDate)->format('j')
-            .'–'.Carbon::parse($endDate)->format('j')
-            .' '.self::MONTHS[$month].' '.$year;
         $businessLineReport = $businessLine !== 'ALL'
-            ? $this->businessLineReport($businessLine, $year, $month, $startDate, $endDate)
+            ? $this->businessLineReport($businessLine, $period['months'], $startDate, $endDate)
             : null;
+        $monthlySummary = $businessLine === 'ALL'
+            ? $this->monthlyIncomeStatementSummary($accounts, $period['months'])
+            : $businessLineReport['monthlySummary'];
 
         return [
             'month' => $month,
@@ -230,13 +216,17 @@ class LabaRugiController extends Controller
             'allRows' => $rows,
             'tanggalMulai' => $startDate,
             'tanggalAkhir' => $endDate,
-            'period' => $period,
+            'period' => $period['period'],
+            'periodMode' => $period['mode'],
+            'bulanMulai' => substr($period['months'][0]['start'], 0, 7),
+            'bulanAkhir' => substr($period['months'][count($period['months']) - 1]['end'], 0, 7),
+            'monthlySummary' => $monthlySummary,
             'businessLines' => MasterDeskripsi::BUSINESS_LINES,
             'businessLineReport' => $businessLineReport,
         ];
     }
 
-    private function businessLineReport(string $businessLine, int $year, int $month, string $startDate, string $endDate): array
+    private function businessLineReport(string $businessLine, array $months, string $startDate, string $endDate): array
     {
         $items = MasterDeskripsi::query()
             ->with('coa:id_coa,kode_akun,nama_akun')
@@ -246,12 +236,23 @@ class LabaRugiController extends Controller
             ->orderBy('nama_deskripsi')
             ->get();
         $itemIds = $items->pluck('id_deskripsi');
-        $budgets = Budget::query()
-            ->where('tahun', (string) $year)
-            ->where('bulan', $month)
+        $budgetQuery = Budget::query()
             ->whereIn('id_deskripsi', $itemIds)
-            ->get()
-            ->keyBy('id_deskripsi');
+            ->where(function ($query) use ($months) {
+                foreach ($months as $monthPeriod) {
+                    $query->orWhere(function ($monthQuery) use ($monthPeriod) {
+                        $monthQuery->where('tahun', (string) $monthPeriod['year'])
+                            ->where('bulan', $monthPeriod['month']);
+                    });
+                }
+            });
+        $budgetRecords = $budgetQuery->get();
+        $budgets = $budgetRecords->groupBy('id_deskripsi');
+        $budgetsByMonth = [];
+        foreach ($budgetRecords as $budgetRecord) {
+            $monthKey = $budgetRecord->tahun.'-'.str_pad((string) $budgetRecord->bulan, 2, '0', STR_PAD_LEFT);
+            $budgetsByMonth[$monthKey][$budgetRecord->id_deskripsi] = $budgetRecord;
+        }
         $itemsById = $items->keyBy('id_deskripsi');
         $uniqueCoaMappings = MasterDeskripsi::uniqueCoaMappings();
         $transactions = DB::table('transaksi')
@@ -265,6 +266,7 @@ class LabaRugiController extends Controller
             })
             ->whereBetween('transaksi.tgl_transaksi', [$startDate, $endDate])
             ->get([
+                'transaksi.tgl_transaksi',
                 'transaksi.id_deskripsi',
                 'source_detail.debit as source_debit',
                 'counterpart_detail.id_coa as counterpart_coa_id',
@@ -272,6 +274,7 @@ class LabaRugiController extends Controller
                 'counterpart_detail.kredit as counterpart_credit',
             ]);
         $actualByItem = [];
+        $actualByItemByMonth = [];
 
         foreach ($transactions as $transaction) {
             $category = (float) $transaction->source_debit > 0 ? 'CASH_IN' : 'CASH_OUT';
@@ -293,8 +296,18 @@ class LabaRugiController extends Controller
                 ? (float) $transaction->counterpart_credit
                 : (float) $transaction->counterpart_debit;
             $actualByItem[$item->id_deskripsi] = ($actualByItem[$item->id_deskripsi] ?? 0) + $amount;
+            $monthKey = Carbon::parse($transaction->tgl_transaksi)->format('Y-m');
+            $actualByItemByMonth[$monthKey][$item->id_deskripsi] =
+                ($actualByItemByMonth[$monthKey][$item->id_deskripsi] ?? 0) + $amount;
         }
 
+        $budgetAmountFor = static fn (?Budget $budget): float => round(
+            (float) ($budget?->minggu_1 ?? 0)
+            + (float) ($budget?->minggu_2 ?? 0)
+            + (float) ($budget?->minggu_3 ?? 0)
+            + (float) ($budget?->minggu_4 ?? 0),
+            2
+        );
         $incomeTotals = ['budget' => 0.0, 'actual' => 0.0];
         $incomeItems = [];
         $expenseTotals = [];
@@ -306,14 +319,8 @@ class LabaRugiController extends Controller
         }
 
         foreach ($items as $item) {
-            $budget = $budgets->get($item->id_deskripsi);
-            $budgetAmount = round(
-                (float) ($budget?->minggu_1 ?? 0)
-                + (float) ($budget?->minggu_2 ?? 0)
-                + (float) ($budget?->minggu_3 ?? 0)
-                + (float) ($budget?->minggu_4 ?? 0),
-                2
-            );
+            $budgetAmount = round($budgets->get($item->id_deskripsi, collect())
+                ->sum(fn (Budget $budget) => $budgetAmountFor($budget)), 2);
             $isIncome = $item->kategori === 'CASH_IN';
             $actualAmount = round((float) ($actualByItem[$item->id_deskripsi] ?? 0), 2);
             $sectionCode = $isIncome
@@ -384,8 +391,41 @@ class LabaRugiController extends Controller
         );
         $rows[] = $this->lineSubtotal('PROFIT / LOSS', $profitLossBudget, $profitLossActual, 'final');
 
+        $monthlySummary = [];
+        foreach ($months as $monthPeriod) {
+            $monthKey = $monthPeriod['year'].'-'.str_pad((string) $monthPeriod['month'], 2, '0', STR_PAD_LEFT);
+            $monthIncomeBudget = 0.0;
+            $monthIncomeActual = 0.0;
+            $monthExpenseBudget = 0.0;
+            $monthExpenseActual = 0.0;
+            foreach ($items as $item) {
+                $budget = $budgetAmountFor($budgetsByMonth[$monthKey][$item->id_deskripsi] ?? null);
+                $actual = (float) ($actualByItemByMonth[$monthKey][$item->id_deskripsi] ?? 0);
+                if ($item->kategori === 'CASH_IN') {
+                    $monthIncomeBudget += $budget;
+                    $monthIncomeActual += $actual;
+                } else {
+                    $monthExpenseBudget += $budget;
+                    $monthExpenseActual += $actual;
+                }
+            }
+            $startDay = Carbon::parse($monthPeriod['start'])->format('j');
+            $endDay = Carbon::parse($monthPeriod['end'])->format('j');
+            $monthlySummary[] = [
+                'label' => $monthPeriod['label'],
+                'dates' => $startDay === $endDay ? $startDay : $startDay.'–'.$endDay,
+                'income_budget' => round($monthIncomeBudget, 2),
+                'income_actual' => round($monthIncomeActual, 2),
+                'expense_budget' => round($monthExpenseBudget, 2),
+                'expense_actual' => round($monthExpenseActual, 2),
+                'profit_loss_budget' => round($monthIncomeBudget - $monthExpenseBudget, 2),
+                'profit_loss_actual' => round($monthIncomeActual - $monthExpenseActual, 2),
+            ];
+        }
+
         return [
             'rows' => $rows,
+            'monthlySummary' => $monthlySummary,
             'totals' => [
                 'income_budget' => $incomeTotals['budget'],
                 'income_actual' => $incomeTotals['actual'],
@@ -395,6 +435,83 @@ class LabaRugiController extends Controller
                 'profit_loss_actual' => $profitLossActual,
             ],
         ];
+    }
+
+    private function monthlyIncomeStatementSummary(Collection $accounts, array $months): array
+    {
+        $dailyAmounts = DB::table('detail_transaksi')
+            ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
+            ->whereBetween('transaksi.tgl_transaksi', [$months[0]['start'], $months[count($months) - 1]['end']])
+            ->select(
+                'transaksi.tgl_transaksi',
+                'detail_transaksi.id_coa',
+                DB::raw('SUM(detail_transaksi.debit) as total_debit'),
+                DB::raw('SUM(detail_transaksi.kredit) as total_kredit')
+            )
+            ->groupBy('transaksi.tgl_transaksi', 'detail_transaksi.id_coa')
+            ->get();
+        $amountsByMonth = [];
+        foreach ($dailyAmounts as $dailyAmount) {
+            $monthKey = substr((string) $dailyAmount->tgl_transaksi, 0, 7);
+            $accountId = $dailyAmount->id_coa;
+            $amountsByMonth[$monthKey][$accountId]['total_debit'] =
+                ($amountsByMonth[$monthKey][$accountId]['total_debit'] ?? 0) + (float) $dailyAmount->total_debit;
+            $amountsByMonth[$monthKey][$accountId]['total_kredit'] =
+                ($amountsByMonth[$monthKey][$accountId]['total_kredit'] ?? 0) + (float) $dailyAmount->total_kredit;
+        }
+
+        $summary = [];
+
+        foreach ($months as $monthPeriod) {
+            $totals = [
+                'revenue' => 0.0,
+                'cost_of_sales' => 0.0,
+                'operating_expenses' => 0.0,
+                'other_income' => 0.0,
+                'other_expenses' => 0.0,
+                'tax' => 0.0,
+            ];
+            $leafAccounts = $accounts->reject(fn (ChartOfAccount $account) => $this->hasChildren($account, $accounts));
+
+            foreach ($leafAccounts as $account) {
+                $monthKey = $monthPeriod['year'].'-'.str_pad((string) $monthPeriod['month'], 2, '0', STR_PAD_LEFT);
+                $amount = $amountsByMonth[$monthKey][$account->id_coa] ?? [];
+                $debit = (float) ($amount['total_debit'] ?? 0);
+                $credit = (float) ($amount['total_kredit'] ?? 0);
+                $prefix = $account->kode_akun[0];
+
+                if ($this->isTaxAccount($account->kode_akun)) {
+                    $totals['tax'] += $debit - $credit;
+                } elseif ($prefix === '4') {
+                    $totals['revenue'] += $credit - $debit;
+                } elseif ($prefix === '5') {
+                    $totals['cost_of_sales'] += $debit - $credit;
+                } elseif ($prefix === '6') {
+                    $totals['operating_expenses'] += $debit - $credit;
+                } elseif ($prefix === '7') {
+                    $totals['other_income'] += $credit - $debit;
+                } elseif ($prefix === '8') {
+                    $totals['other_expenses'] += $debit - $credit;
+                }
+            }
+
+            foreach ($totals as $key => $amount) {
+                $totals[$key] = round($amount, 2);
+            }
+            $totals['gross_profit'] = round($totals['revenue'] - $totals['cost_of_sales'], 2);
+            $totals['operating_income'] = round($totals['gross_profit'] - $totals['operating_expenses'], 2);
+            $totals['net_other'] = round($totals['other_income'] - $totals['other_expenses'], 2);
+            $totals['net_income'] = round($totals['operating_income'] + $totals['net_other'] - $totals['tax'], 2);
+            $startDay = Carbon::parse($monthPeriod['start'])->format('j');
+            $endDay = Carbon::parse($monthPeriod['end'])->format('j');
+            $summary[] = [
+                'label' => $monthPeriod['label'],
+                'dates' => $startDay === $endDay ? $startDay : $startDay.'–'.$endDay,
+                'totals' => $totals,
+            ];
+        }
+
+        return $summary;
     }
 
     private function lineSubtotal(
