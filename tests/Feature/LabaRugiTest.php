@@ -333,6 +333,32 @@ class LabaRugiTest extends TestCase
         }
     }
 
+    public function test_training_cash_in_credit_to_expense_coa_reduces_line_expense_realization(): void
+    {
+        $trainingExpense = $this->createAccount('5.130.570', 'Biaya Pengadaan Training');
+        DB::table('master_deskripsi')->insert([
+            'id_coa' => $trainingExpense->id_coa,
+            'nama_deskripsi' => 'Biaya Pengadaan Training',
+            'kategori' => 'CASH_OUT',
+            'lini_usaha' => 'TRAINING',
+            'urutan' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $cash = $this->createAccount('1.110.101', 'Kas Training');
+        $this->addBalancedDetail('2026-12-09', $cash, $trainingExpense, 2500000, true, null);
+
+        $this->get(route('laporan.laba-rugi', [
+            'bulan' => 12,
+            'tahun' => 2026,
+            'lini' => 'TRAINING',
+        ]))
+            ->assertOk()
+            ->assertSee('(Rp2.500.000)')
+            ->assertViewHas('businessLineReport', fn (array $report) => $report['totals']['expense_actual'] === -2500000.0
+                && $report['totals']['profit_loss_actual'] === 2500000.0);
+    }
+
     public function test_training_line_includes_unlinked_transactions_for_the_mapped_training_coa(): void
     {
         $revenueParent = $this->createAccount('4.130.500', 'PENDAPATAN TRAINING');

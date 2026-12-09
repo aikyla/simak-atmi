@@ -254,7 +254,11 @@ class LabaRugiController extends Controller
             $budgetsByMonth[$monthKey][$budgetRecord->id_deskripsi] = $budgetRecord;
         }
         $itemsById = $items->keyBy('id_deskripsi');
-        $uniqueCoaMappings = MasterDeskripsi::uniqueCoaMappings();
+        $uniqueCoaMappingsByAccount = $items
+            ->filter(fn (MasterDeskripsi $item) => $item->id_coa !== null)
+            ->groupBy('id_coa')
+            ->filter(fn (Collection $mappings) => $mappings->count() === 1)
+            ->map(fn (Collection $mappings) => $mappings->first());
         $transactions = DB::table('transaksi')
             ->join('detail_transaksi as source_detail', function ($join) {
                 $join->on('source_detail.id_transaksi', '=', 'transaksi.id_transaksi')
@@ -268,7 +272,6 @@ class LabaRugiController extends Controller
             ->get([
                 'transaksi.tgl_transaksi',
                 'transaksi.id_deskripsi',
-                'source_detail.debit as source_debit',
                 'counterpart_detail.id_coa as counterpart_coa_id',
                 'counterpart_detail.debit as counterpart_debit',
                 'counterpart_detail.kredit as counterpart_credit',
@@ -277,24 +280,19 @@ class LabaRugiController extends Controller
         $actualByItemByMonth = [];
 
         foreach ($transactions as $transaction) {
-            $category = (float) $transaction->source_debit > 0 ? 'CASH_IN' : 'CASH_OUT';
-            $item = $transaction->id_deskripsi
-                ? $itemsById->get($transaction->id_deskripsi)
-                : null;
-            if ($item && $item->kategori !== $category) {
-                continue;
-            }
-            if (! $item) {
-                $mapping = $uniqueCoaMappings[$category.':'.$transaction->counterpart_coa_id] ?? null;
+            if ($transaction->id_deskripsi !== null) {
+                $item = $itemsById->get($transaction->id_deskripsi);
+            } else {
+                $mapping = $uniqueCoaMappingsByAccount->get($transaction->counterpart_coa_id);
                 $item = $mapping ? $itemsById->get($mapping->id_deskripsi) : null;
             }
             if (! $item) {
                 continue;
             }
 
-            $amount = $category === 'CASH_IN'
-                ? (float) $transaction->counterpart_credit
-                : (float) $transaction->counterpart_debit;
+            $amount = $item->kategori === 'CASH_IN'
+                ? (float) $transaction->counterpart_credit - (float) $transaction->counterpart_debit
+                : (float) $transaction->counterpart_debit - (float) $transaction->counterpart_credit;
             $actualByItem[$item->id_deskripsi] = ($actualByItem[$item->id_deskripsi] ?? 0) + $amount;
             $monthKey = Carbon::parse($transaction->tgl_transaksi)->format('Y-m');
             $actualByItemByMonth[$monthKey][$item->id_deskripsi] =
