@@ -64,6 +64,7 @@ class LaporanRabTest extends TestCase
             $table->string('nama_deskripsi');
             $table->enum('kategori', ['CASH_IN', 'CASH_OUT']);
             $table->enum('lini_usaha', ['TRAINING', 'EDUKASI', 'PRODUKSI', 'ARS'])->default('EDUKASI');
+            $table->string('allocation_section', 20)->nullable();
             $table->integer('urutan')->default(0);
             $table->timestamps();
         });
@@ -324,6 +325,7 @@ class LaporanRabTest extends TestCase
             'nama_deskripsi' => 'Biaya Operasional ARS',
             'kategori' => 'CASH_OUT',
             'lini_usaha' => 'ARS',
+            'allocation_section' => 'OVERHEAD',
             'urutan' => 4,
         ]);
         $investmentItem = MasterDeskripsi::create([
@@ -362,10 +364,41 @@ class LaporanRabTest extends TestCase
             ->assertSee('Operasional')
             ->assertSee('Investasi')
             ->assertViewHas('allocationSummary', function (array $summary) {
-                return $summary['OPERASIONAL']['budget_percentage'] === 60.0
-                    && $summary['OPERASIONAL']['realization_percentage'] === 60.0
+                return $summary['OVERHEAD']['budget_percentage'] === 60.0
+                    && $summary['OVERHEAD']['realization_percentage'] === 60.0
                     && $summary['INVESTASI']['budget_percentage'] === 40.0
                     && $summary['INVESTASI']['realization_percentage'] === 40.0;
+            });
+    }
+
+    public function test_cash_in_to_an_expense_mapping_reduces_rab_expense_realization(): void
+    {
+        $this->recordTransaction('2026-09-10', $this->expenseItem, 1000, 'Pembayaran biaya');
+        $transaction = Transaksi::create([
+            'tgl_transaksi' => '2026-09-11',
+            'sumber_dana' => 'kas',
+            'id_sumber_coa' => $this->cashAccount->id_coa,
+            'id_deskripsi' => $this->expenseItem->id_deskripsi,
+            'deskripsi' => 'Pengembalian biaya',
+            'created_by' => $this->user->id_user,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $this->cashAccount->id_coa,
+            'debit' => 200,
+            'kredit' => 0,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $this->expenseAccount->id_coa,
+            'debit' => 0,
+            'kredit' => 200,
+        ]);
+
+        $this->get(route('laporan.rab', ['tahun' => 2026, 'bulan' => 9, 'lini' => 'EDUKASI']))
+            ->assertOk()
+            ->assertViewHas('totals', function (array $totals) {
+                return $totals['CASH_OUT']['realization_total'] === 800.0;
             });
     }
 

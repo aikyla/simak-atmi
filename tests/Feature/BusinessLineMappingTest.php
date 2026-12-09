@@ -47,6 +47,7 @@ class BusinessLineMappingTest extends TestCase
             $table->string('nama_deskripsi');
             $table->string('kategori');
             $table->string('lini_usaha')->default('EDUKASI');
+            $table->string('allocation_section', 20)->nullable();
             $table->integer('urutan')->default(0);
             $table->timestamps();
         });
@@ -110,6 +111,50 @@ class BusinessLineMappingTest extends TestCase
             'lini_usaha' => 'TRAINING',
         ]);
         $this->assertDatabaseHas('activity_logs', ['tipe_aktivitas' => 'create']);
+    }
+
+    public function test_expense_mapping_can_be_assigned_to_a_custom_allocation_section(): void
+    {
+        $parent = ChartOfAccount::create([
+            'kode_akun' => '5.130.000',
+            'nama_akun' => 'Biaya',
+            'id_ortu' => null,
+            'tipe_akun' => 'EXPENSE',
+            'normal_balance' => 'DEBIT',
+        ]);
+        $expenseAccount = ChartOfAccount::create([
+            'kode_akun' => '5.130.570',
+            'nama_akun' => 'Biaya Pengadaan Training',
+            'id_ortu' => $parent->id_coa,
+            'tipe_akun' => 'EXPENSE',
+            'normal_balance' => 'DEBIT',
+        ]);
+
+        $this->post(route('business-lines.store'), [
+            'nama_deskripsi' => 'Biaya Pengadaan Training',
+            'id_coa' => $expenseAccount->id_coa,
+            'kategori' => 'CASH_OUT',
+            'lini_usaha' => 'TRAINING',
+            'allocation_section' => 'OVERHEAD',
+        ])->assertRedirect(route('business-lines.index'));
+
+        $mapping = MasterDeskripsi::query()->where('id_coa', $expenseAccount->id_coa)->firstOrFail();
+        $this->assertSame('OVERHEAD', $mapping->allocation_section);
+
+        $this->put(route('business-lines.update', $mapping->id_deskripsi), [
+            'nama_deskripsi' => $mapping->nama_deskripsi,
+            'id_coa' => $expenseAccount->id_coa,
+            'kategori' => 'CASH_OUT',
+            'lini_usaha' => 'TRAINING',
+            'allocation_section' => 'INVESTASI',
+            'lini' => 'ALL',
+            'filter_kategori' => 'ALL',
+        ])->assertRedirect(route('business-lines.index', ['lini' => 'ALL', 'kategori' => 'ALL']));
+
+        $this->assertDatabaseHas('master_deskripsi', [
+            'id_deskripsi' => $mapping->id_deskripsi,
+            'allocation_section' => 'INVESTASI',
+        ]);
     }
 
     public function test_line_mapping_page_is_limited_to_finance_and_admin_roles(): void

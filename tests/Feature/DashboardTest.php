@@ -66,6 +66,7 @@ class DashboardTest extends TestCase
             $table->string('nama_deskripsi');
             $table->enum('kategori', ['CASH_IN', 'CASH_OUT']);
             $table->enum('lini_usaha', ['TRAINING', 'EDUKASI', 'PRODUKSI', 'ARS'])->default('EDUKASI');
+            $table->string('allocation_section', 20)->nullable();
             $table->integer('urutan')->default(0);
             $table->timestamps();
         });
@@ -166,6 +167,7 @@ class DashboardTest extends TestCase
                     && in_array('Anggaran Laba Rugi: Investasi masih di bawah batas minimal 15%.', $alerts, true)
                     && in_array('Realisasi Laba Rugi: Operasional melebihi batas maksimal 60%.', $alerts, true);
             })
+            ->assertViewHas('allocationStatuses', fn (array $statuses) => $statuses['OPERASIONAL']['status'] === 'warning')
             ->assertViewHas('allocationSummary', function (array $summary) {
                 return $summary['OPERASIONAL']['budget_percentage'] === 100.0;
             })
@@ -180,6 +182,61 @@ class DashboardTest extends TestCase
             ->assertSee('Total Pendapatan Laba Rugi (September)')
             ->assertSee('Pendapatan bank')
             ->assertSee('Rp3.000');
+        $this->assertSame(4, substr_count($response->getContent(), 'class="floating-card metric-card'));
+    }
+
+    public function test_dashboard_marks_expense_allocation_percentages_unavailable_when_net_expense_is_not_positive(): void
+    {
+        $expense = Transaksi::create([
+            'tgl_transaksi' => '2026-09-10',
+            'sumber_dana' => 'kas',
+            'id_sumber_coa' => $this->cashAccount->id_coa,
+            'id_deskripsi' => $this->expenseItem->id_deskripsi,
+            'deskripsi' => 'Pembayaran biaya',
+            'created_by' => $this->user->id_user,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $expense->id_transaksi,
+            'id_coa' => $this->cashAccount->id_coa,
+            'debit' => 0,
+            'kredit' => 100,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $expense->id_transaksi,
+            'id_coa' => $this->expenseAccount->id_coa,
+            'debit' => 100,
+            'kredit' => 0,
+        ]);
+        $refund = Transaksi::create([
+            'tgl_transaksi' => '2026-09-11',
+            'sumber_dana' => 'kas',
+            'id_sumber_coa' => $this->cashAccount->id_coa,
+            'id_deskripsi' => $this->expenseItem->id_deskripsi,
+            'deskripsi' => 'Pengembalian biaya',
+            'created_by' => $this->user->id_user,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $refund->id_transaksi,
+            'id_coa' => $this->cashAccount->id_coa,
+            'debit' => 150,
+            'kredit' => 0,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $refund->id_transaksi,
+            'id_coa' => $this->expenseAccount->id_coa,
+            'debit' => 0,
+            'kredit' => 150,
+        ]);
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertViewHas('allocationHasActual', true)
+            ->assertViewHas('allocationActualPercentageAvailable', false)
+            ->assertViewHas('allocationSummary', function (array $summary) {
+                return $summary['OPERASIONAL']['actual'] === -50.0
+                    && $summary['OPERASIONAL']['actual_percentage'] === null;
+            })
+            ->assertSee('Total realisasi bersih nol/negatif; proporsi tidak dapat dihitung.');
     }
 
     public function test_latest_transactions_are_empty_when_current_month_has_no_transactions(): void
@@ -209,6 +266,7 @@ class DashboardTest extends TestCase
             'minggu_3' => 100,
             'minggu_4' => 100,
         ]);
+        $this->expenseItem->update(['allocation_section' => 'OVERHEAD']);
         $transaction = Transaksi::create([
             'tgl_transaksi' => '2026-09-12',
             'sumber_dana' => 'kas',
@@ -229,14 +287,35 @@ class DashboardTest extends TestCase
             'debit' => 250,
             'kredit' => 0,
         ]);
+        $refund = Transaksi::create([
+            'tgl_transaksi' => '2026-09-12',
+            'sumber_dana' => 'kas',
+            'id_sumber_coa' => $this->cashAccount->id_coa,
+            'id_deskripsi' => $this->expenseItem->id_deskripsi,
+            'deskripsi' => 'Pengembalian biaya',
+            'created_by' => $this->user->id_user,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $refund->id_transaksi,
+            'id_coa' => $this->cashAccount->id_coa,
+            'debit' => 50,
+            'kredit' => 0,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $refund->id_transaksi,
+            'id_coa' => $this->expenseAccount->id_coa,
+            'debit' => 0,
+            'kredit' => 50,
+        ]);
 
         $this->get(route('dashboard'))
             ->assertOk()
-            ->assertViewHas('chartExpenses', [0.0, 250.0, 0.0, 0.0])
-            ->assertViewHas('chartProfitLoss', [0.0, -250.0, 0.0, 0.0])
-            ->assertViewHas('budgetRealizedExpense', 250.0)
+            ->assertViewHas('chartExpenses', [0.0, 200.0, 0.0, 0.0])
+            ->assertViewHas('chartProfitLoss', [0.0, -200.0, 0.0, 0.0])
+            ->assertViewHas('budgetRealizedExpense', 200.0)
             ->assertViewHas('allocationSummary', function (array $summary) {
-                return $summary['OPERASIONAL']['actual'] === 250.0;
+                return $summary['OVERHEAD']['budget'] === 400.0
+                    && $summary['OVERHEAD']['actual'] === 200.0;
             });
     }
 

@@ -69,6 +69,7 @@ class TransaksiTest extends TestCase
             $table->string('nama_deskripsi');
             $table->enum('kategori', ['CASH_IN', 'CASH_OUT']);
             $table->enum('lini_usaha', ['TRAINING', 'EDUKASI', 'PRODUKSI', 'ARS'])->default('EDUKASI');
+            $table->string('allocation_section', 20)->nullable();
             $table->integer('urutan')->default(0);
             $table->timestamps();
         });

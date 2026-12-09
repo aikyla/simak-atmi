@@ -254,11 +254,7 @@ class LabaRugiController extends Controller
             $budgetsByMonth[$monthKey][$budgetRecord->id_deskripsi] = $budgetRecord;
         }
         $itemsById = $items->keyBy('id_deskripsi');
-        $uniqueCoaMappingsByAccount = $items
-            ->filter(fn (MasterDeskripsi $item) => $item->id_coa !== null)
-            ->groupBy('id_coa')
-            ->filter(fn (Collection $mappings) => $mappings->count() === 1)
-            ->map(fn (Collection $mappings) => $mappings->first());
+        $uniqueCoaMappingsByAccount = MasterDeskripsi::uniqueCoaMappingsByAccount();
         $transactions = DB::table('transaksi')
             ->join('detail_transaksi as source_detail', function ($join) {
                 $join->on('source_detail.id_transaksi', '=', 'transaksi.id_transaksi')
@@ -283,7 +279,7 @@ class LabaRugiController extends Controller
             if ($transaction->id_deskripsi !== null) {
                 $item = $itemsById->get($transaction->id_deskripsi);
             } else {
-                $mapping = $uniqueCoaMappingsByAccount->get($transaction->counterpart_coa_id);
+                $mapping = $uniqueCoaMappingsByAccount[$transaction->counterpart_coa_id] ?? null;
                 $item = $mapping ? $itemsById->get($mapping->id_deskripsi) : null;
             }
             if (! $item) {
@@ -323,7 +319,11 @@ class LabaRugiController extends Controller
             $actualAmount = round((float) ($actualByItem[$item->id_deskripsi] ?? 0), 2);
             $sectionCode = $isIncome
                 ? null
-                : MasterDeskripsi::allocationSection($item->coa?->kode_akun, $businessLine);
+                : MasterDeskripsi::allocationSection(
+                    $item->coa?->kode_akun,
+                    $businessLine,
+                    $item->allocation_section
+                );
             $row = [
                 'label' => $item->nama_deskripsi,
                 'kode_akun' => $item->coa?->kode_akun ?? '-',

@@ -32,11 +32,20 @@ class MasterDeskripsi extends Model
         'nama_deskripsi',
         'kategori',
         'lini_usaha',
+        'allocation_section',
         'urutan',
     ];
 
-    public static function allocationSection(?string $accountCode, string $businessLine): string
+    public static function allocationSection(
+        ?string $accountCode,
+        string $businessLine,
+        ?string $allocationSection = null
+    ): string
     {
+        if (isset(self::ALLOCATION_SECTIONS[$allocationSection])) {
+            return $allocationSection;
+        }
+
         if (str_starts_with((string) $accountCode, '1.')) {
             return 'INVESTASI';
         }
@@ -55,8 +64,20 @@ class MasterDeskripsi extends Model
         return static::query()
             ->whereNotNull('id_coa')
             ->with('coa:id_coa,kode_akun')
-            ->get(['id_deskripsi', 'id_coa', 'kategori', 'lini_usaha'])
+            ->get(['id_deskripsi', 'id_coa', 'kategori', 'lini_usaha', 'allocation_section'])
             ->groupBy(fn (self $item) => $item->kategori.':'.$item->id_coa)
+            ->filter(fn ($items) => $items->count() === 1)
+            ->map(fn ($items) => $items->first())
+            ->all();
+    }
+
+    public static function uniqueCoaMappingsByAccount(): array
+    {
+        return static::query()
+            ->whereNotNull('id_coa')
+            ->with('coa:id_coa,kode_akun')
+            ->get(['id_deskripsi', 'id_coa', 'kategori', 'lini_usaha', 'allocation_section'])
+            ->groupBy('id_coa')
             ->filter(fn ($items) => $items->count() === 1)
             ->map(fn ($items) => $items->first())
             ->all();

@@ -53,6 +53,7 @@ class LabaRugiTest extends TestCase
             $table->string('nama_deskripsi');
             $table->string('kategori');
             $table->string('lini_usaha')->default('EDUKASI');
+            $table->string('allocation_section', 20)->nullable();
             $table->integer('urutan')->default(0);
             $table->timestamps();
         });
@@ -254,6 +255,7 @@ class LabaRugiTest extends TestCase
                 'nama_deskripsi' => $name,
                 'kategori' => $category,
                 'lini_usaha' => $line,
+                'allocation_section' => $name === 'Biaya Pengadaan Training' ? 'OVERHEAD' : null,
                 'urutan' => $index + 1,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -303,7 +305,15 @@ class LabaRugiTest extends TestCase
             ->assertSee('25,00%')
             ->assertSee('Rp1.100')
             ->assertDontSee('Pendapatan Edukasi')
-            ->assertDontSee('Rp9.000');
+            ->assertDontSee('Rp9.000')
+            ->assertViewHas('businessLineReport', function (array $report) {
+                $labels = array_column($report['rows'], 'label');
+                $section = array_search('Overhead', $labels, true);
+                $expense = array_search('Biaya Pengadaan Training', $labels, true);
+                $subtotal = array_search('TOTAL Overhead', $labels, true);
+
+                return $section !== false && $section < $expense && $expense < $subtotal;
+            });
 
         $export = $this->get(route('laporan.laba-rugi.export', [
             'bulan' => 9,
@@ -387,6 +397,34 @@ class LabaRugiTest extends TestCase
             ->assertViewHas('businessLineReport', function (array $report) {
                 return $report['totals']['income_actual'] === 47500000.0;
             });
+    }
+
+    public function test_unlinked_coa_shared_by_business_lines_is_not_double_counted(): void
+    {
+        $sharedAccount = $this->createAccount('4.130.535', 'Pendapatan Bersama');
+        foreach (['TRAINING', 'EDUKASI'] as $index => $line) {
+            DB::table('master_deskripsi')->insert([
+                'id_coa' => $sharedAccount->id_coa,
+                'nama_deskripsi' => 'Pendapatan '.$line,
+                'kategori' => 'CASH_IN',
+                'lini_usaha' => $line,
+                'urutan' => $index + 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        $bank = $this->createAccount('1.120.211', 'Bank Bersama');
+        $this->addBalancedDetail('2026-12-04', $bank, $sharedAccount, 1000000, true, null);
+
+        foreach (['TRAINING', 'EDUKASI'] as $line) {
+            $this->get(route('laporan.laba-rugi', [
+                'bulan' => 12,
+                'tahun' => 2026,
+                'lini' => $line,
+            ]))
+                ->assertOk()
+                ->assertViewHas('businessLineReport', fn (array $report) => $report['totals']['income_actual'] === 0.0);
+        }
     }
 
     public function test_each_business_line_has_its_own_laba_rugi_report_and_export(): void

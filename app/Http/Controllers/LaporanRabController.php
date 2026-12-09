@@ -804,7 +804,7 @@ class LaporanRabController extends Controller
             ->orderBy('nama_deskripsi')
             ->get();
         $itemsById = $items->keyBy('id_deskripsi');
-        $uniqueCoaMappings = MasterDeskripsi::uniqueCoaMappings();
+        $uniqueCoaMappingsByAccount = MasterDeskripsi::uniqueCoaMappingsByAccount();
         $reportItems = ['CASH_IN' => [], 'CASH_OUT' => []];
         $actualByItem = [];
 
@@ -825,22 +825,21 @@ class LaporanRabController extends Controller
             $sourceDetail = $transaction->details->first(
                 fn ($detail) => (int) $detail->id_coa === (int) $transaction->id_sumber_coa
             );
+            $counterpartDetail = $transaction->details->first(
+                fn ($detail) => (int) $detail->id_coa !== (int) $transaction->id_sumber_coa
+            );
             $item = $itemsById->get($transaction->id_deskripsi);
-            if (! $item && $transaction->id_deskripsi === null && $sourceDetail) {
-                $counterpartDetail = $transaction->details->first(
-                    fn ($detail) => (int) $detail->id_coa !== (int) $transaction->id_sumber_coa
-                );
-                $category = (float) $sourceDetail->debit > 0 ? 'CASH_IN' : 'CASH_OUT';
-                $mapping = $counterpartDetail
-                    ? ($uniqueCoaMappings[$category.':'.$counterpartDetail->id_coa] ?? null)
-                    : null;
+            if (! $item && $transaction->id_deskripsi === null && $counterpartDetail) {
+                $mapping = $uniqueCoaMappingsByAccount[$counterpartDetail->id_coa] ?? null;
                 $item = $mapping ? $itemsById->get($mapping->id_deskripsi) : null;
             }
-            if (! $item || ! $sourceDetail) {
+            if (! $item || ! $sourceDetail || ! $counterpartDetail) {
                 continue;
             }
 
-            $amount = (float) ($item->kategori === 'CASH_IN' ? $sourceDetail?->debit : $sourceDetail?->kredit);
+            $amount = $item->kategori === 'CASH_IN'
+                ? (float) $counterpartDetail->kredit - (float) $counterpartDetail->debit
+                : (float) $counterpartDetail->debit - (float) $counterpartDetail->kredit;
             $day = (int) $transaction->tgl_transaksi->day;
             $weekIndex = $day <= 9 ? 0 : ($day <= 16 ? 1 : ($day <= 23 ? 2 : 3));
             $actualByItem[$item->id_deskripsi][$weekIndex] = ($actualByItem[$item->id_deskripsi][$weekIndex] ?? 0) + $amount;
@@ -866,7 +865,8 @@ class LaporanRabController extends Controller
                 'lini_usaha_label' => MasterDeskripsi::BUSINESS_LINES[$item->lini_usaha] ?? MasterDeskripsi::BUSINESS_LINES[MasterDeskripsi::DEFAULT_BUSINESS_LINE],
                 'allocation_section' => MasterDeskripsi::allocationSection(
                     $item->coa?->kode_akun,
-                    $item->lini_usaha
+                    $item->lini_usaha,
+                    $item->allocation_section
                 ),
                 'plan' => $plan,
                 'actual' => $actual,

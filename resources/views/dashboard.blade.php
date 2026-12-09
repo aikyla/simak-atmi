@@ -145,24 +145,40 @@
 
     .allocation-panel {
         margin-bottom: 25px;
-        padding: 18px 20px;
+        padding: 16px 18px;
         border: 1px solid #D1D5DB;
         border-radius: 16px;
         background: #FFFFFF;
         box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.12);
     }
 
-    .allocation-panel.alert { border-color: #FECACA; background: #FEF2F2; }
-    .allocation-panel.success { border-color: #A7F3D0; background: #ECFDF5; }
+    .allocation-panel.alert { border-color: #FECACA; background: #FFF7F7; }
+    .allocation-panel.success { border-color: #A7F3D0; background: #F0FDF4; }
     .allocation-panel.notice { border-color: #BFDBFE; background: #EFF6FF; }
-    .allocation-title { margin: 0 0 8px; color: #111827; font-size: 15px; font-weight: 800; }
-    .allocation-message { margin: 0 0 10px; color: #374151; font-size: 12px; line-height: 1.5; }
-    .allocation-alert-list { margin: 0 0 12px; padding-left: 20px; color: #991B1B; font-size: 12px; font-weight: 700; }
-    .allocation-ratios { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
-    .allocation-ratio { padding: 10px 12px; border-radius: 9px; background: rgba(255, 255, 255, 0.75); }
-    .allocation-ratio strong, .allocation-ratio span { display: block; }
-    .allocation-ratio strong { margin-bottom: 4px; color: #111827; font-size: 12px; }
-    .allocation-ratio span { color: #4B5563; font-size: 11px; }
+    .allocation-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+    .allocation-title { margin: 0; color: #111827; font-size: 16px; font-weight: 800; }
+    .allocation-outcome { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: #FFFFFF; }
+    .allocation-outcome span { color: #4B5563; font-size: 11px; font-weight: 700; }
+    .allocation-outcome strong { font-size: 17px; }
+    .allocation-warning, .allocation-safe, .allocation-empty { margin-bottom: 12px; padding: 9px 12px; border-radius: 9px; background: #FFFFFF; font-size: 12px; font-weight: 700; }
+    .allocation-warning { color: #991B1B; border-left: 4px solid #DC2626; }
+    .allocation-safe { color: #166534; border-left: 4px solid #16A34A; }
+    .allocation-empty { color: #1D4ED8; border-left: 4px solid #2563EB; }
+    .allocation-ratios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .allocation-ratio { min-width: 0; padding: 11px 13px; border: 1px solid #E5E7EB; border-left: 4px solid #9CA3AF; border-radius: 10px; background: #FFFFFF; }
+    .allocation-ratio.warning { border-left-color: #DC2626; background: #FFF; }
+    .allocation-ratio.ok { border-left-color: #16A34A; }
+    .allocation-ratio.budget-only { border-left-color: #2563EB; }
+    .allocation-ratio.unavailable { border-left-color: #D97706; }
+    .allocation-ratio-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .allocation-ratio-head strong { color: #111827; font-size: 12px; }
+    .allocation-status { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; font-size: 9px; font-weight: 800; }
+    .allocation-ratio.warning .allocation-status { color: #991B1B; background: #FEE2E2; }
+    .allocation-ratio.ok .allocation-status { color: #166534; background: #DCFCE7; }
+    .allocation-ratio.budget-only .allocation-status { color: #1D4ED8; background: #DBEAFE; }
+    .allocation-ratio.unavailable .allocation-status { color: #92400E; background: #FEF3C7; }
+    .allocation-value { display: block; margin: 7px 0 2px; color: #111827; font-size: 21px; font-weight: 800; line-height: 1.1; }
+    .allocation-detail { display: block; color: #4B5563; font-size: 10px; line-height: 1.45; }
 
     .text-val-green { color: #047857; }
     .text-val-red   { color: #B91C1C; }
@@ -188,6 +204,10 @@
 
     @media (max-width: 1100px) {
         .content-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 700px) {
+        .allocation-header { align-items: flex-start; flex-direction: column; }
+        .allocation-ratios { grid-template-columns: 1fr; }
     }
 </style>
 
@@ -232,31 +252,59 @@
     </div>
 @endcan
 
-<section class="allocation-panel {{ (!$allocationHasBudget && !$allocationHasActual) ? 'notice' : ($allocationAlerts ? 'alert' : 'success') }}" aria-labelledby="allocation-title">
-    <h2 class="allocation-title" id="allocation-title">Peringatan Proporsi Biaya Laba Rugi ({{ $monthName }})</h2>
-    @if(!$allocationHasBudget && !$allocationHasActual)
-        <p class="allocation-message">Belum ada anggaran maupun realisasi biaya Laba Rugi bulan ini. Persentase Operasional, Overhead, dan Investasi belum dapat dihitung.</p>
-    @elseif($allocationAlerts)
-        <p class="allocation-message">Proporsi anggaran dan/atau realisasi biaya Laba Rugi berikut berada di luar batas dan perlu ditinjau:</p>
-        <ul class="allocation-alert-list">
-            @foreach($allocationAlerts as $alert)
-                <li>{{ $alert }}</li>
-            @endforeach
-        </ul>
+<section class="allocation-panel {{ ($expense < 0 || $allocationAlerts || ($allocationHasActual && !$allocationActualPercentageAvailable)) ? 'alert' : ((!$allocationHasBudget && !$allocationHasActual) ? 'notice' : 'success') }}" aria-labelledby="allocation-title">
+    <div class="allocation-header">
+        <h2 class="allocation-title" id="allocation-title">Proporsi Biaya ({{ $monthName }})</h2>
+        <div class="allocation-outcome">
+            <span>Laba/Rugi Bersih</span>
+            <strong class="{{ $profitLoss < 0 ? 'text-val-red' : 'text-val-green' }}">{{ $profitLossCompact }}</strong>
+        </div>
+    </div>
+    @if($expense < 0 || $allocationAlerts || ($allocationHasActual && !$allocationActualPercentageAvailable))
+        <div class="allocation-warning" role="alert">
+            @if($expense < 0)
+                Beban bersih negatif; periksa transaksi kredit/retur.
+            @endif
+            @if($allocationAlerts)
+                {{ count($allocationAlerts) }} proporsi di luar batas. Lihat indikator tiap kelompok.
+            @endif
+            @if($allocationHasActual && !$allocationActualPercentageAvailable)
+                Total realisasi bersih nol/negatif; proporsi tidak dapat dihitung.
+            @endif
+        </div>
+    @elseif(!$allocationHasBudget && !$allocationHasActual)
+        <div class="allocation-empty">Belum ada anggaran atau realisasi biaya terpetakan.</div>
     @else
-        <p class="allocation-message">Proporsi anggaran dan realisasi biaya Laba Rugi bulan ini sudah berada dalam batas yang ditetapkan.</p>
+        <div class="allocation-safe">Proporsi yang tersedia berada dalam batas.</div>
     @endif
     <div class="allocation-ratios">
         @foreach($allocationSummary as $sectionCode => $section)
-            <div class="allocation-ratio">
-                <strong>{{ $section['label'] }}
+            <div class="allocation-ratio {{ $allocationStatuses[$sectionCode]['status'] }}">
+                <div class="allocation-ratio-head">
+                    <strong>{{ $section['label'] }}
                     @if($sectionCode === 'OPERASIONAL') (maks. 60%)
                     @elseif($sectionCode === 'OVERHEAD') (15-20%)
                     @else (min. 15%)
                     @endif
+                    </strong>
+                    <span class="allocation-status">{{ $allocationStatuses[$sectionCode]['status_label'] }}</span>
+                </div>
+                <strong class="allocation-value">
+                    @if($allocationActualPercentageAvailable)
+                        {{ number_format($section['actual_percentage'], 1, ',', '.') }}%
+                    @else
+                        -
+                    @endif
                 </strong>
-                <span>Anggaran: {{ number_format($section['budget_percentage'], 2, ',', '.') }}% (Rp{{ number_format($section['budget'], 0, ',', '.') }})</span>
-                <span>Realisasi Laba Rugi: {{ number_format($section['actual_percentage'], 2, ',', '.') }}% (Rp{{ number_format($section['actual'], 0, ',', '.') }})</span>
+                <span class="allocation-detail">Realisasi Rp{{ number_format($section['actual'], 0, ',', '.') }}</span>
+                <span class="allocation-detail">
+                    Anggaran:
+                    @if($allocationHasBudget)
+                        {{ number_format($section['budget_percentage'], 1, ',', '.') }}% | Rp{{ number_format($section['budget'], 0, ',', '.') }}
+                    @else
+                        -
+                    @endif
+                </span>
             </div>
         @endforeach
     </div>
@@ -291,12 +339,8 @@
         </div>
         <div class="card-footer-info">
             <span>Anggaran: <b style="color: #991B1B;">Rp{{ number_format($expenseBudget, 0, ',', '.') }}</b></span>
-            <span>Sisa:
-                @if ($expenseRemaining < 0)
-                    <b class="negative-amount">(Rp{{ number_format(abs($expenseRemaining), 0, ',', '.') }})</b>
-                @else
-                    <b style="color: #991B1B;">Rp{{ number_format($expenseRemaining, 0, ',', '.') }}</b>
-                @endif
+            <span>Serapan:
+                <b style="color: #991B1B;">{{ $expenseBudget > 0 ? $budgetAbsorption.'%' : '-' }}</b>
             </span>
         </div>
     </div>
@@ -339,18 +383,6 @@
         </div>
     </div>
 
-    <div class="floating-card metric-card metric-card-amber">
-        <div>
-            <div class="card-title-container">
-                <span style="font-size: 11.5px; color: #92400E; font-weight: 700; display:block;">% Serapan Anggaran Laba Rugi ({{ $monthName }})</span>
-            </div>
-            <h2 class="text-val-amber" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">{{ $budgetAbsorption }}%</h2>
-        </div>
-        <div class="card-footer-info">
-            <span>Terpakai: <b style="color: #92400E;">Rp{{ number_format($budgetRealizedExpense, 0, ',', '.') }}</b></span>
-            <span>Target: <b style="color: #92400E;">Rp{{ number_format($expenseBudget, 0, ',', '.') }}</b></span>
-        </div>
-    </div>
 </div>
 
 <div class="content-grid">

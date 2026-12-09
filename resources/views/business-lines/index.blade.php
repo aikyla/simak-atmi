@@ -13,7 +13,7 @@
     .mapping-alert { margin-bottom: 16px; padding: 12px 16px; border-radius: 8px; font-size: 13px; }
     .mapping-alert.success { color: #166534; background: #DCFCE7; }
     .mapping-alert.error { color: #991B1B; background: #FEE2E2; }
-    .mapping-form-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.7fr) minmax(0, .9fr) minmax(0, 1fr) 40px; gap: 10px; align-items: end; }
+    .mapping-form-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.7fr) minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 10px; align-items: end; }
     .mapping-field { display: grid; gap: 6px; min-width: 0; }
     .mapping-field label { color: #374151; font-size: 11px; font-weight: 700; }
     .mapping-control { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid #D1D5DB; border-radius: 7px; color: #1F2937; background: #FFF; font-size: 12px; }
@@ -37,8 +37,17 @@
     .mapping-filter { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-bottom: 16px; }
     .mapping-filter .mapping-field { min-width: 170px; }
     .mapping-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .mapping-table { width: 100%; min-width: 1280px; border-collapse: collapse; font-size: 12px; }
+    .mapping-table-wrap.scrollable-table-container { max-height: none !important; overflow-y: hidden !important; }
+    .mapping-table { width: 100%; min-width: 1080px; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
     .mapping-table th, .mapping-table td { padding: 9px 8px; border: 1px solid #D1D5DB; text-align: left; vertical-align: middle; }
+    .mapping-table th:nth-child(1), .mapping-table td:nth-child(1) { width: 17%; }
+    .mapping-table th:nth-child(2), .mapping-table td:nth-child(2) { width: 19%; }
+    .mapping-table th:nth-child(3), .mapping-table td:nth-child(3) { width: 12%; }
+    .mapping-table th:nth-child(4), .mapping-table td:nth-child(4) { width: 16%; }
+    .mapping-table th:nth-child(5), .mapping-table td:nth-child(5) { width: 13%; }
+    .mapping-table th:nth-child(6), .mapping-table td:nth-child(6) { width: 14%; }
+    .mapping-table th:nth-child(7), .mapping-table td:nth-child(7) { width: 9%; }
+    .mapping-table td .mapping-control { box-sizing: border-box; min-width: 0; }
     .mapping-table th { color: #111827; background: #FBAA19; font-weight: 800; }
     .mapping-table .actions { display: flex; gap: 6px; align-items: center; }
     .mapping-count { margin: 0 0 10px; color: #6B7280; font-size: 12px; }
@@ -84,6 +93,13 @@
 
 <section class="mapping-card" aria-labelledby="create-mapping-title">
     <h2 id="create-mapping-title">Tambah pemetaan</h2>
+    @php
+        $newLine = old('lini_usaha', 'EDUKASI');
+        $newAccount = $accounts->firstWhere('id_coa', old('id_coa'));
+        $newSection = old('allocation_section', $newAccount
+            ? \App\Models\MasterDeskripsi::allocationSection($newAccount->kode_akun, $newLine)
+            : 'OPERASIONAL');
+    @endphp
     <form method="POST" action="{{ route('business-lines.store') }}">
         @csrf
         <div class="mapping-form-grid">
@@ -92,7 +108,7 @@
                 <select class="mapping-control mapping-coa-select" id="new-coa" name="id_coa" required>
                     <option value="">Pilih COA</option>
                     @foreach ($accounts as $account)
-                        <option value="{{ $account->id_coa }}" @selected(old('id_coa') == $account->id_coa)>
+                        <option value="{{ $account->id_coa }}" data-code="{{ $account->kode_akun }}" @selected(old('id_coa') == $account->id_coa)>
                             {{ $account->kode_akun }} - {{ $account->nama_akun }}
                         </option>
                     @endforeach
@@ -118,11 +134,19 @@
                     @endforeach
                 </select>
             </div>
+            <div class="mapping-field" data-create-allocation-field>
+                <label for="new-allocation-section">Kelompok biaya</label>
+                <select class="mapping-control" id="new-allocation-section" name="allocation_section" data-manual-selection="{{ old('allocation_section') !== null ? 'true' : 'false' }}">
+                    @foreach (\App\Models\MasterDeskripsi::ALLOCATION_SECTIONS as $sectionCode => $sectionLabel)
+                        <option value="{{ $sectionCode }}" @selected($newSection === $sectionCode)>{{ $sectionLabel }}</option>
+                    @endforeach
+                </select>
+            </div>
             <button class="mapping-button mapping-add-button" type="submit" aria-label="Tambah pemetaan" title="Tambah pemetaan"><i class="fa-solid fa-plus mapping-add-icon" aria-hidden="true"></i></button>
         </div>
     </form>
     <p class="mapping-note">
-        Pemetaan ini digunakan pada input anggaran dan untuk mengelompokkan realisasi pada Laporan Laba Rugi. Perubahan lini, kategori, atau COA dapat mengubah pengelompokan laporan historis.
+        Kelompok biaya berlaku pada pos dan lini usaha ini, serta digunakan di Laporan Laba Rugi, Rekap RAB, dan ringkasan dashboard. Pengelompokan awal mengikuti COA; Anda dapat mengubahnya tanpa mengubah lini lain. Perubahan pemetaan dapat mengubah pengelompokan laporan historis.
         Jika COA yang sama dipetakan ke beberapa pos dengan kategori sama, transaksi tidak akan dipetakan otomatis; pilih pos yang tepat pada form transaksi.
     </p>
 </section>
@@ -164,19 +188,20 @@
                     <th>Nama pos anggaran</th>
                     <th>Kategori</th>
                     <th>Lini usaha</th>
+                    <th>Kelompok biaya</th>
                     <th>Penggunaan</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse ($items as $item)
-                    <tr>
+                    <tr data-mapping-row>
                         <td>
                             <form id="update-mapping-{{ $item->id_deskripsi }}" method="POST" action="{{ route('business-lines.update', $item->id_deskripsi) }}">
                                 @csrf
                                 @method('PUT')
                                 <input type="hidden" name="lini" value="{{ $lineFilter }}">
-                                <input type="hidden" name="kategori" value="{{ $categoryFilter }}">
+                                <input type="hidden" name="filter_kategori" value="{{ $categoryFilter }}">
                                 <input type="hidden" name="search" value="{{ $search }}">
                             </form>
                             <select class="mapping-control mapping-coa-select" id="coa-{{ $item->id_deskripsi }}" name="id_coa" form="update-mapping-{{ $item->id_deskripsi }}" required>
@@ -204,6 +229,21 @@
                                 @endforeach
                             </select>
                         </td>
+                        <td data-row-allocation-field>
+                            @php
+                                $resolvedSection = \App\Models\MasterDeskripsi::allocationSection(
+                                    $item->coa?->kode_akun,
+                                    $item->lini_usaha,
+                                    $item->allocation_section
+                                );
+                            @endphp
+                            <select class="mapping-control" name="allocation_section" form="update-mapping-{{ $item->id_deskripsi }}" @disabled($item->kategori !== 'CASH_OUT') @if($item->kategori !== 'CASH_OUT') hidden @endif>
+                                @foreach (\App\Models\MasterDeskripsi::ALLOCATION_SECTIONS as $sectionCode => $sectionLabel)
+                                    <option value="{{ $sectionCode }}" @selected($resolvedSection === $sectionCode)>{{ $sectionLabel }}</option>
+                                @endforeach
+                            </select>
+                            <span data-no-allocation @if($item->kategori === 'CASH_OUT') hidden @endif>-</span>
+                        </td>
                         <td>
                             <span style="color:#4B5563;font-size:11px;">{{ $item->budgets_count }} anggaran · {{ $item->transaksi_count }} transaksi</span>
                         </td>
@@ -226,7 +266,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td class="empty-row" colspan="6">Belum ada pemetaan yang sesuai filter.</td></tr>
+                    <tr><td class="empty-row" colspan="7">Belum ada pemetaan yang sesuai filter.</td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -234,6 +274,59 @@
 </section>
 <script>
     (function () {
+        const newCategory = document.getElementById('new-category');
+        const newCoa = document.getElementById('new-coa');
+        const newLine = document.getElementById('new-line');
+        const newAllocationField = document.querySelector('[data-create-allocation-field]');
+        const newAllocationSelect = document.getElementById('new-allocation-section');
+        if (newCategory && newCoa && newLine && newAllocationField && newAllocationSelect) {
+            let allocationWasManuallySelected = newAllocationSelect.dataset.manualSelection === 'true';
+            const updateDefaultAllocation = function () {
+                if (allocationWasManuallySelected) {
+                    return;
+                }
+
+                const selectedAccountOption = newCoa.options[newCoa.selectedIndex];
+                const accountCode = selectedAccountOption ? selectedAccountOption.dataset.code || '' : '';
+                const section = accountCode.startsWith('1.')
+                    ? 'INVESTASI'
+                    : (!['PRODUKSI', 'ARS'].includes(newLine.value) && accountCode.startsWith('6.')
+                        ? 'OVERHEAD'
+                        : 'OPERASIONAL');
+                newAllocationSelect.value = section;
+            };
+            const toggleNewAllocation = function () {
+                const isExpense = newCategory.value === 'CASH_OUT';
+                newAllocationField.hidden = !isExpense;
+                newAllocationSelect.disabled = !isExpense;
+                updateDefaultAllocation();
+            };
+            newAllocationSelect.addEventListener('change', function () {
+                allocationWasManuallySelected = true;
+            });
+            newCoa.addEventListener('change', toggleNewAllocation);
+            newLine.addEventListener('change', toggleNewAllocation);
+            newCategory.addEventListener('change', toggleNewAllocation);
+            toggleNewAllocation();
+        }
+
+        document.querySelectorAll('tr[data-mapping-row]').forEach(function (row) {
+            const category = row.querySelector('select[id^="category-"]');
+            const select = row.querySelector('[name="allocation_section"]');
+            const emptyState = row.querySelector('[data-no-allocation]');
+            if (!category || !select || !emptyState) {
+                return;
+            }
+            const toggleRowAllocation = function () {
+                const isExpense = category.value === 'CASH_OUT';
+                select.disabled = !isExpense;
+                select.hidden = !isExpense;
+                emptyState.hidden = isExpense;
+            };
+            category.addEventListener('change', toggleRowAllocation);
+            toggleRowAllocation();
+        });
+
         const selects = document.querySelectorAll('.mapping-coa-select');
         if (!selects.length) {
             return;

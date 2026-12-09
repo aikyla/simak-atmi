@@ -76,7 +76,9 @@ class BusinessLineMappingController extends Controller
         ActivityLog::record(
             'create',
             "Menambahkan pemetaan COA {$mapping->coa?->kode_akun} ke lini "
-                .MasterDeskripsi::BUSINESS_LINES[$mapping->lini_usaha]." melalui pos {$mapping->nama_deskripsi}."
+                .MasterDeskripsi::BUSINESS_LINES[$mapping->lini_usaha]." melalui pos {$mapping->nama_deskripsi}"
+                .($mapping->kategori === 'CASH_OUT' ? ' pada kelompok biaya '.MasterDeskripsi::ALLOCATION_SECTIONS[$mapping->allocation_section] : '')
+                .'.'
         );
 
         return redirect()->route('business-lines.index')
@@ -90,16 +92,39 @@ class BusinessLineMappingController extends Controller
         $previousLine = MasterDeskripsi::BUSINESS_LINES[$mapping->lini_usaha]
             ?? MasterDeskripsi::BUSINESS_LINES[MasterDeskripsi::DEFAULT_BUSINESS_LINE];
         $previousAccountCode = $mapping->coa?->kode_akun ?? 'tanpa COA';
+        $previousAllocationSection = $mapping->kategori === 'CASH_OUT'
+            ? MasterDeskripsi::allocationSection(
+                $mapping->coa?->kode_akun,
+                $mapping->lini_usaha,
+                $mapping->allocation_section
+            )
+            : null;
 
         $mapping->update($data);
+        $currentAllocationSection = $mapping->kategori === 'CASH_OUT'
+            ? MasterDeskripsi::ALLOCATION_SECTIONS[$mapping->allocation_section]
+            : 'tidak berlaku';
+        $allocationSectionLog = ($previousAllocationSection !== null || $mapping->kategori === 'CASH_OUT')
+            ? ' / kelompok biaya '
+                .($previousAllocationSection
+                    ? MasterDeskripsi::ALLOCATION_SECTIONS[$previousAllocationSection]
+                    : 'tidak berlaku')
+                .' menjadi '.$currentAllocationSection
+            : '';
 
         ActivityLog::record(
             'update',
             "Memperbarui pemetaan pos {$mapping->nama_deskripsi}: COA {$previousAccountCode} / {$previousLine} menjadi COA "
-                .($mapping->coa?->kode_akun ?? 'tanpa COA').' / '.MasterDeskripsi::BUSINESS_LINES[$mapping->lini_usaha].'.'
+                .($mapping->coa?->kode_akun ?? 'tanpa COA').' / '.MasterDeskripsi::BUSINESS_LINES[$mapping->lini_usaha]
+                .$allocationSectionLog
+                .'.'
         );
 
-        return redirect()->route('business-lines.index', $request->only(['lini', 'kategori', 'search']))
+        return redirect()->route('business-lines.index', [
+            'lini' => $request->input('lini'),
+            'kategori' => $request->input('filter_kategori', $request->input('kategori')),
+            'search' => $request->input('search'),
+        ])
             ->with('success', 'Pemetaan COA berhasil diperbarui.');
     }
 
@@ -141,21 +166,25 @@ class BusinessLineMappingController extends Controller
             'id_coa' => ['required', 'integer', 'exists:coa,id_coa'],
             'kategori' => ['required', 'in:'.implode(',', array_keys(self::CATEGORIES))],
             'lini_usaha' => ['required', 'in:'.implode(',', array_keys(MasterDeskripsi::BUSINESS_LINES))],
+            'allocation_section' => ['nullable', 'in:'.implode(',', array_keys(MasterDeskripsi::ALLOCATION_SECTIONS))],
         ]);
 
-        $isTransactionAccount = ChartOfAccount::query()
+        $account = ChartOfAccount::query()
             ->whereKey($data['id_coa'])
             ->whereNotNull('id_ortu')
             ->where('kode_akun', '!=', '1.120.250')
             ->whereDoesntHave('children')
-            ->exists();
-        if (! $isTransactionAccount) {
+            ->first(['id_coa', 'kode_akun']);
+        if (! $account) {
             throw ValidationException::withMessages([
                 'id_coa' => 'Pilih COA detail yang dapat digunakan sebagai akun lawan transaksi.',
             ]);
         }
 
         $data['nama_deskripsi'] = trim($data['nama_deskripsi']);
+        $data['allocation_section'] = $data['kategori'] === 'CASH_OUT'
+            ? ($data['allocation_section'] ?? MasterDeskripsi::allocationSection($account->kode_akun, $data['lini_usaha']))
+            : null;
 
         return $data;
     }
