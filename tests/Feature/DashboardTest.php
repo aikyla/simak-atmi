@@ -239,6 +239,50 @@ class DashboardTest extends TestCase
             ->assertSee('Total realisasi bersih nol/negatif; proporsi tidak dapat dihitung.');
     }
 
+    public function test_dashboard_warns_when_expense_allocation_is_approaching_a_limit(): void
+    {
+        $this->expenseItem->update(['allocation_section' => 'OPERASIONAL']);
+        $overheadAccount = $this->createAccount('5.100.020', 'Beban Overhead');
+        $overheadItem = MasterDeskripsi::create([
+            'id_coa' => $overheadAccount->id_coa,
+            'nama_deskripsi' => 'Beban Overhead',
+            'kategori' => 'CASH_OUT',
+            'lini_usaha' => 'EDUKASI',
+            'allocation_section' => 'OVERHEAD',
+            'urutan' => 3,
+        ]);
+        $investmentAccount = $this->createAccount('5.100.030', 'Beban Investasi');
+        $investmentItem = MasterDeskripsi::create([
+            'id_coa' => $investmentAccount->id_coa,
+            'nama_deskripsi' => 'Beban Investasi',
+            'kategori' => 'CASH_OUT',
+            'lini_usaha' => 'EDUKASI',
+            'allocation_section' => 'INVESTASI',
+            'urutan' => 4,
+        ]);
+        foreach ([
+            [$this->expenseItem, 580],
+            [$overheadItem, 200],
+            [$investmentItem, 220],
+        ] as [$item, $amount]) {
+            Budget::create([
+                'id_deskripsi' => $item->id_deskripsi,
+                'tahun' => '2026',
+                'bulan' => 9,
+                'minggu_1' => $amount,
+            ]);
+        }
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertViewHas('allocationStatuses', function (array $statuses) {
+                return $statuses['OPERASIONAL']['status'] === 'near'
+                    && $statuses['OVERHEAD']['status'] === 'near'
+                    && $statuses['INVESTASI']['status'] === 'ok';
+            })
+            ->assertSee('MENDEKATI BATAS');
+    }
+
     public function test_latest_transactions_are_empty_when_current_month_has_no_transactions(): void
     {
         $this->recordTransaction('2026-09-30', $this->cashAccount, $this->incomeItem, 'income', 1000, 'Transaksi bulan lalu');

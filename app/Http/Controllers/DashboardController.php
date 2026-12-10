@@ -235,9 +235,9 @@ class DashboardController extends Controller
             $checkAllocation('Realisasi Laba Rugi', $allocationRatios('actual_percentage'));
         }
         $allocationTargets = [
-            'OPERASIONAL' => ['min' => null, 'max' => 60],
-            'OVERHEAD' => ['min' => 15, 'max' => 20],
-            'INVESTASI' => ['min' => 15, 'max' => null],
+            'OPERASIONAL' => ['min' => null, 'max' => 60, 'near' => 'max'],
+            'OVERHEAD' => ['min' => 15, 'max' => 20, 'near' => 'max'],
+            'INVESTASI' => ['min' => 15, 'max' => null, 'near' => 'min'],
         ];
         $allocationStatuses = [];
         foreach ($allocationTargets as $sectionCode => $target) {
@@ -246,10 +246,18 @@ class DashboardController extends Controller
                     return 'unavailable';
                 }
 
-                return (($target['min'] !== null && $percentage < $target['min'])
-                    || ($target['max'] !== null && $percentage > $target['max']))
-                    ? 'warning'
-                    : 'ok';
+                if (($target['min'] !== null && $percentage < $target['min'])
+                    || ($target['max'] !== null && $percentage > $target['max'])) {
+                    return 'warning';
+                }
+                if ($target['near'] === 'max' && $percentage >= $target['max'] - 2) {
+                    return 'near';
+                }
+                if ($target['near'] === 'min' && $percentage <= $target['min'] + 2) {
+                    return 'near';
+                }
+
+                return 'ok';
             };
             $budgetStatus = $totalExpenseBudget > 0
                 ? $getStatus($allocationSummary[$sectionCode]['budget_percentage'])
@@ -259,19 +267,22 @@ class DashboardController extends Controller
                 : 'unavailable';
             $status = $budgetStatus === 'warning' || $actualStatus === 'warning'
                 ? 'warning'
-                : ($actualStatus === 'ok'
-                    ? 'ok'
-                    : ($budgetStatus === 'ok' ? 'budget-only' : 'unavailable'));
+                : ($budgetStatus === 'near' || $actualStatus === 'near'
+                    ? 'near'
+                    : ($actualStatus === 'ok'
+                        ? 'ok'
+                        : ($budgetStatus === 'ok' ? 'budget-only' : 'unavailable')));
 
             $allocationStatuses[$sectionCode] = [
                 'budget' => $budgetStatus,
                 'actual' => $actualStatus,
                 'status' => $status,
                 'status_label' => match ($status) {
-                    'warning' => 'PERLU CEK',
-                    'ok' => 'TERKENDALI',
-                    'budget-only' => 'ANGGARAN OK',
-                    default => 'DATA KURANG',
+                'warning' => 'PERINGATAN',
+                'near' => 'MENDEKATI BATAS',
+                'ok' => 'DALAM BATAS',
+                'budget-only' => 'ANGGARAN SESUAI',
+                default => '',
                 },
             ];
         }
