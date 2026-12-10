@@ -84,13 +84,9 @@ class FinancialReportPeriod
         }
 
         $fullMonthRange = collect($months)->every(fn (array $period) => $period['full_month']);
-        $period = $fullMonthRange
-            ? $months[0]['label'].($months[0]['label'] === $months[count($months) - 1]['label']
-                ? ''
-                : ' – '.$months[count($months) - 1]['label'])
-            : ($start->isSameDay($end)
-                ? self::formatDate($start)
-                : self::formatDate($start).' – '.self::formatDate($end));
+        $period = $start->isSameDay($end)
+            ? self::formatDate($start)
+            : self::formatDate($start).' – '.self::formatDate($end);
 
         return [
             'start' => $start->toDateString(),
@@ -100,12 +96,13 @@ class FinancialReportPeriod
             'months' => $months,
             'period' => $period,
             'full_month_range' => $fullMonthRange,
-            'mode' => $fullMonthRange ? 'months' : 'dates',
         ];
     }
 
-    private static function formatDate(Carbon $date): string
+    public static function formatDate(string|Carbon $value): string
     {
+        $date = $value instanceof Carbon ? $value : Carbon::parse($value);
+
         return $date->day.' '.self::MONTHS[$date->month].' '.$date->year;
     }
 }

@@ -133,9 +133,10 @@ class LabaRugiTest extends TestCase
             ->assertSee('Rp680')
             ->assertSee('LABA / RUGI BERSIH SETELAH PAJAK')
             ->assertDontSee('LABA / (RUGI)')
-            ->assertSee('Rentang tanggal')
-            ->assertSee('Bulan penuh')
             ->assertSee('Laba Rugi Umum')
+            ->assertSee('Ringkasan')
+            ->assertSee('Detail')
+            ->assertSee('data-report-view-panel="detail" hidden', false)
             ->assertSee('lini=TRAINING', false)
             ->assertSee('lini=EDUKASI', false)
             ->assertSee('lini=PRODUKSI', false)
@@ -146,6 +147,13 @@ class LabaRugiTest extends TestCase
             ->assertSee('ARS (ATMI Recycle Studio)')
             ->assertDontSee('Rp1.500')
             ->assertDontSee('Rp1.900');
+
+        $content = $response->getContent();
+        $this->assertSame(4, substr_count($content, 'class="metric-item-card'));
+        $this->assertLessThan(
+            strpos($content, 'class="report-view-navigation"'),
+            strpos($content, 'class="metrics-grid-4"')
+        );
     }
 
     public function test_custom_date_range_shows_monthly_subtotals_and_full_month_selection(): void
@@ -157,13 +165,15 @@ class LabaRugiTest extends TestCase
         $this->addDetail('2026-08-09', $this->accounts['revenue'], 0, 900);
 
         $this->get(route('laporan.laba-rugi', [
-            'periode_mode' => 'dates',
             'tanggal_mulai' => '2026-02-05',
             'tanggal_akhir' => '2026-08-08',
         ]))
             ->assertOk()
             ->assertSee('5 Februari 2026 – 8 Agustus 2026')
+            ->assertSee('5 Februari 2026')
+            ->assertSee('8 Agustus 2026')
             ->assertSee('TOTAL AKUMULASI PERIODE')
+            ->assertDontSee('name="periode_mode"', false)
             ->assertViewHas('monthlySummary', function (array $summary) {
                 return count($summary) === 7
                     && $summary[0]['totals']['revenue'] === 500.0
@@ -178,7 +188,7 @@ class LabaRugiTest extends TestCase
             'bulan_akhir' => '2026-08',
         ]))
             ->assertOk()
-            ->assertSee('Februari 2026 – Agustus 2026')
+            ->assertSee('1 Februari 2026 – 31 Agustus 2026')
             ->assertViewHas('totals', fn (array $totals) => $totals['revenue'] === 3400.0);
     }
 
@@ -223,7 +233,6 @@ class LabaRugiTest extends TestCase
         $this->addBalancedDetail('2026-08-09', $cash, $this->accounts['expense'], 500, false, $expenseItemId);
 
         $this->get(route('laporan.laba-rugi', [
-            'periode_mode' => 'dates',
             'tanggal_mulai' => '2026-02-05',
             'tanggal_akhir' => '2026-08-08',
             'lini' => 'TRAINING',
@@ -291,6 +300,8 @@ class LabaRugiTest extends TestCase
         ]));
 
         $response->assertOk()
+            ->assertSee('Pilih tampilan Laba Rugi lini usaha')
+            ->assertSee('data-report-view-panel="detail" hidden', false)
             ->assertSee('RAB Bulanan')
             ->assertSee('Pendapatan Training')
             ->assertSee('Biaya Pengadaan Training')
@@ -302,7 +313,8 @@ class LabaRugiTest extends TestCase
             ->assertSee('Rp600')
             ->assertSee('Rp400')
             ->assertSee('75,00%')
-            ->assertSee('25,00%')
+            ->assertSee('50,00%')
+            ->assertSee('66,67%')
             ->assertSee('Rp1.100')
             ->assertDontSee('Pendapatan Edukasi')
             ->assertDontSee('Rp9.000')
@@ -312,7 +324,12 @@ class LabaRugiTest extends TestCase
                 $expense = array_search('Biaya Pengadaan Training', $labels, true);
                 $subtotal = array_search('TOTAL Overhead', $labels, true);
 
-                return $section !== false && $section < $expense && $expense < $subtotal;
+                return $section !== false
+                    && $section < $expense
+                    && $expense < $subtotal
+                    && $report['rows'][$subtotal]['percentage'] === 75.0
+                    && $report['rows'][array_search('Pendapatan Training', $labels, true)]['percentage'] === 75.0
+                    && $report['rows'][array_search('Inventaris Training', $labels, true)]['percentage'] === 50.0;
             });
 
         $export = $this->get(route('laporan.laba-rugi.export', [
@@ -337,7 +354,29 @@ class LabaRugiTest extends TestCase
                 }
             }
             $this->assertNotNull($profitLossRow);
-            $this->assertSame(1100, (int) $sheet->getCell('C'.$profitLossRow)->getValue());
+            $this->assertSame(1100, (int) $sheet->getCell('C'.$profitLossRow)->getCalculatedValue());
+            $revenueRow = null;
+            $overheadRow = null;
+            $investmentRow = null;
+            $totalExpenseRow = null;
+            for ($row = 4; $row <= $sheet->getHighestRow(); $row++) {
+                match ($sheet->getCell('A'.$row)->getValue()) {
+                    '4.130.650 - Pendapatan Training' => $revenueRow = $row,
+                    'TOTAL Overhead' => $overheadRow = $row,
+                    'TOTAL Investasi' => $investmentRow = $row,
+                    'TOTAL BIAYA TRAINING' => $totalExpenseRow = $row,
+                    default => null,
+                };
+            }
+            foreach ([$revenueRow, $overheadRow, $investmentRow, $totalExpenseRow] as $row) {
+                $this->assertSame(
+                    '=IF(B'.$row.'=0,"-",ROUND(IFERROR(C'.$row.'/B'.$row.'*100,0),2))',
+                    $sheet->getCell('E'.$row)->getValue()
+                );
+            }
+            $this->assertSame('7E57C2', $sheet->getStyle('B3')->getFill()->getStartColor()->getRGB());
+            $this->assertSame('EC4899', $sheet->getStyle('C3')->getFill()->getStartColor()->getRGB());
+            $this->assertEmpty($sheet->getCell('C'.$revenueRow)->getHyperlink()->getUrl());
         } finally {
             unlink($path);
         }
@@ -366,7 +405,9 @@ class LabaRugiTest extends TestCase
             ->assertOk()
             ->assertSee('(Rp2.500.000)')
             ->assertViewHas('businessLineReport', fn (array $report) => $report['totals']['expense_actual'] === -2500000.0
-                && $report['totals']['profit_loss_actual'] === 2500000.0);
+                && $report['totals']['profit_loss_actual'] === 2500000.0
+                && ! array_key_exists('percentage', collect($report['rows'])
+                    ->firstWhere('label', 'TOTAL BIAYA TRAINING') ?? []));
     }
 
     public function test_training_line_includes_unlinked_transactions_for_the_mapped_training_coa(): void
@@ -522,7 +563,7 @@ class LabaRugiTest extends TestCase
             ->assertSee('Rp16.560.000');
     }
 
-    public function test_excel_export_contains_formatted_report_and_account_drill_down_links(): void
+    public function test_excel_export_contains_formulas_without_account_drill_down_links(): void
     {
         $this->addDetail('2026-09-10', $this->accounts['revenue'], 0, 1000);
         $this->addDetail('2026-09-10', $this->accounts['cost'], 200, 0);
@@ -566,10 +607,8 @@ class LabaRugiTest extends TestCase
             }
             $this->assertNotNull($revenueRow);
             $this->assertSame(1000, (int) $sheet->getCell('B'.$revenueRow)->getValue());
-            $hyperlink = $sheet->getCell('B'.$revenueRow)->getHyperlink()->getUrl();
-            $this->assertStringContainsString('coa_id='.$this->accounts['revenue']->id_coa, $hyperlink);
-            $this->assertStringContainsString('start_date=2026-09-01', $hyperlink);
-            $this->assertStringContainsString('end_date=2026-09-15', $hyperlink);
+            $this->assertEmpty($sheet->getCell('B'.$revenueRow)->getHyperlink()->getUrl());
+            $this->assertSame('none', $sheet->getStyle('B'.$revenueRow)->getFont()->getUnderline());
 
             $netIncomeRow = null;
             for ($row = 4; $row <= $sheet->getHighestRow(); $row++) {
@@ -579,7 +618,8 @@ class LabaRugiTest extends TestCase
                 }
             }
             $this->assertNotNull($netIncomeRow);
-            $this->assertSame(-1320, (int) $sheet->getCell('B'.$netIncomeRow)->getValue());
+            $this->assertStringStartsWith('=B', $sheet->getCell('B'.$netIncomeRow)->getValue());
+            $this->assertSame(-1320, (int) $sheet->getCell('B'.$netIncomeRow)->getCalculatedValue());
             $this->assertSame('FFDC2626', $sheet->getStyle('B'.$netIncomeRow)->getFont()->getColor()->getARGB());
             $this->assertStringContainsString('[Red]', $sheet->getStyle('B'.$netIncomeRow)->getNumberFormat()->getFormatCode());
         } finally {

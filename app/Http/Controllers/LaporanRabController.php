@@ -54,11 +54,8 @@ class LaporanRabController extends Controller
             'years' => $this->availableYears(),
             'monthName' => self::MONTHS[$bulan],
             'period' => $period,
-            'periodMode' => $period['mode'],
             'tanggalMulai' => $period['start'],
             'tanggalAkhir' => $period['end'],
-            'bulanMulai' => substr($period['months'][0]['start'], 0, 7),
-            'bulanAkhir' => substr($period['months'][count($period['months']) - 1]['end'], 0, 7),
             'monthlyReports' => $monthlyReports,
             'periodTotals' => $periodTotals,
         ]);
@@ -103,7 +100,7 @@ class LaporanRabController extends Controller
             $sheet->mergeCells("{$startLetter}3:{$endLetter}3");
             $range = $report['weekRanges'][$week - 1];
             $sheet->setCellValue("{$startLetter}3", "Minggu {$week} ({$range[0]}-{$range[1]})");
-            $sheet->setCellValue("{$startLetter}4", 'Planing');
+            $sheet->setCellValue("{$startLetter}4", 'Planning');
             $sheet->setCellValue("{$endLetter}4", 'Riil');
         }
         foreach ([
@@ -152,9 +149,9 @@ class LaporanRabController extends Controller
                             $sheet->setCellValue("{$planColumn}{$row}", $item['plan'][$week]);
                             $sheet->setCellValue("{$actualColumn}{$row}", $item['actual'][$week]);
                         }
-                        $sheet->setCellValue("J{$row}", $item['budget_total']);
-                        $sheet->setCellValue("K{$row}", $item['remaining_budget']);
-                        $sheet->setCellValue("L{$row}", $item['realization_percentage']);
+                        $sheet->setCellValue("J{$row}", '=ROUND(SUM(B'.$row.',D'.$row.',F'.$row.',H'.$row.'),2)');
+                        $sheet->setCellValue("K{$row}", '=ROUND(J'.$row.'-SUM(C'.$row.',E'.$row.',G'.$row.',I'.$row.'),2)');
+                        $sheet->setCellValue("L{$row}", '=ROUND(IFERROR(SUM(C'.$row.',E'.$row.',G'.$row.',I'.$row.')/J'.$row.'*100,0),2)');
                         $row++;
                     }
 
@@ -167,17 +164,17 @@ class LaporanRabController extends Controller
                         $actualColumn = Coordinate::stringFromColumnIndex(3 + ($week * 2));
                         $sheet->setCellValue(
                             "{$planColumn}{$sectionTotalRow}",
-                            "=SUM({$planColumn}{$firstSectionItemRow}:{$planColumn}".($sectionTotalRow - 1).')'
+                            "=ROUND(SUM({$planColumn}{$firstSectionItemRow}:{$planColumn}".($sectionTotalRow - 1).'),2)'
                         );
                         $sheet->setCellValue(
                             "{$actualColumn}{$sectionTotalRow}",
-                            "=SUM({$actualColumn}{$firstSectionItemRow}:{$actualColumn}".($sectionTotalRow - 1).')'
+                            "=ROUND(SUM({$actualColumn}{$firstSectionItemRow}:{$actualColumn}".($sectionTotalRow - 1).'),2)'
                         );
                         $actualColumns[] = "{$actualColumn}{$sectionTotalRow}";
                     }
-                    $sheet->setCellValue("J{$sectionTotalRow}", '=SUM(B'.$sectionTotalRow.',D'.$sectionTotalRow.',F'.$sectionTotalRow.',H'.$sectionTotalRow.')');
-                    $sheet->setCellValue("K{$sectionTotalRow}", '=J'.$sectionTotalRow.'-SUM('.implode(',', $actualColumns).')');
-                    $sheet->setCellValue("L{$sectionTotalRow}", '=IFERROR(SUM('.implode(',', $actualColumns).')/J'.$sectionTotalRow.'*100,0)');
+                    $sheet->setCellValue("J{$sectionTotalRow}", '=ROUND(SUM(B'.$sectionTotalRow.',D'.$sectionTotalRow.',F'.$sectionTotalRow.',H'.$sectionTotalRow.'),2)');
+                    $sheet->setCellValue("K{$sectionTotalRow}", '=ROUND(J'.$sectionTotalRow.'-SUM('.implode(',', $actualColumns).'),2)');
+                    $sheet->setCellValue("L{$sectionTotalRow}", '=ROUND(IFERROR(SUM('.implode(',', $actualColumns).')/J'.$sectionTotalRow.'*100,0),2)');
                     $row++;
                 }
 
@@ -188,12 +185,13 @@ class LaporanRabController extends Controller
                     foreach ([0, 1] as $typeOffset) {
                         $column = Coordinate::stringFromColumnIndex(2 + ($week * 2) + $typeOffset);
                         $sectionCells = array_map(fn ($sectionRow) => "{$column}{$sectionRow}", $allocationTotalRows);
-                        $sheet->setCellValue("{$column}{$row}", $sectionCells === [] ? '=0' : '=SUM('.implode(',', $sectionCells).')');
+                        $sheet->setCellValue("{$column}{$row}", $sectionCells === [] ? '=0' : '=ROUND(SUM('.implode(',', $sectionCells).'),2)');
                     }
                 }
-                $sheet->setCellValue("J{$row}", $report['totals'][$category]['budget_total']);
-                $sheet->setCellValue("K{$row}", $report['totals'][$category]['remaining_budget']);
-                $sheet->setCellValue("L{$row}", $report['totals'][$category]['realization_percentage']);
+                $sectionRows = array_values($allocationTotalRows);
+                $sheet->setCellValue("J{$row}", $sectionRows === [] ? '=0' : '=ROUND(SUM('.implode(',', array_map(fn ($sectionRow) => 'J'.$sectionRow, $sectionRows)).'),2)');
+                $sheet->setCellValue("K{$row}", '=ROUND(J'.$row.'-SUM(C'.$row.',E'.$row.',G'.$row.',I'.$row.'),2)');
+                $sheet->setCellValue("L{$row}", '=ROUND(IFERROR(SUM(C'.$row.',E'.$row.',G'.$row.',I'.$row.')/J'.$row.'*100,0),2)');
                 $row++;
 
                 continue;
@@ -209,9 +207,9 @@ class LaporanRabController extends Controller
                     $sheet->setCellValue("{$planColumn}{$row}", $item['plan'][$week]);
                     $sheet->setCellValue("{$actualColumn}{$row}", $item['actual'][$week]);
                 }
-                $sheet->setCellValue("J{$row}", $item['budget_total']);
-                $sheet->setCellValue("K{$row}", $item['remaining_budget']);
-                $sheet->setCellValue("L{$row}", $item['realization_percentage']);
+                $sheet->setCellValue("J{$row}", '=ROUND(SUM(B'.$row.',D'.$row.',F'.$row.',H'.$row.'),2)');
+                $sheet->setCellValue("K{$row}", '=ROUND(J'.$row.'-SUM(C'.$row.',E'.$row.',G'.$row.',I'.$row.'),2)');
+                $sheet->setCellValue("L{$row}", '=ROUND(IFERROR(SUM(C'.$row.',E'.$row.',G'.$row.',I'.$row.')/J'.$row.'*100,0),2)');
                 $row++;
             }
 
@@ -228,13 +226,10 @@ class LaporanRabController extends Controller
                     $sheet->setCellValue("{$column}{$row}", $formula);
                 }
             }
-            foreach ([
-                'J' => 'budget_total',
-                'K' => 'remaining_budget',
-                'L' => 'realization_percentage',
-            ] as $column => $key) {
-                $sheet->setCellValue("{$column}{$row}", $report['totals'][$category][$key]);
-            }
+            $lastItemRow = $row - 1;
+            $sheet->setCellValue("J{$row}", $firstItemRow <= $lastItemRow ? '=ROUND(SUM(J'.$firstItemRow.':J'.$lastItemRow.'),2)' : '=0');
+            $sheet->setCellValue("K{$row}", '=ROUND(J'.$row.'-SUM(C'.$row.',E'.$row.',G'.$row.',I'.$row.'),2)');
+            $sheet->setCellValue("L{$row}", '=ROUND(IFERROR(SUM(C'.$row.',E'.$row.',G'.$row.',I'.$row.')/J'.$row.'*100,0),2)');
             $row++;
         }
 
@@ -250,7 +245,7 @@ class LaporanRabController extends Controller
                 }
                 $sheet->setCellValue(
                     "{$column}{$saldoRow}",
-                    "={$previousBalance}{$column}{$totalRows['CASH_IN']}-{$column}{$totalRows['CASH_OUT']}"
+                    "=ROUND({$previousBalance}{$column}{$totalRows['CASH_IN']}-{$column}{$totalRows['CASH_OUT']},2)"
                 );
             }
         }
@@ -294,10 +289,10 @@ class LaporanRabController extends Controller
                     );
                     $sheet->setCellValue("E{$row}", "=IFERROR(D{$row}/SUM(".implode(',', $actualTotalCells)."),0)");
                 } else {
-                    $sheet->setCellValue("B{$row}", 0);
-                    $sheet->setCellValue("C{$row}", 0);
-                    $sheet->setCellValue("D{$row}", 0);
-                    $sheet->setCellValue("E{$row}", 0);
+                    $sheet->setCellValue("B{$row}", '=0');
+                    $sheet->setCellValue("C{$row}", '=0');
+                    $sheet->setCellValue("D{$row}", '=0');
+                    $sheet->setCellValue("E{$row}", '=0');
                 }
                 $row++;
             }
@@ -330,17 +325,20 @@ class LaporanRabController extends Controller
             $sheet->setCellValue("{$column}{$row}", $heading);
         }
         $row++;
+        $cashBankStartRow = $row;
         foreach ($report['cashBankReconciliation'] as $accountType => $balances) {
             $sheet->setCellValue("A{$row}", $accountType);
             $sheet->setCellValue("B{$row}", $balances['opening']);
             $sheet->setCellValue("C{$row}", $balances['income']);
             $sheet->setCellValue("D{$row}", $balances['expense']);
-            $sheet->setCellValue("E{$row}", $balances['ending']);
+            $sheet->setCellValue("E{$row}", '=ROUND(B'.$row.'+C'.$row.'-D'.$row.',2)');
             $row++;
         }
         $sheet->setCellValue("A{$row}", 'TOTAL KAS & BANK');
         foreach (['B' => 'opening', 'C' => 'income', 'D' => 'expense', 'E' => 'ending'] as $column => $key) {
-            $sheet->setCellValue("{$column}{$row}", '=SUM('.$column.($row - 2).':'.$column.($row - 1).')');
+            $sheet->setCellValue("{$column}{$row}", $row > $cashBankStartRow
+                ? '=SUM('.$column.$cashBankStartRow.':'.$column.($row - 1).')'
+                : '=0');
         }
         $cashBankTotalRow = $row;
         $sheet->getStyle('A1:L4')->getFont()->setBold(true);
@@ -348,6 +346,14 @@ class LaporanRabController extends Controller
         $sheet->getStyle('A3:L4')->getFont()->getColor()->setRGB('111827');
         $sheet->getStyle('A3:L4')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->getStyle('A3:L4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
+        foreach (['B', 'D', 'F', 'H'] as $column) {
+            $sheet->getStyle("{$column}5:{$column}{$saldoRow}")->getFill()
+                ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F3E8FF');
+        }
+        foreach (['C', 'E', 'G', 'I'] as $column) {
+            $sheet->getStyle("{$column}5:{$column}{$saldoRow}")->getFill()
+                ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D8B4FE');
+        }
         foreach ($categoryHeaderRows as $headerRow) {
             $sheet->getStyle("A{$headerRow}:L{$headerRow}")->getFont()->setBold(true);
             $sheet->getStyle("A{$headerRow}:L{$headerRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E5E7EB');
@@ -625,6 +631,16 @@ class LaporanRabController extends Controller
         return $totals;
     }
 
+    private function formatPeriodRange(string $start, string $end): string
+    {
+        $formattedStart = FinancialReportPeriod::formatDate($start);
+        $formattedEnd = FinancialReportPeriod::formatDate($end);
+
+        return $formattedStart === $formattedEnd
+            ? $formattedStart
+            : $formattedStart.' – '.$formattedEnd;
+    }
+
     private function exportPeriodSummary(
         array $period,
         string $liniUsaha,
@@ -645,11 +661,15 @@ class LaporanRabController extends Controller
             ['Bulan', 'Tanggal Realisasi', 'RAB Penerimaan', 'Realisasi Penerimaan', 'RAB Pengeluaran', 'Realisasi Pengeluaran', 'Saldo Anggaran', 'Saldo Realisasi'],
         ], null, 'A4');
         $row = 5;
+        $summaryRows = [];
+        $monthSheetInfo = [];
         foreach ($monthlyReports as $monthReport) {
             $monthSummary = $monthReport['data']['lineSummary'];
+            $sheetName = substr($monthReport['label'], 0, 31);
+            $itemCount = count($monthReport['data']['items']['CASH_IN']) + count($monthReport['data']['items']['CASH_OUT']);
             $summary->fromArray([[
                 $monthReport['label'],
-                $monthReport['start'].' – '.$monthReport['end'],
+                $this->formatPeriodRange($monthReport['start'], $monthReport['end']),
                 $monthSummary['income_budget'],
                 $monthSummary['income_actual'],
                 $monthSummary['expense_budget'],
@@ -657,8 +677,15 @@ class LaporanRabController extends Controller
                 $monthSummary['budget_balance'],
                 $monthSummary['actual_balance'],
             ]], null, 'A'.$row);
+            $summaryRows[] = $row;
+            $monthSheetInfo[$monthReport['label']] = [
+                'name' => $sheetName,
+                'first' => 5,
+                'last' => 4 + $itemCount,
+            ];
             $row++;
         }
+        $lastMonthRow = $row - 1;
         $summary->fromArray([[
             'TOTAL AKUMULASI PERIODE',
             '',
@@ -669,9 +696,50 @@ class LaporanRabController extends Controller
             $periodTotals['budget_balance'],
             $periodTotals['actual_balance'],
         ]], null, 'A'.$row);
+        foreach ($monthlyReports as $monthReport) {
+            $summaryRow = array_shift($summaryRows);
+            $monthInfo = $monthSheetInfo[$monthReport['label']];
+            $sheetReference = "'".str_replace("'", "''", $monthInfo['name'])."'!";
+            if ($monthInfo['last'] >= $monthInfo['first']) {
+                foreach ([
+                    'C' => ['Penerimaan', 'D'],
+                    'D' => ['Penerimaan', 'E'],
+                    'E' => ['Pengeluaran', 'D'],
+                    'F' => ['Pengeluaran', 'E'],
+                ] as $column => [$category, $valueColumn]) {
+                    $summary->setCellValue(
+                        $column.$summaryRow,
+                        '=ROUND(SUMIF('.$sheetReference.'$B$'.$monthInfo['first'].':$B$'.$monthInfo['last'].',"'.$category.'",'
+                            .$sheetReference.'$'.$valueColumn.'$'.$monthInfo['first'].':$'.$valueColumn.'$'.$monthInfo['last'].'),2)'
+                    );
+                }
+            } else {
+                foreach (['C', 'D', 'E', 'F'] as $column) {
+                    $summary->setCellValue($column.$summaryRow, '=0');
+                }
+            }
+            $summary->setCellValue('G'.$summaryRow, '=ROUND(C'.$summaryRow.'-E'.$summaryRow.',2)');
+            $summary->setCellValue('H'.$summaryRow, '=ROUND(D'.$summaryRow.'-F'.$summaryRow.',2)');
+        }
+        foreach (['C', 'D', 'E', 'F'] as $column) {
+            $summary->setCellValue(
+                $column.$row,
+                $lastMonthRow >= 5 ? '=ROUND(SUM('.$column.'5:'.$column.$lastMonthRow.'),2)' : '=0'
+            );
+        }
+        $summary->setCellValue('G'.$row, '=ROUND(C'.$row.'-E'.$row.',2)');
+        $summary->setCellValue('H'.$row, '=ROUND(D'.$row.'-F'.$row.',2)');
         $summary->getStyle('A1:H1')->getFont()->setBold(true)->setSize(16);
         $summary->getStyle('A4:H4')->getFont()->setBold(true);
         $summary->getStyle('A4:H4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
+        foreach (['C', 'E'] as $column) {
+            $summary->getStyle("{$column}5:{$column}{$row}")->getFill()
+                ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F3E8FF');
+        }
+        foreach (['D', 'F'] as $column) {
+            $summary->getStyle("{$column}5:{$column}{$row}")->getFill()
+                ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D8B4FE');
+        }
         $summary->getStyle('A4:H'.$row)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
         $summary->getStyle('C5:H'.$row)->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);-');
         $summary->getStyle('A'.$row.':H'.$row)->getFont()->setBold(true);
@@ -685,10 +753,7 @@ class LaporanRabController extends Controller
             $monthSheet->mergeCells('A1:G1');
             $monthSheet->setCellValue('A1', 'RINCIAN RAB - '.$monthReport['label']);
             $monthSheet->mergeCells('A2:G2');
-            $monthSheet->setCellValue(
-                'A2',
-                'Realisasi: '.$monthReport['start'].' – '.$monthReport['end'].' | RAB menggunakan anggaran bulanan penuh.'
-            );
+            $monthSheet->setCellValue('A2', 'Periode: '.$this->formatPeriodRange($monthReport['start'], $monthReport['end']));
             $monthSheet->fromArray([[
                 'COA / Pos Anggaran',
                 'Kategori',
@@ -707,20 +772,29 @@ class LaporanRabController extends Controller
                         $item['lini_usaha_label'],
                         $item['budget_total'],
                         $item['realization_total'],
-                        $item['remaining_budget'],
-                        $item['realization_percentage'],
+                        null,
+                        null,
                     ]], null, 'A'.$detailRow);
+                    $monthSheet->setCellValue('F'.$detailRow, '=ROUND(D'.$detailRow.'-E'.$detailRow.',2)');
+                    $monthSheet->setCellValue('G'.$detailRow, '=ROUND(IFERROR(E'.$detailRow.'/D'.$detailRow.'*100,0),2)');
                     $detailRow++;
                 }
             }
+            $lastDetailRow = $detailRow - 1;
+            $monthSheet->setCellValue("A{$detailRow}", 'TOTAL');
+            $monthSheet->setCellValue('D'.$detailRow, $lastDetailRow >= 5 ? '=ROUND(SUM(D5:D'.$lastDetailRow.'),2)' : '=0');
+            $monthSheet->setCellValue('E'.$detailRow, $lastDetailRow >= 5 ? '=ROUND(SUM(E5:E'.$lastDetailRow.'),2)' : '=0');
+            $monthSheet->setCellValue('F'.$detailRow, '=ROUND(D'.$detailRow.'-E'.$detailRow.',2)');
+            $monthSheet->setCellValue('G'.$detailRow, '=ROUND(IFERROR(E'.$detailRow.'/D'.$detailRow.'*100,0),2)');
             $monthSheet->getStyle('A1:G1')->getFont()->setBold(true)->setSize(14);
             $monthSheet->getStyle('A4:G4')->getFont()->setBold(true);
             $monthSheet->getStyle('A4:G4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FBAA19');
-            if ($detailRow > 5) {
-                $monthSheet->getStyle('A4:G'.($detailRow - 1))->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
-                $monthSheet->getStyle('D5:F'.($detailRow - 1))->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);-');
-                $monthSheet->getStyle('G5:G'.($detailRow - 1))->getNumberFormat()->setFormatCode('0.00"%"');
-            }
+            $monthSheet->getStyle("A4:G{$detailRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+            $monthSheet->getStyle("D5:D{$detailRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F3E8FF');
+            $monthSheet->getStyle("E5:E{$detailRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D8B4FE');
+            $monthSheet->getStyle("D5:F{$detailRow}")->getNumberFormat()->setFormatCode('"Rp" #,##0;[Red]("Rp" #,##0);-');
+            $monthSheet->getStyle("G5:G{$detailRow}")->getNumberFormat()->setFormatCode('0.00"%"');
+            $monthSheet->getStyle("A{$detailRow}:G{$detailRow}")->getFont()->setBold(true);
             foreach (range('A', 'G') as $column) {
                 $monthSheet->getColumnDimension($column)->setAutoSize(true);
             }

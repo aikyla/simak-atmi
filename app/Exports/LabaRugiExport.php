@@ -2,7 +2,7 @@
 
 namespace App\Exports;
 
-use PhpOffice\PhpSpreadsheet\Cell\Hyperlink;
+use LogicException;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -88,16 +88,9 @@ class LabaRugiExport
                 $sheet->getStyle($amountCell)->getFont()->setBold(true)->getColor()->setARGB('FFDC2626');
             }
 
-            if (isset($row['account_id'])) {
-                $sheet->getCell($amountCell)->setHyperlink(new Hyperlink(route('buku-kas.index', [
-                    'coa_id' => $row['account_id'],
-                    'start_date' => $report['tanggalMulai'],
-                    'end_date' => $report['tanggalAkhir'],
-                ])));
-                $sheet->getStyle($amountCell)->getFont()->setUnderline(true);
-            }
         }
 
+        $this->applyGeneralFormulas($sheet, $report['allRows']);
         $this->addMonthlySummarySheet($spreadsheet, $report);
 
         return response()->streamDownload(function () use ($spreadsheet) {
@@ -146,7 +139,16 @@ class LabaRugiExport
             ],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
+        foreach (['B3' => '7E57C2', 'C3' => 'EC4899'] as $cell => $color) {
+            $sheet->getStyle($cell)->getFill()->getStartColor()->setRGB($color);
+            $sheet->getStyle($cell)->getFont()->getColor()->setRGB('FFFFFF');
+        }
 
+        $lineDetailRows = [];
+        $lineSubtotalRows = [];
+        $currentSection = null;
+        $currentGroup = null;
+        $groupDetailRows = [];
         foreach ($report['businessLineReport']['rows'] as $index => $row) {
             $rowNumber = $index + 4;
             $label = isset($row['kode_akun'])
@@ -154,6 +156,14 @@ class LabaRugiExport
                 : $row['label'];
             $sheet->setCellValue('A'.$rowNumber, $label);
             $sheet->getStyle('A'.$rowNumber)->getAlignment()->setIndent(min((int) $row['depth'], 6));
+            if ($row['type'] === 'section') {
+                $currentSection = $row['label'];
+                $currentGroup = null;
+                $groupDetailRows = [];
+            } elseif ($row['type'] === 'group') {
+                $currentGroup = $row['label'];
+                $groupDetailRows = [];
+            }
 
             $fill = match ($row['type']) {
                 'section' => 'D1D5DB',
@@ -172,7 +182,7 @@ class LabaRugiExport
                 ]);
             }
 
-            foreach (['budget' => 'B', 'actual' => 'C', 'remaining' => 'D'] as $key => $column) {
+            foreach (['budget' => 'B', 'actual' => 'C'] as $key => $column) {
                 if (! isset($row[$key])) {
                     continue;
                 }
@@ -185,18 +195,47 @@ class LabaRugiExport
                     $sheet->getStyle($column.$rowNumber)->getFont()->setBold(true)->getColor()->setARGB('FFDC2626');
                 }
             }
-            if (isset($row['percentage'])) {
-                $sheet->setCellValue('E'.$rowNumber, (float) $row['percentage']);
+            if (isset($row['budget'], $row['actual'])) {
+                $sheet->setCellValue('D'.$rowNumber, '=ROUND(B'.$rowNumber.'-C'.$rowNumber.',2)');
+                $sheet->getStyle('D'.$rowNumber)->getNumberFormat()->setFormatCode(self::ACCOUNTING_FORMAT);
+                $sheet->getStyle('D'.$rowNumber)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+                if ($row['type'] === 'detail') {
+                    $sheet->setCellValue('E'.$rowNumber, '=IF(B'.$rowNumber.'=0,"-",ROUND(IFERROR(C'.$rowNumber.'/B'.$rowNumber.'*100,0),2))');
+                    if ($currentSection === 'PENDAPATAN') {
+                        $lineDetailRows['income'][] = $rowNumber;
+                    } elseif ($currentGroup !== null) {
+                        $groupDetailRows[] = $rowNumber;
+                    }
+                } elseif ($row['type'] === 'subtotal') {
+                    $key = $currentGroup === null ? 'income' : $currentGroup;
+                    $this->setSumFormula($sheet, 'B'.$rowNumber, 'B', $key === 'income' ? ($lineDetailRows['income'] ?? []) : $groupDetailRows);
+                    $this->setSumFormula($sheet, 'C'.$rowNumber, 'C', $key === 'income' ? ($lineDetailRows['income'] ?? []) : $groupDetailRows);
+                    $lineSubtotalRows[$key] = $rowNumber;
+                    $currentGroup = null;
+                    $groupDetailRows = [];
+                } elseif ($row['type'] === 'total') {
+                    $expenseSubtotalRows = array_values(array_filter(
+                        $lineSubtotalRows,
+                        fn (string|int $key) => $key !== 'income',
+                        ARRAY_FILTER_USE_KEY
+                    ));
+                    $this->setSumFormula($sheet, 'B'.$rowNumber, 'B', $expenseSubtotalRows);
+                    $this->setSumFormula($sheet, 'C'.$rowNumber, 'C', $expenseSubtotalRows);
+                } elseif ($row['type'] === 'final') {
+                    $incomeRow = $lineSubtotalRows['income'] ?? null;
+                    $expenseRow = $lineSubtotalRows['TOTAL BIAYA'] ?? null;
+                    if ($incomeRow === null || $expenseRow === null) {
+                        throw new LogicException('Laba Rugi lini usaha tidak memiliki subtotal pendapatan atau biaya.');
+                    }
+                    $sheet->setCellValue('B'.$rowNumber, '=ROUND(B'.$incomeRow.'-B'.$expenseRow.',2)');
+                    $sheet->setCellValue('C'.$rowNumber, '=ROUND(C'.$incomeRow.'-C'.$expenseRow.',2)');
+                }
+                $sheet->setCellValue('E'.$rowNumber, '=IF(B'.$rowNumber.'=0,"-",ROUND(IFERROR(C'.$rowNumber.'/B'.$rowNumber.'*100,0),2))');
                 $sheet->getStyle('E'.$rowNumber)->getNumberFormat()->setFormatCode('0.00"%"');
                 $sheet->getStyle('E'.$rowNumber)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
             }
-            if (isset($row['account_id'])) {
-                $sheet->getCell('C'.$rowNumber)->setHyperlink(new Hyperlink(route('buku-kas.index', [
-                    'coa_id' => $row['account_id'],
-                    'start_date' => $report['tanggalMulai'],
-                    'end_date' => $report['tanggalAkhir'],
-                ])));
-                $sheet->getStyle('C'.$rowNumber)->getFont()->setUnderline(true);
+            if ($row['type'] === 'total') {
+                $lineSubtotalRows['TOTAL BIAYA'] = $rowNumber;
             }
         }
 
@@ -232,7 +271,7 @@ class LabaRugiExport
             if ($isBusinessLine) {
                 $sheet->fromArray([[
                     $monthSummary['label'],
-                    $monthSummary['dates'],
+                    $monthSummary['datesLong'] ?? $monthSummary['dates'],
                     $monthSummary['income_budget'],
                     $monthSummary['income_actual'],
                     $monthSummary['expense_budget'],
@@ -243,7 +282,7 @@ class LabaRugiExport
                 $totals = $monthSummary['totals'];
                 $sheet->fromArray([[
                     $monthSummary['label'],
-                    $monthSummary['dates'],
+                    $monthSummary['datesLong'] ?? $monthSummary['dates'],
                     $totals['revenue'],
                     $totals['cost_of_sales'],
                     $totals['operating_expenses'],
@@ -268,6 +307,14 @@ class LabaRugiExport
                 $totals['profit_loss_actual'],
             ]], null, 'A'.$row);
             $amountRange = 'C4:G'.$row;
+            $lastMonthRow = $row - 1;
+            for ($monthRow = 4; $monthRow < $row; $monthRow++) {
+                $sheet->setCellValue('G'.$monthRow, '=ROUND(D'.$monthRow.'-F'.$monthRow.',2)');
+            }
+            foreach (['C', 'D', 'E', 'F'] as $column) {
+                $this->setRangeSumFormula($sheet, $column.$row, $column, 4, $lastMonthRow);
+            }
+            $this->setRangeSumFormula($sheet, 'G'.$row, 'G', 4, $lastMonthRow);
         } else {
             $totals = $report['totals'];
             $sheet->fromArray([[
@@ -282,6 +329,14 @@ class LabaRugiExport
                 $totals['net_income'],
             ]], null, 'A'.$row);
             $amountRange = 'C4:I'.$row;
+            $lastMonthRow = $row - 1;
+            for ($monthRow = 4; $monthRow < $row; $monthRow++) {
+                $sheet->setCellValue('I'.$monthRow, '=ROUND(C'.$monthRow.'-D'.$monthRow.'-E'.$monthRow.'+F'.$monthRow.'-G'.$monthRow.'-H'.$monthRow.',2)');
+            }
+            foreach (range('C', 'H') as $column) {
+                $this->setRangeSumFormula($sheet, $column.$row, $column, 4, $lastMonthRow);
+            }
+            $this->setRangeSumFormula($sheet, 'I'.$row, 'I', 4, $lastMonthRow);
         }
 
         $sheet->getStyle("A3:{$lastColumn}3")->getFont()->setBold(true);
@@ -293,6 +348,104 @@ class LabaRugiExport
             $sheet->getColumnDimension($column)->setAutoSize(true);
         }
         $spreadsheet->setActiveSheetIndex(0);
+    }
+
+    private function applyGeneralFormulas(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet, array $rows): void
+    {
+        $sectionDetailRows = [];
+        $currentSection = null;
+        $afterEarningsBeforeTax = false;
+        $taxRows = [];
+        $rowNumbersByLabel = [];
+        foreach ($rows as $index => $row) {
+            $rowNumbersByLabel[$row['label']] = $index + 4;
+        }
+
+        foreach ($rows as $index => $row) {
+            $rowNumber = $index + 4;
+            $amountCell = 'B'.$rowNumber;
+
+            if ($row['type'] === 'section') {
+                $currentSection = $row['label'];
+                $sectionDetailRows = [];
+            } elseif ($row['type'] === 'group') {
+                $childRows = [];
+                for ($childIndex = $index + 1; $childIndex < count($rows); $childIndex++) {
+                    if ((int) $rows[$childIndex]['depth'] <= (int) $row['depth']) {
+                        break;
+                    }
+                    if ((int) $rows[$childIndex]['depth'] === (int) $row['depth'] + 1
+                        && $rows[$childIndex]['amount'] !== null) {
+                        $childRows[] = $childIndex + 4;
+                    }
+                }
+                $this->setSumFormula($sheet, $amountCell, 'B', $childRows);
+            } elseif ($row['type'] === 'detail') {
+                if ($currentSection !== null) {
+                    $sectionDetailRows[] = $rowNumber;
+                }
+                if ($afterEarningsBeforeTax) {
+                    $taxRows[] = $rowNumber;
+                }
+            } elseif ($row['type'] === 'subtotal') {
+                $this->setSumFormula($sheet, $amountCell, 'B', $sectionDetailRows);
+                $currentSection = null;
+                $sectionDetailRows = [];
+            } elseif ($row['type'] === 'total') {
+                $formula = match ($row['label']) {
+                    'LABA / RUGI KOTOR (GROSS PROFIT)' => '=ROUND(B'.$this->requiredRowNumber($rowNumbersByLabel, 'TOTAL PENDAPATAN OPERASIONAL')
+                        .'-B'.$this->requiredRowNumber($rowNumbersByLabel, 'TOTAL HARGA POKOK').',2)',
+                    'LABA / RUGI OPERASIONAL (INCOME FROM OPERATION)' => '=ROUND(B'.$this->requiredRowNumber($rowNumbersByLabel, 'LABA / RUGI KOTOR (GROSS PROFIT)')
+                        .'-B'.$this->requiredRowNumber($rowNumbersByLabel, 'TOTAL BEBAN OPERASIONAL').',2)',
+                    'TOTAL PENDAPATAN & BEBAN NON OPERASIONAL (NET)' => '=ROUND(B'.$this->requiredRowNumber($rowNumbersByLabel, 'TOTAL PENDAPATAN NON OPERASIONAL')
+                        .'-B'.$this->requiredRowNumber($rowNumbersByLabel, 'TOTAL BEBAN NON OPERASIONAL').',2)',
+                    'LABA / RUGI BERSIH SEBELUM PAJAK (EBT)' => '=ROUND(B'.$this->requiredRowNumber($rowNumbersByLabel, 'LABA / RUGI OPERASIONAL (INCOME FROM OPERATION)')
+                        .'+B'.$this->requiredRowNumber($rowNumbersByLabel, 'TOTAL PENDAPATAN & BEBAN NON OPERASIONAL (NET)').',2)',
+                    default => null,
+                };
+                if ($formula !== null) {
+                    $sheet->setCellValue($amountCell, $formula);
+                }
+                if ($row['label'] === 'LABA / RUGI BERSIH SEBELUM PAJAK (EBT)') {
+                    $afterEarningsBeforeTax = true;
+                }
+            } elseif ($row['type'] === 'final') {
+                $ebtRow = $this->requiredRowNumber($rowNumbersByLabel, 'LABA / RUGI BERSIH SEBELUM PAJAK (EBT)');
+                $taxFormula = $taxRows === []
+                    ? '0'
+                    : 'SUM('.implode(',', array_map(fn (int $taxRow) => 'B'.$taxRow, $taxRows)).')';
+                $sheet->setCellValue($amountCell, '=ROUND(B'.$ebtRow.'-'.$taxFormula.',2)');
+            }
+        }
+    }
+
+    private function requiredRowNumber(array $rowNumbersByLabel, string $label): int
+    {
+        if (! isset($rowNumbersByLabel[$label])) {
+            throw new LogicException('Baris '.$label.' tidak ditemukan pada ekspor Laba Rugi.');
+        }
+
+        return $rowNumbersByLabel[$label];
+    }
+
+    private function setSumFormula(
+        \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet,
+        string $cell,
+        string $column,
+        array $rowNumbers
+    ): void {
+        $references = array_map(fn (int $row) => $column.$row, $rowNumbers);
+        $sheet->setCellValue($cell, $references === [] ? '=0' : '=ROUND(SUM('.implode(',', $references).'),2)');
+    }
+
+    private function setRangeSumFormula(
+        \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet,
+        string $cell,
+        string $column,
+        int $startRow,
+        int $endRow
+    ): void {
+        $sheet->setCellValue($cell, $endRow < $startRow ? '=0' : '=ROUND(SUM('.$column.$startRow.':'.$column.$endRow.'),2)');
     }
 
     private function filename(array $report, string $line = ''): string

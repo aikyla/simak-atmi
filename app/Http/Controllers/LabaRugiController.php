@@ -217,9 +217,6 @@ class LabaRugiController extends Controller
             'tanggalMulai' => $startDate,
             'tanggalAkhir' => $endDate,
             'period' => $period['period'],
-            'periodMode' => $period['mode'],
-            'bulanMulai' => substr($period['months'][0]['start'], 0, 7),
-            'bulanAkhir' => substr($period['months'][count($period['months']) - 1]['end'], 0, 7),
             'monthlySummary' => $monthlySummary,
             'businessLines' => MasterDeskripsi::BUSINESS_LINES,
             'businessLineReport' => $businessLineReport,
@@ -333,6 +330,7 @@ class LabaRugiController extends Controller
                 'budget' => $budgetAmount,
                 'actual' => $actualAmount,
                 'remaining' => round($budgetAmount - $actualAmount, 2),
+                'percentage' => $this->realizationPercentage($actualAmount, $budgetAmount),
             ];
 
             if ($isIncome) {
@@ -356,7 +354,13 @@ class LabaRugiController extends Controller
         }
         $incomeTotals['budget'] = round($incomeTotals['budget'], 2);
         $incomeTotals['actual'] = round($incomeTotals['actual'], 2);
-        $rows[] = $this->lineSubtotal('TOTAL PENDAPATAN', $incomeTotals['budget'], $incomeTotals['actual']);
+        $rows[] = $this->lineSubtotal(
+            'TOTAL PENDAPATAN',
+            $incomeTotals['budget'],
+            $incomeTotals['actual'],
+            'subtotal',
+            $this->realizationPercentage($incomeTotals['actual'], $incomeTotals['budget'])
+        );
 
         $rows[] = ['label' => 'PENGELUARAN', 'type' => 'section', 'depth' => 0];
         foreach (MasterDeskripsi::ALLOCATION_SECTIONS as $sectionCode => $sectionLabel) {
@@ -366,9 +370,7 @@ class LabaRugiController extends Controller
             foreach ($expenseItems[$sectionCode] as $itemRow) {
                 $rows[] = $itemRow;
             }
-            $sectionPercentage = $totalExpenseActual === 0.0
-                ? 0.0
-                : round(($sectionActual / $totalExpenseActual) * 100, 2);
+            $sectionPercentage = $this->realizationPercentage($sectionActual, $sectionBudget);
             $rows[] = $this->lineSubtotal(
                 'TOTAL '.$sectionLabel,
                 $sectionBudget,
@@ -385,9 +387,15 @@ class LabaRugiController extends Controller
             $totalExpenseBudget,
             $totalExpenseActual,
             'total',
-            $totalExpenseActual === 0.0 ? 0.0 : 100.0
+            $this->realizationPercentage($totalExpenseActual, $totalExpenseBudget)
         );
-        $rows[] = $this->lineSubtotal('PROFIT / LOSS', $profitLossBudget, $profitLossActual, 'final');
+        $rows[] = $this->lineSubtotal(
+            'PROFIT / LOSS',
+            $profitLossBudget,
+            $profitLossActual,
+            'final',
+            $this->realizationPercentage($profitLossActual, $profitLossBudget)
+        );
 
         $monthlySummary = [];
         foreach ($months as $monthPeriod) {
@@ -409,9 +417,12 @@ class LabaRugiController extends Controller
             }
             $startDay = Carbon::parse($monthPeriod['start'])->format('j');
             $endDay = Carbon::parse($monthPeriod['end'])->format('j');
+            $startDate = FinancialReportPeriod::formatDate($monthPeriod['start']);
+            $endDate = FinancialReportPeriod::formatDate($monthPeriod['end']);
             $monthlySummary[] = [
                 'label' => $monthPeriod['label'],
                 'dates' => $startDay === $endDay ? $startDay : $startDay.'–'.$endDay,
+                'datesLong' => $startDate === $endDate ? $startDate : $startDate.' – '.$endDate,
                 'income_budget' => round($monthIncomeBudget, 2),
                 'income_actual' => round($monthIncomeActual, 2),
                 'expense_budget' => round($monthExpenseBudget, 2),
@@ -502,9 +513,12 @@ class LabaRugiController extends Controller
             $totals['net_income'] = round($totals['operating_income'] + $totals['net_other'] - $totals['tax'], 2);
             $startDay = Carbon::parse($monthPeriod['start'])->format('j');
             $endDay = Carbon::parse($monthPeriod['end'])->format('j');
+            $startDate = FinancialReportPeriod::formatDate($monthPeriod['start']);
+            $endDate = FinancialReportPeriod::formatDate($monthPeriod['end']);
             $summary[] = [
                 'label' => $monthPeriod['label'],
                 'dates' => $startDay === $endDay ? $startDay : $startDay.'–'.$endDay,
+                'datesLong' => $startDate === $endDate ? $startDate : $startDate.' – '.$endDate,
                 'totals' => $totals,
             ];
         }
@@ -534,6 +548,13 @@ class LabaRugiController extends Controller
         }
 
         return $row;
+    }
+
+    private function realizationPercentage(float $actual, float $budget): ?float
+    {
+        return $budget === 0.0
+            ? null
+            : round(($actual / $budget) * 100, 2);
     }
 
     private function accountRows(Collection $accounts, Collection $accountBalances): array

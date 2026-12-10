@@ -31,6 +31,7 @@ class TransaksiController extends Controller
 
         $counterpartAccounts = ChartOfAccount::query()
             ->whereNotNull('id_ortu')
+            ->where('kode_akun', '!=', '1.120.250')
             ->whereDoesntHave('children')
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);

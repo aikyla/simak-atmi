@@ -82,7 +82,7 @@
                 @forelse($transactions as $row)
                     @php($transaction = $row['transaction'])
                     <tr>
-                        <td>{{ $transaction->tgl_transaksi->format('d/m/Y') }}</td>
+                        <td>{{ \App\Support\FinancialReportPeriod::formatDate($transaction->tgl_transaksi) }}</td>
                         <td>TRX-{{ str_pad((string) $transaction->id_transaksi, 6, '0', STR_PAD_LEFT) }}</td>
                         <td>{{ $row['budget_item']?->nama_deskripsi ?? $transaction->budgetItem?->nama_deskripsi ?? '-' }}</td>
                         <td>{{ $transaction->deskripsi }}</td>

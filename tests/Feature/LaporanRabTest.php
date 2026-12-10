@@ -188,13 +188,24 @@ class LaporanRabTest extends TestCase
         $this->recordTransaction('2026-08-09', $this->expenseItem, 500, 'Di luar rentang akhir');
 
         $this->get(route('laporan.rab', [
-            'periode_mode' => 'dates',
             'tanggal_mulai' => '2026-02-05',
             'tanggal_akhir' => '2026-08-08',
         ]))
             ->assertOk()
+            ->assertSee('RAB Penerimaan')
+            ->assertSee('Realisasi Penerimaan')
+            ->assertSee('RAB Pengeluaran')
+            ->assertSee('Realisasi Pengeluaran')
+            ->assertSee('Rp3rb')
+            ->assertSee('data-report-view-tab="rab-month-2026-02"', false)
+            ->assertSee('data-report-view-panel="rab-month-2026-02" hidden', false)
             ->assertSee('5 Februari 2026 – 8 Agustus 2026')
+            ->assertSee('5 Februari 2026')
+            ->assertSee('8 Agustus 2026')
             ->assertSee('TOTAL AKUMULASI PERIODE')
+            ->assertDontSee('Untuk rentang parsial')
+            ->assertDontSee('Realisasi dibatasi pada tanggal')
+            ->assertDontSee('name="periode_mode"', false)
             ->assertViewHas('periodTotals', function (array $totals) {
                 return $totals['income_budget'] === 3000.0
                     && $totals['income_actual'] === 100.0
@@ -208,7 +219,6 @@ class LaporanRabTest extends TestCase
             });
 
         $response = $this->get(route('laporan.rab.export', [
-            'periode_mode' => 'dates',
             'tanggal_mulai' => '2026-02-05',
             'tanggal_akhir' => '2026-08-08',
         ]));
@@ -220,7 +230,11 @@ class LaporanRabTest extends TestCase
             $spreadsheet = IOFactory::load($path);
             $this->assertCount(8, $spreadsheet->getAllSheets());
             $this->assertSame('Ringkasan Periode', $spreadsheet->getSheet(0)->getTitle());
-            $this->assertSame(3000, (int) $spreadsheet->getSheet(0)->getCell('C12')->getValue());
+            $this->assertSame('=ROUND(SUM(C5:C11),2)', $spreadsheet->getSheet(0)->getCell('C12')->getValue());
+            $this->assertSame(3000, (int) $spreadsheet->getSheet(0)->getCell('C12')->getCalculatedValue());
+            $this->assertSame('1 Februari 2026 – 28 Februari 2026', $spreadsheet->getSheet(1)->getCell('A2')->getValue());
+            $this->assertSame('=ROUND(D5-E5,2)', $spreadsheet->getSheet(1)->getCell('F5')->getValue());
+            $this->assertSame('=ROUND(IFERROR(E5/D5*100,0),2)', $spreadsheet->getSheet(1)->getCell('G5')->getValue());
         } finally {
             if (isset($spreadsheet)) {
                 $spreadsheet->disconnectWorksheets();
@@ -295,7 +309,7 @@ class LaporanRabTest extends TestCase
             $spreadsheet = IOFactory::load($path);
             $sheet = $spreadsheet->getActiveSheet();
             $this->assertSame(
-                'Periode laporan: September 2026 | Lini usaha: ARS (ATMI Recycle Studio)',
+                'Periode laporan: 1 September 2026 – 30 September 2026 | Lini usaha: ARS (ATMI Recycle Studio)',
                 $sheet->getCell('A2')->getValue()
             );
             $this->assertStringContainsString('Jasa ARS', $sheet->getCell('A6')->getValue());
@@ -475,24 +489,29 @@ class LaporanRabTest extends TestCase
             $sheet = $spreadsheet->getActiveSheet();
             $this->assertSame('LAPORAN RENCANA ANGGARAN BIAYA', $sheet->getCell('A1')->getValue());
             $this->assertSame(
-                'Periode laporan: September 2026 | Lini usaha: Semua Lini Usaha',
+                'Periode laporan: 1 September 2026 – 30 September 2026 | Lini usaha: Semua Lini Usaha',
                 $sheet->getCell('A2')->getValue()
             );
             $this->assertSame('=SUM(B6:B6)', $sheet->getCell('B7')->getValue());
-            $this->assertSame('=B7-B10', $sheet->getCell('B11')->getValue());
-            $this->assertSame('=B11+D7-D10', $sheet->getCell('D11')->getValue());
-            $this->assertEquals(1000, $sheet->getCell('J6')->getValue());
-            $this->assertEquals(100, $sheet->getCell('K6')->getValue());
-            $this->assertEquals(900, $sheet->getCell('L6')->getValue());
-            $this->assertEquals(10, $sheet->getCell('M6')->getValue());
-            $this->assertEquals(-50, $sheet->getCell('L9')->getValue());
-            $this->assertEquals(133.33, $sheet->getCell('M9')->getValue());
+            $this->assertSame('=ROUND(B7-B10,2)', $sheet->getCell('B11')->getValue());
+            $this->assertSame('=ROUND(B11+D7-D10,2)', $sheet->getCell('D11')->getValue());
+            $this->assertSame('=ROUND(SUM(B6,D6,F6,H6),2)', $sheet->getCell('J6')->getValue());
+            $this->assertSame('=ROUND(J6-SUM(C6,E6,G6,I6),2)', $sheet->getCell('K6')->getValue());
+            $this->assertSame('=ROUND(IFERROR(SUM(C6,E6,G6,I6)/J6*100,0),2)', $sheet->getCell('L6')->getValue());
+            $this->assertSame('=ROUND(J9-SUM(C9,E9,G9,I9),2)', $sheet->getCell('K9')->getValue());
+            $this->assertSame('=ROUND(IFERROR(SUM(C9,E9,G9,I9)/J9*100,0),2)', $sheet->getCell('L9')->getValue());
+            $this->assertEquals(1000, $sheet->getCell('J6')->getCalculatedValue());
+            $this->assertEquals(10, $sheet->getCell('L6')->getCalculatedValue());
+            $this->assertEquals(-50, $sheet->getCell('K9')->getCalculatedValue());
+            $this->assertEquals(133.33, $sheet->getCell('L9')->getCalculatedValue());
             $this->assertSame('FBAA19', $sheet->getStyle('A3')->getFill()->getStartColor()->getRGB());
             $this->assertSame('E5E7EB', $sheet->getStyle('A5')->getFill()->getStartColor()->getRGB());
             $this->assertSame('CBD5E1', $sheet->getStyle('A7')->getFill()->getStartColor()->getRGB());
             $this->assertSame('FBAA19', $sheet->getStyle('A11')->getFill()->getStartColor()->getRGB());
             $this->assertSame('"Rp" #,##0;[Red]("Rp" #,##0);-', $sheet->getStyle('B11')->getNumberFormat()->getFormatCode());
-            $this->assertSame('0.00"%"', $sheet->getStyle('M6')->getNumberFormat()->getFormatCode());
+            $this->assertSame('0.00"%"', $sheet->getStyle('L6')->getNumberFormat()->getFormatCode());
+            $this->assertSame('F3E8FF', $sheet->getStyle('B6')->getFill()->getStartColor()->getRGB());
+            $this->assertSame('D8B4FE', $sheet->getStyle('C6')->getFill()->getStartColor()->getRGB());
             $spreadsheet->disconnectWorksheets();
         } finally {
             if (is_file($path)) {

@@ -108,11 +108,7 @@
         gap: 6px;
     }
 
-    .period-filter-control { display: grid; gap: 8px; }
-    .period-mode-options { display: flex; gap: 14px; flex-wrap: wrap; }
-    .period-mode-options label { display: inline-flex; gap: 6px; align-items: center; color: #374151; font-size: 12px; font-weight: 600; }
-    .period-inputs { display: flex; gap: 12px; flex-wrap: wrap; border: 0; margin: 0; padding: 0; min-width: 0; }
-    .period-inputs[disabled] { display: none; }
+    .period-filter-control { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 
     .filter-field label {
         color: #374151;
@@ -138,23 +134,13 @@
         font-weight: 700;
     }
 
-    .date-select {
-        padding-right: 14px;
-        background-image: none !important;
-        appearance: none;
-        color-scheme: light;
-    }
-
-    input[type="date"].date-select::-webkit-calendar-picker-indicator {
-        cursor: pointer;
-        filter: brightness(0) invert(1);
-        opacity: 1;
-    }
-
-    input[type="date"].date-select::-webkit-inner-spin-button,
-    input[type="date"].date-select::-webkit-clear-button {
-        display: none;
-    }
+    .date-picker { position: relative; display: block; }
+    .date-picker-button { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 42px; box-sizing: border-box; padding-right: 14px; background-image: none; text-align: left; }
+    .date-picker-button:focus-visible { outline: 2px solid #60A5FA; outline-offset: 2px; }
+    .date-picker-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .date-picker-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+    .btn-filter { height: 42px; box-sizing: border-box; }
+    .filter-bar > .btn-filter { align-self: flex-end; }
 
     .period-label {
         margin: -6px 0 18px;
@@ -249,6 +235,7 @@
     }
 
     .print-only-table-body { display: none; }
+    .print-only-date { display: none; }
 
     .laporan-table th,
     .laporan-table td {
@@ -350,6 +337,48 @@
         background: #074768;
     }
 
+    .report-view-navigation {
+        display: inline-flex;
+        width: max-content;
+        max-width: 100%;
+        flex-wrap: nowrap;
+        gap: 4px;
+        margin-bottom: 16px;
+        padding: 4px;
+        border: 1px solid #CBD5E1;
+        border-radius: 999px;
+        background: #F1F5F9;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+    }
+
+    .report-view-tab {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        padding: 8px 18px;
+        border: 0;
+        border-radius: 999px;
+        color: #475569;
+        background: transparent;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .report-view-tab[aria-pressed="true"] {
+        color: #fff;
+        background: #074768;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, .16);
+    }
+
+    .report-view-tab:focus-visible {
+        outline: 2px solid #60A5FA;
+        outline-offset: 2px;
+    }
+
+    .report-view-panel[hidden] { display: none; }
+
+    .business-line-table th { background: #FBAA19; }
     .business-line-table .row-section { background: #D1D5DB; }
     .business-line-table .row-group { background: #F3F4F6; }
     .business-line-table .row-subtotal { background: #E5E7EB; }
@@ -371,9 +400,12 @@
     @media (max-width: 640px) {
         .laporan-card { padding: 18px 14px; }
         .metrics-grid-4 { grid-template-columns: 1fr; }
-        .periode-select { width: 100%; }
+        .periode-select, .date-picker { width: 100%; }
+        .date-picker-button { width: 100%; }
         .filter-field { flex: 1 1 140px; }
         .btn-filter { width: 100%; }
+        .report-view-navigation { width: 100%; gap: 2px; padding: 3px; }
+        .report-view-tab { padding: 7px 8px; font-size: 12px; }
     }
 
     @media print {
@@ -392,6 +424,7 @@
         .sidebar,
         .filter-bar,
         .report-tabs,
+        .report-view-navigation,
         .btn-action-row,
         .period-label,
         .metrics-grid-4,
@@ -445,6 +478,47 @@
         .laporan-table thead { display: table-header-group; }
         .monthly-summary-table th:last-child,
         .monthly-summary-table td:last-child { width: auto; }
+        .monthly-summary-table { table-layout: fixed !important; }
+        .business-line-summary-table th:nth-child(1),
+        .business-line-summary-table td:nth-child(1) { width: 10% !important; }
+        .business-line-summary-table th:nth-child(2),
+        .business-line-summary-table td:nth-child(2) { width: 12% !important; }
+        .business-line-summary-table th:nth-child(n+3):nth-child(-n+6),
+        .business-line-summary-table td:nth-child(n+3):nth-child(-n+6) { width: 14% !important; }
+        .business-line-summary-table th:nth-child(7),
+        .business-line-summary-table td:nth-child(7) { width: 22% !important; }
+        .business-line-detail-table th:nth-child(1),
+        .business-line-detail-table td:nth-child(1) { width: 34% !important; }
+        .business-line-detail-table th:nth-child(2),
+        .business-line-detail-table td:nth-child(2) { width: 17% !important; }
+        .business-line-detail-table th:nth-child(3),
+        .business-line-detail-table td:nth-child(3) { width: 21% !important; }
+        .business-line-detail-table th:nth-child(4),
+        .business-line-detail-table td:nth-child(4) { width: 16% !important; }
+        .business-line-detail-table th:nth-child(5),
+        .business-line-detail-table td:nth-child(5) { width: 12% !important; }
+        .general-summary-table th:nth-child(1),
+        .general-summary-table td:nth-child(1) { width: 10% !important; }
+        .general-summary-table th:nth-child(2),
+        .general-summary-table td:nth-child(2) { width: 12% !important; }
+        .general-summary-table th:nth-child(3),
+        .general-summary-table td:nth-child(3),
+        .general-summary-table th:nth-child(4),
+        .general-summary-table td:nth-child(4) { width: 11% !important; }
+        .general-summary-table th:nth-child(5),
+        .general-summary-table td:nth-child(5) { width: 12% !important; }
+        .general-summary-table th:nth-child(6),
+        .general-summary-table td:nth-child(6),
+        .general-summary-table th:nth-child(7),
+        .general-summary-table td:nth-child(7) { width: 13% !important; }
+        .general-summary-table th:nth-child(8),
+        .general-summary-table td:nth-child(8) { width: 8% !important; }
+        .general-summary-table th:nth-child(9),
+        .general-summary-table td:nth-child(9) { width: 10% !important; }
+        .report-view-panel[hidden] { display: block !important; }
+        .report-view-panel + .report-view-panel { margin-top: 16px; }
+        .screen-only-date { display: none !important; }
+        .print-only-date { display: inline !important; }
         .screen-only-table-body { display: none !important; }
         .print-only-table-body { display: table-row-group !important; }
         * {
@@ -464,8 +538,6 @@
             <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Cetak PDF
         </button>
         <a class="btn-ekspor-excel" href="{{ route('laporan.laba-rugi.export', [
-            'bulan' => $month,
-            'tahun' => $year,
             'tanggal_mulai' => $tanggalMulai,
             'tanggal_akhir' => $tanggalAkhir,
             'lini' => $displayLine,
@@ -483,11 +555,8 @@
     <form class="filter-bar" method="GET" action="{{ route('laporan.laba-rugi') }}">
         <input type="hidden" name="lini" value="{{ $displayLine }}">
         @include('laporan.partials.period-filter', [
-            'periodMode' => $periodMode,
             'tanggalMulai' => $tanggalMulai,
             'tanggalAkhir' => $tanggalAkhir,
-            'bulanMulai' => $bulanMulai,
-            'bulanAkhir' => $bulanAkhir,
         ])
         <button type="submit" class="btn-filter"><i class="fa-solid fa-filter" aria-hidden="true"></i> Tampilkan</button>
         @if ($errors->has('tanggal_mulai') || $errors->has('tanggal_akhir'))
@@ -498,15 +567,21 @@
     <p class="period-label">Periode laporan: <strong>{{ $period }}</strong></p>
 
     <nav class="report-tabs" aria-label="Pilih tampilan laporan laba rugi">
-        <a class="report-tab{{ $displayLine === 'ALL' ? ' active' : '' }}" href="{{ route('laporan.laba-rugi', ['bulan' => $month, 'tahun' => $year, 'tanggal_mulai' => $tanggalMulai, 'tanggal_akhir' => $tanggalAkhir, 'lini' => 'ALL']) }}">Laba Rugi Umum</a>
+        <a class="report-tab{{ $displayLine === 'ALL' ? ' active' : '' }}" href="{{ route('laporan.laba-rugi', ['tanggal_mulai' => $tanggalMulai, 'tanggal_akhir' => $tanggalAkhir, 'lini' => 'ALL']) }}">Laba Rugi Umum</a>
         @foreach ($businessLines as $lineCode => $lineLabel)
-            <a class="report-tab{{ $displayLine === $lineCode ? ' active' : '' }}" href="{{ route('laporan.laba-rugi', ['bulan' => $month, 'tahun' => $year, 'tanggal_mulai' => $tanggalMulai, 'tanggal_akhir' => $tanggalAkhir, 'lini' => $lineCode]) }}">{{ $lineLabel }}</a>
+            <a class="report-tab{{ $displayLine === $lineCode ? ' active' : '' }}" href="{{ route('laporan.laba-rugi', ['tanggal_mulai' => $tanggalMulai, 'tanggal_akhir' => $tanggalAkhir, 'lini' => $lineCode]) }}">{{ $lineLabel }}</a>
         @endforeach
     </nav>
 
     @if ($displayLine !== 'ALL')
+        <nav class="report-view-navigation" aria-label="Pilih tampilan Laba Rugi lini usaha" data-report-view-control>
+            <button type="button" class="report-view-tab" id="report-summary-tab" aria-controls="report-summary-panel" aria-pressed="true" data-report-view-tab="summary">Ringkasan</button>
+            <button type="button" class="report-view-tab" id="report-detail-tab" aria-controls="report-detail-panel" aria-pressed="false" data-report-view-tab="detail">Detail</button>
+        </nav>
+
+        <section class="report-view-panel" id="report-summary-panel" aria-labelledby="report-summary-tab" data-report-view-panel="summary">
         <div class="table-container">
-            <table class="laporan-table monthly-summary-table">
+            <table class="laporan-table monthly-summary-table business-line-summary-table">
                 <thead>
                     <tr>
                         <th>Bulan</th>
@@ -522,7 +597,7 @@
                     @foreach ($monthlySummary as $monthSummary)
                         <tr>
                             <td>{{ $monthSummary['label'] }}</td>
-                            <td>{{ $monthSummary['dates'] }}</td>
+                            <td><span class="screen-only-date">{{ $monthSummary['dates'] }}</span><span class="print-only-date">{{ $monthSummary['datesLong'] }}</span></td>
                             <td class="amount-cell">{{ $formatAmount($monthSummary['income_budget']) }}</td>
                             <td class="amount-cell">{{ $formatAmount($monthSummary['income_actual']) }}</td>
                             <td class="amount-cell">{{ $formatAmount($monthSummary['expense_budget']) }}</td>
@@ -541,8 +616,11 @@
                 </tbody>
             </table>
         </div>
+        </section>
+
+        <section class="report-view-panel" id="report-detail-panel" aria-labelledby="report-detail-tab" data-report-view-panel="detail" hidden>
         <div class="table-container business-line-table">
-            <table class="laporan-table">
+            <table class="laporan-table business-line-detail-table">
                 <thead>
                     <tr>
                         <th>COA / Pos Anggaran</th>
@@ -574,9 +652,11 @@
                                 </td>
                             @endforeach
                             <td class="amount-cell">
-                                @isset($row['percentage'])
+                                @if (isset($row['percentage']))
                                     {{ number_format($row['percentage'], 2, ',', '.') }}%
-                                @endisset
+                                @elseif (isset($row['budget'], $row['actual']))
+                                    -
+                                @endif
                             </td>
                         </tr>
                     @endforeach
@@ -584,129 +664,162 @@
             </table>
         </div>
         <p class="table-note">Realisasi dihitung dari tanggal yang dipilih. RAB dijumlahkan penuh untuk setiap bulan yang tersentuh rentang (tanpa prorata). Total Biaya mencakup Operasional, Overhead, dan Investasi.</p>
+        </section>
     @else
-    <div class="table-container">
-        <table class="laporan-table monthly-summary-table">
-            <thead>
-                <tr>
-                    <th>Bulan</th>
-                    <th>Rentang Aktual</th>
-                    <th>Pendapatan</th>
-                    <th>Harga Pokok</th>
-                    <th>Beban Operasional</th>
-                    <th>Pendapatan Nonoperasional</th>
-                    <th>Beban Nonoperasional</th>
-                    <th>Pajak</th>
-                    <th>Laba / Rugi Bersih</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($monthlySummary as $monthSummary)
-                    <tr>
-                        <td>{{ $monthSummary['label'] }}</td>
-                        <td>{{ $monthSummary['dates'] }}</td>
-                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['revenue']) }}</td>
-                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['cost_of_sales']) }}</td>
-                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['operating_expenses']) }}</td>
-                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['other_income']) }}</td>
-                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['other_expenses']) }}</td>
-                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['tax']) }}</td>
-                        <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['net_income']) }}</td>
-                    </tr>
-                @endforeach
-                <tr class="row-total">
-                    <td colspan="2">TOTAL AKUMULASI PERIODE</td>
-                    <td class="amount-cell">{{ $formatAmount($totals['revenue']) }}</td>
-                    <td class="amount-cell">{{ $formatAmount($totals['cost_of_sales']) }}</td>
-                    <td class="amount-cell">{{ $formatAmount($totals['operating_expenses']) }}</td>
-                    <td class="amount-cell">{{ $formatAmount($totals['other_income']) }}</td>
-                    <td class="amount-cell">{{ $formatAmount($totals['other_expenses']) }}</td>
-                    <td class="amount-cell">{{ $formatAmount($totals['tax']) }}</td>
-                    <td class="amount-cell">{{ $formatAmount($totals['net_income']) }}</td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-    <div class="metrics-grid-4">
-        <div class="metric-item-card metric-card-green">
-            <span class="metric-label metric-label-green">Total Pendapatan</span>
-            <div class="metric-val {{ $totals['revenue'] < 0 ? 'amount-negative' : 'text-val-green' }}">{{ $formatMetricAmount($totals['revenue']) }}</div>
+        <div class="metrics-grid-4">
+            <div class="metric-item-card metric-card-green" title="{{ $formatAmount($totals['revenue']) }}">
+                <span class="metric-label metric-label-green">Total Pendapatan</span>
+                <div class="metric-val {{ $totals['revenue'] < 0 ? 'amount-negative' : 'text-val-green' }}" aria-label="{{ $formatAmount($totals['revenue']) }}">{{ $formatMetricAmount($totals['revenue']) }}</div>
+            </div>
+            <div class="metric-item-card metric-card-red" title="{{ $formatAmount($totals['operating_expenses']) }}">
+                <span class="metric-label metric-label-red">Total Beban Operasi</span>
+                <div class="metric-val {{ $totals['operating_expenses'] < 0 ? 'amount-negative' : 'text-val-red' }}" aria-label="{{ $formatAmount($totals['operating_expenses']) }}">{{ $formatMetricAmount($totals['operating_expenses']) }}</div>
+            </div>
+            <div class="metric-item-card metric-card-blue" title="{{ $formatAmount($totals['net_other']) }}">
+                <span class="metric-label metric-label-blue">Net Pendapatan/Beban Lain-Lain</span>
+                <div class="metric-val {{ $totals['net_other'] < 0 ? 'amount-negative' : 'text-val-blue' }}" aria-label="{{ $formatAmount($totals['net_other']) }}">{{ $formatMetricAmount($totals['net_other']) }}</div>
+            </div>
+            <div class="metric-item-card metric-card-amber" title="{{ $formatAmount($totals['net_income']) }}">
+                <span class="metric-label metric-label-amber">Laba Bersih (Setelah Pajak)</span>
+                <div class="metric-val {{ $totals['net_income'] < 0 ? 'amount-negative' : 'text-val-green' }}" aria-label="{{ $formatAmount($totals['net_income']) }}">{{ $formatMetricAmount($totals['net_income']) }}</div>
+            </div>
         </div>
-        <div class="metric-item-card metric-card-red">
-            <span class="metric-label metric-label-red">Total Beban Operasi</span>
-            <div class="metric-val {{ $totals['operating_expenses'] < 0 ? 'amount-negative' : 'text-val-red' }}">{{ $formatMetricAmount($totals['operating_expenses']) }}</div>
-        </div>
-        <div class="metric-item-card metric-card-blue">
-            <span class="metric-label metric-label-blue">Net Pendapatan/Beban Lain-Lain</span>
-            <div class="metric-val {{ $totals['net_other'] < 0 ? 'amount-negative' : 'text-val-blue' }}">{{ $formatMetricAmount($totals['net_other']) }}</div>
-        </div>
-        <div class="metric-item-card metric-card-amber">
-            <span class="metric-label metric-label-amber">Laba Bersih (Setelah Pajak)</span>
-            <div class="metric-val {{ $totals['net_income'] < 0 ? 'amount-negative' : 'text-val-green' }}">{{ $formatMetricAmount($totals['net_income']) }}</div>
-        </div>
-    </div>
 
-    <div class="table-container">
-        <div class="scrollable-table-container" style="width: 100%; cursor: grab; overflow-x: auto; -webkit-overflow-scrolling: touch;">
-        <table class="laporan-table">
-            <thead>
-                <tr>
-                    <th>Chart of Accounts</th>
-                    <th>Nominal</th>
-                </tr>
-            </thead>
-            <tbody class="screen-only-table-body">
-                @foreach ($rows as $row)
-                    <tr class="{{ match ($row['type']) {
-                        'section' => 'row-section',
-                        'group' => 'row-group',
-                        'subtotal' => 'row-subtotal',
-                        'total' => 'row-total',
-                        'final' => 'row-final',
-                        default => 'row-detail',
-                    } }}">
-                        <td style="padding-left: {{ 12 + ($row['depth'] * 18) }}px">{{ $row['label'] }}</td>
-                        <td>
-                            @if ($row['amount'] !== null)
-                                @if (isset($row['account_id']))
-                                    <a class="account-amount-link {{ $row['amount'] < 0 ? 'amount-negative' : '' }}" href="{{ route('buku-kas.index', ['coa_id' => $row['account_id'], 'start_date' => $tanggalMulai, 'end_date' => $tanggalAkhir]) }}">{{ $formatAmount($row['amount']) }}</a>
-                                @else
-                                    <span class="{{ $row['amount'] < 0 ? 'amount-negative' : '' }}">{{ $formatAmount($row['amount']) }}</span>
-                                @endif
-                            @endif
-                        </td>
-                    </tr>
-                @endforeach
-            </tbody>
-            <tbody class="print-only-table-body">
-                @foreach ($allRows as $row)
-                    <tr class="{{ match ($row['type']) {
-                        'section' => 'row-section',
-                        'group' => 'row-group',
-                        'subtotal' => 'row-subtotal',
-                        'total' => 'row-total',
-                        'final' => 'row-final',
-                        default => 'row-detail',
-                    } }}">
-                        <td style="padding-left: {{ 12 + ($row['depth'] * 18) }}px">{{ $row['label'] }}</td>
-                        <td>
-                            @if ($row['amount'] !== null)
-                                @if (isset($row['account_id']))
-                                    <a class="account-amount-link {{ $row['amount'] < 0 ? 'amount-negative' : '' }}" href="{{ route('buku-kas.index', ['coa_id' => $row['account_id'], 'start_date' => $tanggalMulai, 'end_date' => $tanggalAkhir]) }}">{{ $formatAmount($row['amount']) }}</a>
-                                @else
-                                    <span class="{{ $row['amount'] < 0 ? 'amount-negative' : '' }}">{{ $formatAmount($row['amount']) }}</span>
-                                @endif
-                            @endif
-                        </td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-        </div>
-    </div>
-    <p class="pagination-summary">
-        Menampilkan {{ $rows->count() }} baris laporan
-    </p>
+        <nav class="report-view-navigation" aria-label="Pilih tampilan Laba Rugi Umum" data-report-view-control>
+            <button type="button" class="report-view-tab" id="report-summary-tab" aria-controls="report-summary-panel" aria-pressed="true" data-report-view-tab="summary">Ringkasan</button>
+            <button type="button" class="report-view-tab" id="report-detail-tab" aria-controls="report-detail-panel" aria-pressed="false" data-report-view-tab="detail">Detail</button>
+        </nav>
+
+        <section class="report-view-panel" id="report-summary-panel" aria-labelledby="report-summary-tab" data-report-view-panel="summary">
+            <div class="table-container">
+                <table class="laporan-table monthly-summary-table general-summary-table">
+                    <thead>
+                        <tr>
+                            <th>Bulan</th>
+                            <th>Rentang Aktual</th>
+                            <th>Pendapatan</th>
+                            <th>Harga Pokok</th>
+                            <th>Beban Operasional</th>
+                            <th>Pendapatan Nonoperasional</th>
+                            <th>Beban Nonoperasional</th>
+                            <th>Pajak</th>
+                            <th>Laba / Rugi Bersih</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($monthlySummary as $monthSummary)
+                            <tr>
+                                <td>{{ $monthSummary['label'] }}</td>
+                                <td><span class="screen-only-date">{{ $monthSummary['dates'] }}</span><span class="print-only-date">{{ $monthSummary['datesLong'] }}</span></td>
+                                <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['revenue']) }}</td>
+                                <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['cost_of_sales']) }}</td>
+                                <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['operating_expenses']) }}</td>
+                                <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['other_income']) }}</td>
+                                <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['other_expenses']) }}</td>
+                                <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['tax']) }}</td>
+                                <td class="amount-cell">{{ $formatAmount($monthSummary['totals']['net_income']) }}</td>
+                            </tr>
+                        @endforeach
+                        <tr class="row-total">
+                            <td colspan="2">TOTAL AKUMULASI PERIODE</td>
+                            <td class="amount-cell">{{ $formatAmount($totals['revenue']) }}</td>
+                            <td class="amount-cell">{{ $formatAmount($totals['cost_of_sales']) }}</td>
+                            <td class="amount-cell">{{ $formatAmount($totals['operating_expenses']) }}</td>
+                            <td class="amount-cell">{{ $formatAmount($totals['other_income']) }}</td>
+                            <td class="amount-cell">{{ $formatAmount($totals['other_expenses']) }}</td>
+                            <td class="amount-cell">{{ $formatAmount($totals['tax']) }}</td>
+                            <td class="amount-cell">{{ $formatAmount($totals['net_income']) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="report-view-panel" id="report-detail-panel" aria-labelledby="report-detail-tab" data-report-view-panel="detail" hidden>
+            <div class="table-container">
+                <div class="scrollable-table-container" style="width: 100%; cursor: grab; overflow-x: auto; -webkit-overflow-scrolling: touch;">
+                    <table class="laporan-table">
+                        <thead>
+                            <tr>
+                                <th>Chart of Accounts</th>
+                                <th>Nominal</th>
+                            </tr>
+                        </thead>
+                        <tbody class="screen-only-table-body">
+                            @foreach ($rows as $row)
+                                <tr class="{{ match ($row['type']) {
+                                    'section' => 'row-section',
+                                    'group' => 'row-group',
+                                    'subtotal' => 'row-subtotal',
+                                    'total' => 'row-total',
+                                    'final' => 'row-final',
+                                    default => 'row-detail',
+                                } }}">
+                                    <td style="padding-left: {{ 12 + ($row['depth'] * 18) }}px">{{ $row['label'] }}</td>
+                                    <td>
+                                        @if ($row['amount'] !== null)
+                                            @if (isset($row['account_id']))
+                                                <a class="account-amount-link {{ $row['amount'] < 0 ? 'amount-negative' : '' }}" href="{{ route('buku-kas.index', ['coa_id' => $row['account_id'], 'start_date' => $tanggalMulai, 'end_date' => $tanggalAkhir]) }}">{{ $formatAmount($row['amount']) }}</a>
+                                            @else
+                                                <span class="{{ $row['amount'] < 0 ? 'amount-negative' : '' }}">{{ $formatAmount($row['amount']) }}</span>
+                                            @endif
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tbody class="print-only-table-body">
+                            @foreach ($allRows as $row)
+                                <tr class="{{ match ($row['type']) {
+                                    'section' => 'row-section',
+                                    'group' => 'row-group',
+                                    'subtotal' => 'row-subtotal',
+                                    'total' => 'row-total',
+                                    'final' => 'row-final',
+                                    default => 'row-detail',
+                                } }}">
+                                    <td style="padding-left: {{ 12 + ($row['depth'] * 18) }}px">{{ $row['label'] }}</td>
+                                    <td>
+                                        @if ($row['amount'] !== null)
+                                            @if (isset($row['account_id']))
+                                                <a class="account-amount-link {{ $row['amount'] < 0 ? 'amount-negative' : '' }}" href="{{ route('buku-kas.index', ['coa_id' => $row['account_id'], 'start_date' => $tanggalMulai, 'end_date' => $tanggalAkhir]) }}">{{ $formatAmount($row['amount']) }}</a>
+                                            @else
+                                                <span class="{{ $row['amount'] < 0 ? 'amount-negative' : '' }}">{{ $formatAmount($row['amount']) }}</span>
+                                            @endif
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <p class="pagination-summary">
+                Menampilkan {{ $rows->count() }} baris laporan
+            </p>
+        </section>
     @endif
 </div>
+<script>
+    (() => {
+        document.querySelectorAll('[data-report-view-control]').forEach(control => {
+            const tabs = control.querySelectorAll('[data-report-view-tab]');
+            const panels = control.parentElement.querySelectorAll('[data-report-view-panel]');
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const selectedView = tab.dataset.reportViewTab;
+
+                    tabs.forEach(option => {
+                        option.setAttribute('aria-pressed', String(option === tab));
+                    });
+                    panels.forEach(panel => {
+                        panel.hidden = panel.dataset.reportViewPanel !== selectedView;
+                    });
+                });
+            });
+        });
+    })();
+</script>
+@include('laporan.partials.print-link-free')
 @endsection

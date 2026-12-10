@@ -3,7 +3,6 @@
 @section('title', 'Input Transaksi - SIMAK ATMI')
 
 @section('content')
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/css/tom-select.css">
 <style>
     .header-section { 
     margin-bottom: 24px; 
@@ -213,18 +212,13 @@
     outline: none; 
     }
 
-    .transaction-coa-search,
-    .transaction-coa-search .ts-wrapper {
+    .transaction-coa-search {
+        position: relative;
         width: 100%;
     }
 
-    .transaction-coa-search .ts-wrapper.input-gray {
-        padding: 0;
-        border: 0;
-        background: transparent;
-    }
-
-    .transaction-coa-search .ts-control {
+    .transaction-coa-search-input {
+        width: 100%;
         min-height: 46px;
         padding: 12px 16px;
         border: 1px solid #E5E7EB;
@@ -232,33 +226,64 @@
         color: #1F2937;
         background: #EFEFEF;
         font-size: 14px;
-        box-shadow: none;
+        outline: none;
     }
 
-    .transaction-coa-search .ts-wrapper.focus .ts-control {
+    .transaction-coa-search-input:focus {
         border-color: #09354C;
         background: #FFF;
-        box-shadow: none;
     }
 
-    .bulk-table .ts-wrapper {
-        width: 100%;
-        min-width: 150px;
-    }
-
-    .bulk-table .ts-wrapper .ts-control {
+    .bulk-table .transaction-coa-search-input {
         min-height: 35px;
         padding: 8px;
-        border: 1px solid #D1D5DB;
+        border-color: #D1D5DB;
         border-radius: 6px;
-        color: #1F2937;
         background: #FFF;
         font-size: 12.5px;
-        box-shadow: none;
     }
 
-    .ts-dropdown {
+    .transaction-coa-options {
+        position: fixed;
         z-index: 3001;
+        display: none;
+        max-height: 260px;
+        overflow-y: auto;
+        border: 1px solid #D1D5DB;
+        border-radius: 8px;
+        background: #FFF;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, .16);
+    }
+
+    .transaction-coa-options.is-open {
+        display: block;
+    }
+
+    .transaction-coa-option {
+        display: block;
+        width: 100%;
+        padding: 9px 12px;
+        border: 0;
+        background: #FFF;
+        color: #1F2937;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .transaction-coa-option:hover,
+    .transaction-coa-option.is-active {
+        background: #EAF3F8;
+    }
+
+    .transaction-coa-empty {
+        padding: 10px 12px;
+        color: #6B7280;
+        font-size: 13px;
+    }
+
+    .transaction-coa-native-select {
+        display: none;
     }
 
     .btn-add-row { 
@@ -441,7 +466,7 @@
             </div>
 
             <div class="form-group-transaksi">
-                <label class="form-label-transaksi" for="singleCounterpartId">Kode & Nama COA</label>
+                <label class="form-label-transaksi" for="singleCounterpartSearch">Kode & Nama COA</label>
                 <div class="transaction-coa-search">
                     <select class="input-gray transaction-counterpart-select" id="singleCounterpartId" name="transactions[0][counterpart_coa_id]" required>
                         <option value="">Ketik kode atau nama COA...</option>
@@ -581,47 +606,162 @@
         budget: @json($transactionBudgetOptions)
     };
 
-    function ensureTomSelectLoaded() {
-        if (window.TomSelect) {
-            return Promise.resolve();
-        }
-        if (!window.tomSelectLoadPromise) {
-            window.tomSelectLoadPromise = new Promise((resolve, reject) => {
-                const script = document.createElement('script');
-                script.src = 'https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/js/tom-select.complete.min.js';
-                script.onload = () => window.TomSelect
-                    ? resolve()
-                    : reject(new Error('Tom Select did not initialize.'));
-                script.onerror = () => reject(new Error('Tom Select could not be loaded.'));
-                document.head.appendChild(script);
-            });
-        }
-        return window.tomSelectLoadPromise;
-    }
+    let transactionCoaSearchSequence = 0;
 
     function initializeCoaSearch(select) {
-        if (window.TomSelect && !select.tomselect) {
-            new TomSelect(select, {
-                create: false,
-                maxOptions: null,
-                placeholder: 'Ketik kode atau nama COA...',
-                searchField: ['text'],
-                dropdownParent: 'body',
-            });
+        if (select.dataset.coaSearchReady === 'true') {
+            return;
         }
+
+        const wrapper = select.closest('.transaction-coa-search') || document.createElement('div');
+        if (!select.closest('.transaction-coa-search')) {
+            wrapper.className = 'transaction-coa-search';
+            select.parentNode.insertBefore(wrapper, select);
+            wrapper.append(select);
+        }
+
+        const input = document.createElement('input');
+        const searchId = `transaction-coa-search-${++transactionCoaSearchSequence}`;
+        input.type = 'search';
+        input.className = 'transaction-coa-search-input';
+        input.id = searchId;
+        input.placeholder = 'Ketik kode atau nama COA...';
+        input.autocomplete = 'off';
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-expanded', 'false');
+        input.setAttribute('aria-label', 'Cari kode atau nama COA');
+        input.required = select.required;
+        if (select.id === 'singleCounterpartId') {
+            input.id = 'singleCounterpartSearch';
+        }
+
+        const options = document.createElement('div');
+        options.className = 'transaction-coa-options';
+        options.setAttribute('role', 'listbox');
+        wrapper.insertBefore(input, select);
+        wrapper.insertBefore(options, select);
+        select.classList.add('transaction-coa-native-select');
+        select.required = false;
+        select.dataset.coaSearchReady = 'true';
+        input.value = select.selectedOptions[0]?.value ? select.selectedOptions[0].textContent.trim() : '';
+
+        let activeIndex = -1;
+        let filteredOptions = [];
+
+        function positionOptions() {
+            const rect = input.getBoundingClientRect();
+            const availableBelow = window.innerHeight - rect.bottom - 8;
+            const placeAbove = availableBelow < 150 && rect.top > availableBelow;
+            const maxHeight = Math.max(100, Math.min(260, placeAbove ? rect.top - 8 : availableBelow));
+            options.style.left = `${rect.left}px`;
+            options.style.width = `${rect.width}px`;
+            options.style.maxHeight = `${maxHeight}px`;
+            options.style.top = placeAbove
+                ? `${Math.max(8, rect.top - Math.min(260, maxHeight))}px`
+                : `${rect.bottom}px`;
+        }
+
+        function closeOptions() {
+            options.classList.remove('is-open');
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+            activeIndex = -1;
+        }
+
+        function selectOption(option) {
+            select.value = option.value;
+            input.value = option.textContent;
+            input.setCustomValidity('');
+            closeOptions();
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function renderOptions() {
+            const keyword = input.value.trim().toLocaleLowerCase('id-ID');
+            filteredOptions = Array.from(select.options)
+                .filter(option => option.value !== '')
+                .filter(option => option.textContent.trim().toLocaleLowerCase('id-ID').includes(keyword));
+            options.replaceChildren();
+            activeIndex = -1;
+
+            if (filteredOptions.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'transaction-coa-empty';
+                empty.textContent = 'COA tidak ditemukan.';
+                options.append(empty);
+            } else {
+                filteredOptions.forEach((option, index) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'transaction-coa-option';
+                    button.id = `${searchId}-option-${index}`;
+                    button.setAttribute('role', 'option');
+                    button.setAttribute('aria-selected', 'false');
+                    button.textContent = option.textContent.trim();
+                    button.addEventListener('mousedown', event => event.preventDefault());
+                    button.addEventListener('click', () => selectOption(option));
+                    options.append(button);
+                });
+            }
+
+            positionOptions();
+            options.classList.add('is-open');
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function setActiveOption(index) {
+            const buttons = options.querySelectorAll('.transaction-coa-option');
+            if (buttons.length === 0) {
+                return;
+            }
+            activeIndex = (index + buttons.length) % buttons.length;
+            buttons.forEach((button, buttonIndex) => {
+                const isActive = buttonIndex === activeIndex;
+                button.classList.toggle('is-active', isActive);
+                button.setAttribute('aria-selected', String(isActive));
+            });
+            input.setAttribute('aria-activedescendant', buttons[activeIndex].id);
+            buttons[activeIndex].scrollIntoView({ block: 'nearest' });
+        }
+
+        input.addEventListener('focus', renderOptions);
+        input.addEventListener('input', () => {
+            const selectedText = select.selectedOptions[0]?.textContent.trim() || '';
+            if (input.value.trim() !== selectedText) {
+                select.value = '';
+                input.setCustomValidity(input.value.trim() ? 'Pilih COA dari daftar hasil pencarian.' : '');
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            renderOptions();
+        });
+        input.addEventListener('keydown', event => {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setActiveOption(activeIndex + 1);
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                setActiveOption(activeIndex < 0 ? filteredOptions.length - 1 : activeIndex - 1);
+            } else if (event.key === 'Enter' && activeIndex >= 0) {
+                event.preventDefault();
+                selectOption(filteredOptions[activeIndex]);
+            } else if (event.key === 'Escape') {
+                closeOptions();
+            }
+        });
+        input.addEventListener('blur', () => {
+            window.setTimeout(closeOptions, 120);
+        });
+        select.addEventListener('change', () => {
+            const selectedOption = select.selectedOptions[0];
+            if (selectedOption?.value) {
+                input.value = selectedOption.textContent.trim();
+                input.setCustomValidity('');
+            }
+        });
     }
 
-    const tomSelectReady = ensureTomSelectLoaded();
-    tomSelectReady.then(() => {
-        document.querySelectorAll('.transaction-counterpart-select').forEach(initializeCoaSearch);
-    }).catch(error => {
-        console.error('Pencarian COA tidak dapat dimuat:', error);
-        const alert = document.createElement('div');
-        alert.className = 'form-alert';
-        alert.setAttribute('role', 'alert');
-        alert.textContent = 'Pencarian COA tidak dapat dimuat. COA tetap dapat dipilih dari daftar.';
-        document.querySelector('#viewSingleInput .transaksi-card').prepend(alert);
-    });
+    document.querySelectorAll('.transaction-counterpart-select').forEach(initializeCoaSearch);
 
     const periodLockAlert = document.getElementById('periodLockAlert');
     const periodLockEndpoint = @json(route('transaksi.check-period-lock'));
@@ -873,9 +1013,6 @@
         row.querySelector('[data-field="amount"]').value = values.amount || '';
         counterpartSelect.value = values.counterpart_coa_id || '';
         initializeCoaSearch(counterpartSelect);
-        if (!window.TomSelect) {
-            tomSelectReady.then(() => initializeCoaSearch(counterpartSelect)).catch(() => {});
-        }
         updateSourceSelect(sourceSelect, fundSelect.value, values.source_coa_id);
         fundSelect.addEventListener('change', () => updateSourceSelect(sourceSelect, fundSelect.value));
         typeSelect.addEventListener('change', () => updateBudgetOptions(budgetSelect, typeSelect.value, counterpartSelect.value));

@@ -41,6 +41,7 @@
     .filter-bar { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
     .filter-field { display: grid; gap: 6px; }
     .filter-field label { color: #374151; font-size: 12px; font-weight: 700; }
+    .filter-label { color: #374151; font-size: 12px; font-weight: 700; }
     .periode-select {
         width: 190px;
         padding: 10px 38px 10px 14px;
@@ -58,10 +59,14 @@
         font-size: 14px;
         font-weight: 700;
     }
-    .date-select { padding-right: 14px; background-image: none !important; appearance: none; color-scheme: light; }
-    input[type="date"].date-select::-webkit-calendar-picker-indicator { cursor: pointer; filter: brightness(0) invert(1); opacity: 1; }
-    input[type="date"].date-select::-webkit-inner-spin-button,
-    input[type="date"].date-select::-webkit-clear-button { display: none; }
+    .period-filter-control { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+    .date-picker { position: relative; display: block; }
+    .date-picker-button { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 42px; box-sizing: border-box; padding-right: 14px; background-image: none; text-align: left; }
+    .date-picker-button:focus-visible { outline: 2px solid #60A5FA; outline-offset: 2px; }
+    .date-picker-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .date-picker-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+    .btn-filter { height: 42px; box-sizing: border-box; }
+    .filter-bar > .btn-filter { align-self: flex-end; }
     .period-label { margin: -6px 0 18px; color: #4B5563; font-size: 13px; }
     .print-period { display: none; margin-top: 4px; color: #4B5563; font-size: 12px; }
     .filter-error { flex-basis: 100%; color: #B91C1C; font-size: 12px; }
@@ -91,6 +96,16 @@
     .metric-label-blue { color: #1E40AF; }
     .metric-label-amber { color: #92400E; }
     .metric-val { max-width: 100%; overflow: visible; font-size: clamp(15px, 1.5vw, 24px); font-weight: 800; letter-spacing: -.5px; line-height: 1.25; overflow-wrap: anywhere; white-space: normal; }
+    .balance-status-label {
+        display: inline-block;
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: #FEE2E2;
+        color: #B91C1C;
+        font-size: clamp(11px, 1.1vw, 16px);
+        line-height: 1.2;
+        white-space: nowrap;
+    }
     .text-val-green { color: #047857; }
     .text-val-red { color: #B91C1C; }
     .text-val-blue { color: #1D4ED8; }
@@ -137,7 +152,8 @@
     @media (max-width: 640px) {
         .laporan-card { padding: 18px 14px; }
         .metrics-grid-4 { grid-template-columns: 1fr; }
-        .periode-select { width: 100%; }
+        .periode-select, .date-picker { width: 100%; }
+        .date-picker-button { width: 100%; }
         .filter-field { flex: 1 1 140px; }
         .btn-filter { width: 100%; }
     }
@@ -205,7 +221,8 @@
             <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Cetak PDF
         </button>
         <a class="btn-ekspor-excel" href="{{ route('laporan.neraca.export', [
-            'tanggal' => $tanggal,
+            'tanggal_mulai' => $tanggalMulai,
+            'tanggal_akhir' => $tanggalAkhir,
         ]) }}">
             <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Ekspor Excel
         </a>
@@ -218,14 +235,17 @@
         <p>{{ $period }}</p>
     </div>
     <form class="filter-bar" method="GET" action="{{ route('laporan.neraca') }}">
-        <div class="filter-field">
-            <label for="tanggal">Tanggal saldo (per tanggal)</label>
-            <input class="periode-select date-select" type="date" name="tanggal" id="tanggal" value="{{ $tanggal }}">
-        </div>
+        @include('laporan.partials.period-filter', [
+            'tanggalMulai' => $tanggalMulai,
+            'tanggalAkhir' => $tanggalAkhir,
+        ])
         <button type="submit" class="btn-filter"><i class="fa-solid fa-filter" aria-hidden="true"></i> Tampilkan</button>
+        @if ($errors->has('tanggal_mulai') || $errors->has('tanggal_akhir'))
+            <div class="filter-error">{{ $errors->first('tanggal_mulai') ?: $errors->first('tanggal_akhir') }}</div>
+        @endif
     </form>
 
-    <p class="period-label">Posisi saldo kumulatif per <strong>{{ \Carbon\Carbon::parse($tanggalAkhir)->format('d/m/Y') }}</strong>.</p>
+    <p class="period-label">Posisi saldo kumulatif per <strong>{{ \App\Support\FinancialReportPeriod::formatDate($tanggalAkhir) }}</strong>.</p>
 
     <div class="metrics-grid-4">
         <div class="metric-item-card metric-card-green">
@@ -243,7 +263,11 @@
         <div class="metric-item-card metric-card-amber">
             <span class="metric-label metric-label-amber">Balance Check</span>
             <div class="metric-val {{ $totals['is_balanced'] ? 'text-val-green' : 'text-val-red' }}" title="{{ $totals['is_balanced'] ? 'BALANCED' : 'NOT BALANCED: '.$formatAccountingAmount(abs($totals['balance_difference'])) }}">
-                {{ $totals['is_balanced'] ? 'BALANCED' : 'NOT BALANCED' }}
+                @if ($totals['is_balanced'])
+                    BALANCED
+                @else
+                    <span class="balance-status-label">NOT BALANCED</span>
+                @endif
                 @unless ($totals['is_balanced'])
                     <small style="display: block; font-size: .75em; white-space: normal;">Selisih: {{ $formatAccountingAmount(abs($totals['balance_difference'])) }}</small>
                 @endunless
@@ -328,4 +352,5 @@
         Menampilkan {{ $rows->count() }} baris laporan
     </p>
 </div>
+@include('laporan.partials.print-link-free')
 @endsection

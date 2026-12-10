@@ -3,10 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\ChartOfAccount;
+use App\Support\FinancialReportPeriod;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xls;
 use Symfony\Component\HttpFoundation\Response;
 
 class NeracaController extends Controller
@@ -34,10 +41,184 @@ class NeracaController extends Controller
     public function exportExcel(Request $request): Response
     {
         $report = $this->report($request);
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Neraca');
+        $sheet->mergeCells('A1:B1');
+        $sheet->setCellValue('A1', 'Laporan Neraca');
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(16);
+        $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->mergeCells('A2:B2');
+        $sheet->setCellValue('A2', $report['period']);
+        $sheet->getStyle('A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $summaryLabels = [
+            3 => ['Total Aset', 'TOTAL ASET (TOTAL ASSETS)'],
+            4 => ['Total Liabilities', 'TOTAL LIABILITAS (TOTAL LIABILITIES)'],
+            5 => ['Total Equities', 'TOTAL EKUITAS (TOTAL EQUITIES)'],
+        ];
+        foreach ($summaryLabels as $rowNumber => [$label]) {
+            $sheet->setCellValue('A'.$rowNumber, $label);
+            $sheet->getStyle('A'.$rowNumber)->getFont()->setBold(true);
+        }
+        $sheet->setCellValue('A6', 'Balance Difference');
+        $sheet->setCellValue('B6', '=ROUND(B3-B4-B5,2)');
+        $sheet->setCellValue('A7', 'Balance Check');
+        $sheet->setCellValue('B7', '=IF(B6=0,"BALANCED","NOT BALANCED")');
+        $sheet->getStyle('A6:A7')->getFont()->setBold(true);
+        $sheet->getStyle('B3:B6')->getNumberFormat()->setFormatCode('"Rp" #,##0.00;[Red]("Rp" #,##0.00)');
+        $sheet->getStyle('B3:B6')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
 
-        return response($this->spreadsheetXml($report), 200, [
-            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="neraca-'.$report['tanggalAkhir'].'.xls"',
+        $headerRow = 8;
+        $sheet->fromArray(['Chart of Accounts', 'Saldo'], null, 'A'.$headerRow);
+        $sheet->getStyle("A{$headerRow}:B{$headerRow}")->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => 'FBAA19'],
+            ],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+        ]);
+        $dataStartRow = $headerRow + 1;
+        $currentEarningsRow = null;
+        $sectionDetailRows = [];
+        $sectionTotals = [];
+        $activeSection = null;
+
+        foreach ($report['allRows'] as $index => $row) {
+            $rowNumber = $dataStartRow + $index;
+            $labelCell = 'A'.$rowNumber;
+            $amountCell = 'B'.$rowNumber;
+            $sheet->setCellValue($labelCell, $row['label']);
+            $sheet->getStyle($labelCell)->getAlignment()->setIndent(min((int) $row['depth'], 6));
+
+            $fill = match ($row['type']) {
+                'section' => 'D1D5DB',
+                'group' => 'F3F4F6',
+                'total' => 'E5E7EB',
+                'final' => 'FBAA19',
+                default => null,
+            };
+            if ($fill !== null) {
+                $sheet->getStyle("A{$rowNumber}:B{$rowNumber}")->applyFromArray([
+                    'font' => ['bold' => true],
+                    'fill' => [
+                        'fillType' => Fill::FILL_SOLID,
+                        'startColor' => ['rgb' => $fill],
+                    ],
+                ]);
+            }
+
+            if ($row['type'] === 'section') {
+                $activeSection = match ($row['label']) {
+                    'ASET (ASSETS)' => 'assets',
+                    'LIABILITAS (LIABILITIES)' => 'liabilities',
+                    'EKUITAS (EQUITIES)' => 'equities',
+                    default => null,
+                };
+                if ($activeSection !== null) {
+                    $sectionDetailRows[$activeSection] = [];
+                }
+            } elseif ($row['type'] === 'group') {
+                $childRows = [];
+                for ($childIndex = $index + 1; $childIndex < count($report['allRows']); $childIndex++) {
+                    if ((int) $report['allRows'][$childIndex]['depth'] <= (int) $row['depth']) {
+                        break;
+                    }
+                    if ((int) $report['allRows'][$childIndex]['depth'] === (int) $row['depth'] + 1) {
+                        $childRows[] = $dataStartRow + $childIndex;
+                    }
+                }
+                $sheet->setCellValue($amountCell, $childRows === []
+                    ? '=0'
+                    : '=ROUND(SUM('.implode(',', array_map(fn (int $childRow) => 'B'.$childRow, $childRows)).'),2)');
+            } elseif ($row['label'] === 'Laba / (Rugi) Periode Berjalan') {
+                $currentEarningsRow = $rowNumber;
+            } elseif ($row['type'] === 'detail' && $activeSection !== null) {
+                $sectionDetailRows[$activeSection][] = $rowNumber;
+                $sheet->setCellValue($amountCell, (float) $row['amount']);
+            } elseif ($row['type'] === 'total') {
+                $sectionName = match ($row['label']) {
+                    'TOTAL ASET (TOTAL ASSETS)' => 'assets',
+                    'TOTAL LIABILITAS (TOTAL LIABILITIES)' => 'liabilities',
+                    'TOTAL EKUITAS (TOTAL EQUITIES)' => 'equities',
+                    default => null,
+                };
+                if ($sectionName !== null) {
+                    $sectionTotals[$sectionName] = $rowNumber;
+                    $detailRefs = array_map(fn (int $detailRow) => 'B'.$detailRow, $sectionDetailRows[$sectionName] ?? []);
+                    if ($sectionName === 'equities' && $currentEarningsRow !== null) {
+                        $detailRefs[] = 'B'.$currentEarningsRow;
+                    }
+                    $sheet->setCellValue($amountCell, $detailRefs === []
+                        ? '=0'
+                        : '=ROUND(SUM('.implode(',', $detailRefs).'),2)');
+                }
+            } elseif ($row['type'] === 'final') {
+                $sheet->setCellValue(
+                    $amountCell,
+                    '=ROUND(B'.($sectionTotals['liabilities'] ?? $rowNumber).'+B'.($sectionTotals['equities'] ?? $rowNumber).',2)'
+                );
+            }
+
+            if ($row['amount'] !== null || in_array($row['type'], ['group', 'total', 'final'], true)) {
+                $sheet->getStyle($amountCell)->getNumberFormat()->setFormatCode('"Rp" #,##0.00;[Red]("Rp" #,##0.00)');
+                $sheet->getStyle($amountCell)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+                if ($row['amount'] !== null && (float) $row['amount'] < 0) {
+                    $sheet->getStyle($amountCell)->getFont()->getColor()->setRGB('DC2626');
+                }
+            }
+        }
+
+        $earningsSheet = $spreadsheet->createSheet();
+        $earningsSheet->setTitle('Perhitungan Laba Rugi');
+        $earningsSheet->fromArray(['Akun', 'Kontribusi Laba / Rugi'], null, 'A1');
+        $earningsSheet->getStyle('A1:B1')->getFont()->setBold(true);
+        $earningsRow = 2;
+        foreach ($report['earningsComponents'] as $component) {
+            $earningsSheet->setCellValue('A'.$earningsRow, $component['label']);
+            $earningsSheet->setCellValue('B'.$earningsRow, $component['amount']);
+            $earningsRow++;
+        }
+        $earningsTotalRow = $earningsRow;
+        $earningsSheet->setCellValue('A'.$earningsTotalRow, 'TOTAL LABA / RUGI');
+        $earningsSheet->setCellValue(
+            'B'.$earningsTotalRow,
+            $earningsRow > 2 ? '=ROUND(SUM(B2:B'.($earningsRow - 1).'),2)' : '=0'
+        );
+        $earningsSheet->getStyle("A{$earningsTotalRow}:B{$earningsTotalRow}")->getFont()->setBold(true);
+        $earningsSheet->getStyle('B2:B'.$earningsTotalRow)->getNumberFormat()->setFormatCode('"Rp" #,##0.00;[Red]("Rp" #,##0.00)');
+        $earningsSheet->getColumnDimension('A')->setAutoSize(true);
+        $earningsSheet->getColumnDimension('B')->setAutoSize(true);
+
+        if ($currentEarningsRow !== null) {
+            $sheet->setCellValue('B'.$currentEarningsRow, "='Perhitungan Laba Rugi'!B{$earningsTotalRow}");
+        }
+        foreach ($summaryLabels as $rowNumber => [, $totalLabel]) {
+            $totalRow = null;
+            foreach ($report['allRows'] as $index => $row) {
+                if ($row['label'] === $totalLabel) {
+                    $totalRow = $dataStartRow + $index;
+                    break;
+                }
+            }
+            if ($totalRow !== null) {
+                $sheet->setCellValue('B'.$rowNumber, '=B'.$totalRow);
+            }
+        }
+        $sheet->getStyle('A1:B'.($dataStartRow + count($report['allRows']) - 1))
+            ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getColumnDimension('A')->setWidth(72);
+        $sheet->getColumnDimension('B')->setWidth(24);
+        $spreadsheet->setActiveSheetIndex(0);
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            try {
+                (new Xls($spreadsheet))->save('php://output');
+            } finally {
+                $spreadsheet->disconnectWorksheets();
+            }
+        }, 'neraca-'.$report['tanggalAkhir'].'.xls', [
+            'Content-Type' => 'application/vnd.ms-excel',
         ]);
     }
 
@@ -51,17 +232,39 @@ class NeracaController extends Controller
             'tanggal_akhir' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
         ]);
 
-        $month = (int) ($filters['bulan'] ?? date('m'));
-        $year = (int) ($filters['tahun'] ?? date('Y'));
-        $monthStart = Carbon::create($year, $month, 1)->startOfMonth();
-        $monthEnd = $monthStart->copy()->endOfMonth();
-        $endDate = $filters['tanggal']
-            ?? $filters['tanggal_akhir']
-            ?? $monthEnd->toDateString();
+        $today = now()->startOfDay();
+        if (isset($filters['tanggal_mulai']) || isset($filters['tanggal_akhir'])) {
+            if (empty($filters['tanggal_mulai']) || empty($filters['tanggal_akhir'])) {
+                throw ValidationException::withMessages([
+                    'tanggal_mulai' => 'Isi tanggal mulai dan tanggal akhir untuk laporan.',
+                ]);
+            }
+
+            $startDate = Carbon::createFromFormat('Y-m-d', $filters['tanggal_mulai'])->toDateString();
+            $endDate = Carbon::createFromFormat('Y-m-d', $filters['tanggal_akhir'])->toDateString();
+        } elseif (isset($filters['tanggal'])) {
+            $startDate = $filters['tanggal'];
+            $endDate = $filters['tanggal'];
+        } elseif (isset($filters['bulan']) || isset($filters['tahun'])) {
+            $month = (int) ($filters['bulan'] ?? $today->month);
+            $year = (int) ($filters['tahun'] ?? $today->year);
+            $startDate = Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
+            $endDate = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+        } else {
+            $startDate = $today->copy()->startOfMonth()->toDateString();
+            $endDate = $today->toDateString();
+        }
+
+        if (Carbon::parse($startDate)->greaterThan(Carbon::parse($endDate))) {
+            throw ValidationException::withMessages([
+                'tanggal_mulai' => 'Tanggal mulai tidak boleh melewati tanggal akhir.',
+                'tanggal_akhir' => 'Tanggal akhir tidak boleh sebelum tanggal mulai.',
+            ]);
+        }
+
         $asOfDate = Carbon::parse($endDate);
         $month = $asOfDate->month;
         $year = $asOfDate->year;
-        $startDate = $asOfDate->copy()->startOfMonth()->toDateString();
 
         $balances = DB::table('detail_transaksi')
             ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
@@ -89,11 +292,12 @@ class NeracaController extends Controller
         $liabilityAccounts = $accounts->filter(fn (ChartOfAccount $account) => str_starts_with($account->kode_akun, '2'))->values();
         $equityAccounts = $accounts->filter(fn (ChartOfAccount $account) => str_starts_with($account->kode_akun, '3'))->values();
 
+        $earningsComponents = $this->currentYearEarningsComponents($accounts, $year, $endDate);
         $totals = [
             'assets' => $this->totalBalance($assetAccounts, $accountBalances),
             'liabilities' => $this->totalBalance($liabilityAccounts, $accountBalances),
             'posted_equities' => $this->totalBalance($equityAccounts, $accountBalances),
-            'current_earnings' => $this->currentYearEarnings($accounts, $year, $endDate),
+            'current_earnings' => round(array_sum(array_column($earningsComponents, 'amount')), 2),
         ];
         $totals['equities'] = round($totals['posted_equities'] + $totals['current_earnings'], 2);
         $totals['liabilities_and_equities'] = round($totals['liabilities'] + $totals['equities'], 2);
@@ -126,7 +330,7 @@ class NeracaController extends Controller
             ->sortDesc()
             ->values();
 
-        $period = 'Posisi per '.$asOfDate->format('j').' '.self::MONTHS[$month].' '.$year;
+        $period = 'Posisi saldo kumulatif per '.FinancialReportPeriod::formatDate($asOfDate);
 
         return [
             'month' => $month,
@@ -138,8 +342,8 @@ class NeracaController extends Controller
             'allRows' => $rows,
             'tanggalMulai' => $startDate,
             'tanggalAkhir' => $asOfDate->toDateString(),
-            'tanggal' => $asOfDate->toDateString(),
             'period' => $period,
+            'earningsComponents' => $earningsComponents,
         ];
     }
 
@@ -211,7 +415,7 @@ class NeracaController extends Controller
         return $accounts->contains(fn (ChartOfAccount $child) => (int) $child->id_ortu === (int) $account->id_coa);
     }
 
-    private function currentYearEarnings(Collection $accounts, int $year, string $endDate): float
+    private function currentYearEarningsComponents(Collection $accounts, int $year, string $endDate): array
     {
         $periodBalances = DB::table('detail_transaksi')
             ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
@@ -225,7 +429,7 @@ class NeracaController extends Controller
             ->get()
             ->keyBy('id_coa');
 
-        $earnings = 0.0;
+        $components = [];
         foreach ($accounts as $account) {
             if ($this->hasChildren($account, $accounts)) {
                 continue;
@@ -236,86 +440,19 @@ class NeracaController extends Controller
             $credit = (float) ($amount->total_kredit ?? 0);
 
             if (in_array($prefix, ['4', '7'], true)) {
-                $earnings += (float) $account->opening_balance + $credit - $debit;
+                $contribution = (float) $account->opening_balance + $credit - $debit;
             } elseif (in_array($prefix, ['5', '6', '8'], true)) {
-                $earnings -= (float) $account->opening_balance + $debit - $credit;
+                $contribution = -((float) $account->opening_balance + $debit - $credit);
+            } else {
+                continue;
             }
+
+            $components[] = [
+                'label' => $account->kode_akun.' - '.$account->nama_akun,
+                'amount' => $contribution,
+            ];
         }
 
-        return round($earnings, 2);
-    }
-
-    private function spreadsheetXml(array $report): string
-    {
-        $borders = '<Borders>'.
-            '<Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/>'.
-            '<Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/>'.
-            '<Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>'.
-            '<Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/>'.
-            '</Borders>';
-        $cellStyle = fn (string $id, string $font = '', string $fill = '', string $alignment = '', string $numberFormat = '') => '<Style ss:ID="'.$id.'">'.$font.$fill.$alignment.$numberFormat.$borders.'</Style>';
-        $xml = '<?xml version="1.0" encoding="UTF-8"?>'.
-            '<?mso-application progid="Excel.Sheet"?>'.
-            '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" '.
-            'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'.
-            '<Styles>'.
-            '<Style ss:ID="Title"><Font ss:Bold="1" ss:Size="16"/><Alignment ss:Horizontal="Center"/></Style>'.
-            '<Style ss:ID="Period"><Font ss:Italic="1" ss:Color="#4B5563"/><Alignment ss:Horizontal="Center"/></Style>'.
-            $cellStyle('Header', '<Font ss:Bold="1"/>', '<Interior ss:Color="#FBAA19" ss:Pattern="Solid"/>', '<Alignment ss:Horizontal="Center"/>').
-            $cellStyle('SummaryLabel', '<Font ss:Bold="1"/>').
-            $cellStyle('SummaryAmount', '', '', '<Alignment ss:Horizontal="Right"/>', '<NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red](&quot;Rp&quot; #,##0.00)"/>').
-            $cellStyle('Section', '<Font ss:Bold="1"/>', '<Interior ss:Color="#D1D5DB" ss:Pattern="Solid"/>').
-            $cellStyle('Group', '<Font ss:Bold="1"/>', '<Interior ss:Color="#F3F4F6" ss:Pattern="Solid"/>').
-            $cellStyle('Total', '<Font ss:Bold="1"/>', '<Interior ss:Color="#E5E7EB" ss:Pattern="Solid"/>', '', '<NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red](&quot;Rp&quot; #,##0.00)"/>').
-            $cellStyle('Final', '<Font ss:Bold="1"/>', '<Interior ss:Color="#FBAA19" ss:Pattern="Solid"/>', '', '<NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red](&quot;Rp&quot; #,##0.00)"/>').
-            $cellStyle('Amount', '', '', '<Alignment ss:Horizontal="Right"/>', '<NumberFormat ss:Format="&quot;Rp&quot; #,##0.00;[Red](&quot;Rp&quot; #,##0.00)"/>');
-        for ($depth = 0; $depth <= 6; $depth++) {
-            $xml .= $cellStyle('Label'.$depth, '', '', '<Alignment ss:Indent="'.$depth.'"/>');
-        }
-        $xml .= '</Styles><Worksheet ss:Name="Neraca"><Table><Column ss:Width="520"/><Column ss:AutoFitWidth="1" ss:Width="190"/>';
-        $xml .= '<Row><Cell ss:MergeAcross="1" ss:StyleID="Title"><Data ss:Type="String">Laporan Neraca</Data></Cell></Row>';
-        $xml .= '<Row><Cell ss:MergeAcross="1" ss:StyleID="Period"><Data ss:Type="String">'.$this->xmlEscape($report['period']).'</Data></Cell></Row>';
-        $xml .= '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Total Aset</Data></Cell>'.$this->xmlAmount($report['totals']['assets'], 'SummaryAmount').'</Row>';
-        $xml .= '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Total Liabilities</Data></Cell>'.$this->xmlAmount($report['totals']['liabilities'], 'SummaryAmount').'</Row>';
-        $xml .= '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Total Equities</Data></Cell>'.$this->xmlAmount($report['totals']['equities'], 'SummaryAmount').'</Row>';
-        $balanceStatus = $report['totals']['is_balanced']
-            ? 'BALANCED'
-            : 'NOT BALANCED (Rp'.number_format(abs($report['totals']['balance_difference']), 0, ',', '.').')';
-        $xml .= '<Row><Cell ss:StyleID="SummaryLabel"><Data ss:Type="String">Balance Check</Data></Cell><Cell ss:StyleID="SummaryAmount"><Data ss:Type="String">'.$balanceStatus.'</Data></Cell></Row>';
-        $xml .= '<Row><Cell ss:StyleID="Header"><Data ss:Type="String">Chart of Accounts</Data></Cell><Cell ss:StyleID="Header"><Data ss:Type="String">Saldo</Data></Cell></Row>';
-
-        foreach ($report['allRows'] as $row) {
-            $style = match ($row['type']) {
-                'section' => 'Section',
-                'group' => 'Group',
-                'total' => 'Total',
-                'final' => 'Final',
-                default => 'Label'.min($row['depth'], 6),
-            };
-            $amountStyle = match ($row['type']) {
-                'section' => 'Section',
-                'group' => 'Group',
-                'total' => 'Total',
-                'final' => 'Final',
-                default => 'Amount',
-            };
-            $xml .= '<Row><Cell ss:StyleID="'.$style.'"><Data ss:Type="String">'.$this->xmlEscape($row['label']).'</Data></Cell>';
-            $xml .= $row['amount'] === null
-                ? '<Cell ss:StyleID="'.$amountStyle.'"/>'
-                : $this->xmlAmount((float) $row['amount'], $amountStyle);
-            $xml .= '</Row>';
-        }
-
-        return $xml.'</Table></Worksheet></Workbook>';
-    }
-
-    private function xmlAmount(float $amount, string $style = 'Amount'): string
-    {
-        return '<Cell ss:StyleID="'.$style.'"><Data ss:Type="Number">'.number_format($amount, 2, '.', '').'</Data></Cell>';
-    }
-
-    private function xmlEscape(string $value): string
-    {
-        return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        return $components;
     }
 }

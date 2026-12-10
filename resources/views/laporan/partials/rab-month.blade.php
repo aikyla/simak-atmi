@@ -7,6 +7,7 @@
     $endingBalance = $report['endingBalance'];
     $weekRanges = $report['weekRanges'];
     $monthName = $monthReport['label'];
+    $panelId = sprintf('rab-month-%d-%02d', $tahun, $bulan);
     $rangeParameters = [
         'tanggal_mulai' => $monthReport['start'],
         'tanggal_akhir' => $monthReport['end'],
@@ -15,11 +16,8 @@
         ? '(Rp'.number_format(abs($amount), 0, ',', '.').')'
         : 'Rp'.number_format($amount, 0, ',', '.');
 @endphp
-<section class="monthly-rab-detail">
+<section class="monthly-rab-detail report-view-panel" id="{{ $panelId }}" aria-labelledby="{{ $panelId }}-tab" data-report-view-panel="{{ $panelId }}" hidden>
     <h2 class="monthly-rab-heading">{{ $monthName }}</h2>
-    @if (! $monthReport['full_month'])
-        <p class="table-note">Realisasi dibatasi pada tanggal {{ $monthReport['start'] }}–{{ $monthReport['end'] }}; anggaran tetap memakai nilai penuh bulan ini.</p>
-    @endif
     <div class="table-container">
         <div class="scrollable-table-container" style="width: 100%; cursor: grab; overflow-x: auto; -webkit-overflow-scrolling: touch;">
         <table class="rab-table rab-detail-screen-table">
@@ -35,7 +33,7 @@
                 </tr>
                 <tr>
                     @for($week = 1; $week <= 4; $week++)
-                        <th style="width: 120px;">Planing</th>
+                        <th style="width: 120px;">Planning</th>
                         <th style="width: 120px;">Riil</th>
                     @endfor
                 </tr>
