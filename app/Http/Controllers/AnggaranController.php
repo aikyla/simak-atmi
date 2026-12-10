@@ -27,16 +27,16 @@ class AnggaranController extends Controller
         $tahun = (int) $request->get('tahun', date('Y'));
         $bulan = (int) $request->get('bulan', date('n'));
 
+        $rawBudgets = Budget::where('tahun', $tahun)
+            ->where('bulan', $bulan)
+            ->get();
+
         $deskripsis = MasterDeskripsi::with('coa')
             ->orderBy('urutan', 'asc')
             ->get();
 
         $cashInItems = $deskripsis->where('kategori', 'CASH_IN');
         $cashOutItems = $deskripsis->where('kategori', 'CASH_OUT');
-
-        $rawBudgets = Budget::where('tahun', $tahun)
-            ->where('bulan', $bulan)
-            ->get();
         $periodLocked = PeriodLock::query()
             ->where('month', $bulan)
             ->where('year', $tahun)
@@ -46,6 +46,7 @@ class AnggaranController extends Controller
         $existingBudgets = [];
         foreach ($rawBudgets as $b) {
             $existingBudgets[$b->id_deskripsi] = [
+                'id_budget' => $b->id_budget,
                 'minggu_1' => $b->minggu_1,
                 'minggu_2' => $b->minggu_2,
                 'minggu_3' => $b->minggu_3,
@@ -61,6 +62,7 @@ class AnggaranController extends Controller
             foreach ($sourceBudgets as $b) {
                 if (! isset($existingBudgets[$b->id_deskripsi])) {
                     $existingBudgets[$b->id_deskripsi] = [
+                        'id_budget' => null,
                         'minggu_1' => $b->minggu_1,
                         'minggu_2' => $b->minggu_2,
                         'minggu_3' => $b->minggu_3,
@@ -68,12 +70,14 @@ class AnggaranController extends Controller
                     ];
                 }
             }
+
         }
 
         $coas = ChartOfAccount::whereNotNull('id_ortu')
             ->where('kode_akun', '!=', '1.120.250')
             ->orderBy('kode_akun', 'asc')
             ->get();
+        $businessLines = MasterDeskripsi::BUSINESS_LINES;
 
         return view('anggaran.index', compact(
             'cashInItems',
@@ -82,7 +86,8 @@ class AnggaranController extends Controller
             'tahun',
             'bulan',
             'coas',
-            'periodLocked'
+            'periodLocked',
+            'businessLines'
         ));
     }
 
@@ -390,18 +395,45 @@ class AnggaranController extends Controller
 
     public function storeDeskripsi(Request $request)
     {
+        $request->merge([
+            'bulan' => $request->input('month', $request->input('bulan')),
+            'tahun' => $request->input('year', $request->input('tahun')),
+        ]);
         $request->validate([
             'nama_deskripsi' => 'required|string|max:255',
             'id_coa'         => 'required|exists:coa,id_coa',
             'kategori'       => 'required|in:CASH_IN,CASH_OUT',
+            'lini_usaha'     => 'nullable|in:'.implode(',', array_keys(MasterDeskripsi::BUSINESS_LINES)),
+            'bulan'          => 'required|integer|between:1,12',
+            'tahun'          => 'required|integer|between:2000,2100',
         ]);
 
-        $item = MasterDeskripsi::create([
-            'nama_deskripsi' => trim($request->nama_deskripsi),
-            'id_coa'         => $request->id_coa,
-            'kategori'       => $request->kategori,
-            'urutan'         => (int) MasterDeskripsi::max('urutan') + 1,
-        ]);
+        [$item, $budget] = DB::transaction(function () use ($request) {
+            $item = MasterDeskripsi::create([
+                'nama_deskripsi' => trim($request->nama_deskripsi),
+                'id_coa'         => $request->id_coa,
+                'kategori'       => $request->kategori,
+                'lini_usaha'     => $request->input('lini_usaha') ?: MasterDeskripsi::DEFAULT_BUSINESS_LINE,
+                'urutan'         => (int) MasterDeskripsi::max('urutan') + 1,
+            ]);
+
+            $budget = Budget::updateOrCreate(
+                [
+                    'id_deskripsi' => $item->id_deskripsi,
+                    'bulan' => (int) $request->bulan,
+                    'tahun' => (int) $request->tahun,
+                ],
+                [
+                    'minggu_1' => 0,
+                    'minggu_2' => 0,
+                    'minggu_3' => 0,
+                    'minggu_4' => 0,
+                    'created_by' => Auth::id(),
+                ]
+            );
+
+            return [$item, $budget];
+        });
 
         $this->reindexUrutan();
 
@@ -422,6 +454,7 @@ class AnggaranController extends Controller
             'nama_deskripsi' => 'required|string|max:255',
             'id_coa'         => 'required|exists:coa,id_coa',
             'kategori'       => 'required|in:CASH_IN,CASH_OUT',
+            'lini_usaha'     => 'nullable|in:'.implode(',', array_keys(MasterDeskripsi::BUSINESS_LINES)),
         ]);
 
         $previousName = $deskripsi->nama_deskripsi;
@@ -429,6 +462,7 @@ class AnggaranController extends Controller
             'nama_deskripsi' => trim($request->nama_deskripsi),
             'id_coa'         => $request->id_coa,
             'kategori'       => $request->kategori,
+            'lini_usaha'     => $request->input('lini_usaha') ?: ($deskripsi->lini_usaha ?: MasterDeskripsi::DEFAULT_BUSINESS_LINE),
         ]);
 
         $this->reindexUrutan();
@@ -447,14 +481,30 @@ class AnggaranController extends Controller
     public function updateUrutan(Request $request)
     {
         $request->validate([
-            'id'   => 'required|exists:master_deskripsi,id_deskripsi',
+            'id'   => 'required|exists:budgets,id_budget',
             'arah' => 'required|in:up,down',
+            'tahun' => 'required|integer',
+            'bulan' => 'required|integer|between:1,12',
         ]);
 
-        $item = MasterDeskripsi::findOrFail($request->id);
+        $budget = Budget::query()
+            ->whereKey($request->id)
+            ->where('tahun', $request->tahun)
+            ->where('bulan', $request->bulan)
+            ->firstOrFail();
+        $item = MasterDeskripsi::findOrFail($budget->id_deskripsi);
 
-        $semua = MasterDeskripsi::orderBy('urutan')->orderBy('id_deskripsi')->pluck('id_deskripsi')->all();
-        $sekelompok = MasterDeskripsi::where('kategori', $item->kategori)
+        $periodDescriptionIds = Budget::query()
+            ->where('tahun', $request->tahun)
+            ->where('bulan', $request->bulan)
+            ->pluck('id_deskripsi');
+        $semua = MasterDeskripsi::whereIn('id_deskripsi', $periodDescriptionIds)
+            ->orderBy('urutan')
+            ->orderBy('id_deskripsi')
+            ->pluck('id_deskripsi')
+            ->all();
+        $sekelompok = MasterDeskripsi::whereIn('id_deskripsi', $periodDescriptionIds)
+            ->where('kategori', $item->kategori)
             ->orderBy('urutan')
             ->orderBy('id_deskripsi')
             ->pluck('id_deskripsi')
@@ -497,14 +547,37 @@ class AnggaranController extends Controller
     {
         $deskripsi = MasterDeskripsi::findOrFail($id);
         $deleted = DB::transaction(function () use ($deskripsi) {
-            $deskripsi->newQuery()
+            $deskripsi = $deskripsi->newQuery()
                 ->whereKey($deskripsi->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($deskripsi->budgets()->exists() || $deskripsi->transaksi()->exists()) {
+            if ($deskripsi->transaksi()->exists()) {
                 return false;
             }
+
+            $budgets = $deskripsi->budgets()->lockForUpdate()->get([
+                'id_budget',
+                'minggu_1',
+                'minggu_2',
+                'minggu_3',
+                'minggu_4',
+            ]);
+
+            $hasNonZeroBudget = $budgets->contains(function (Budget $budget): bool {
+                return collect([
+                    $budget->minggu_1,
+                    $budget->minggu_2,
+                    $budget->minggu_3,
+                    $budget->minggu_4,
+                ])->contains(fn ($amount): bool => (float) $amount !== 0.0);
+            });
+
+            if ($hasNonZeroBudget) {
+                return false;
+            }
+
+            $deskripsi->budgets()->delete();
 
             return $deskripsi->delete();
         });
@@ -538,8 +611,12 @@ class AnggaranController extends Controller
 
     private function redirectToAnggaran(Request $request)
     {
-        $tahun = $request->filled('tahun') ? (int) $request->tahun : (int) date('Y');
-        $bulan = $request->filled('bulan') ? (int) $request->bulan : (int) date('n');
+        $tahun = $request->filled('year')
+            ? (int) $request->year
+            : ($request->filled('tahun') ? (int) $request->tahun : (int) date('Y'));
+        $bulan = $request->filled('month')
+            ? (int) $request->month
+            : ($request->filled('bulan') ? (int) $request->bulan : (int) date('n'));
         $bulan = max(1, min(12, $bulan));
 
         return redirect()->route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan]);

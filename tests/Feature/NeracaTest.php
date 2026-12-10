@@ -8,6 +8,7 @@ use App\Models\Transaksi;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class NeracaTest extends TestCase
@@ -95,8 +96,9 @@ class NeracaTest extends TestCase
 
         $this->get(route('laporan.neraca', ['bulan' => 9, 'tahun' => 2026]))
             ->assertOk()
-            ->assertSee('1–30 September 2026')
-            ->assertSee('saldo kumulatif s.d.')
+            ->assertSee('Posisi saldo kumulatif per 30 September 2026')
+            ->assertSee('Posisi saldo kumulatif per')
+            ->assertDontSee('name="periode_mode"', false)
             ->assertSee('Rp1.100')
             ->assertSee('Rp100')
             ->assertSee('Rp1.000')
@@ -117,6 +119,7 @@ class NeracaTest extends TestCase
         $this->get(route('laporan.neraca', ['bulan' => 10, 'tahun' => 2026]))
             ->assertOk()
             ->assertSee('NOT BALANCED')
+            ->assertSee('class="balance-status-label">NOT BALANCED</span>', false)
             ->assertSee('class="metric-val text-val-red"', false)
             ->assertSee('class="metric-val amount-negative"', false)
             ->assertSee('class="amount-link amount-negative"', false)
@@ -158,23 +161,81 @@ class NeracaTest extends TestCase
         $this->addDetail('2026-09-10', $this->accounts['liability'], 0, 200);
         $this->addDetail('2026-09-10', $this->accounts['revenue'], 0, 300);
 
-        $this->get(route('laporan.neraca.export', [
+        $response = $this->get(route('laporan.neraca.export', [
             'bulan' => 9,
             'tahun' => 2026,
             'tanggal_mulai' => '2026-09-01',
             'tanggal_akhir' => '2026-09-15',
+        ]));
+        $response
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/vnd.ms-excel')
+            ->assertHeader('Content-Disposition', 'attachment; filename=neraca-2026-09-15.xls');
+
+        $path = tempnam(sys_get_temp_dir(), 'neraca-');
+        try {
+            file_put_contents($path, $response->streamedContent());
+            $spreadsheet = IOFactory::load($path);
+            $sheet = $spreadsheet->getActiveSheet();
+            $this->assertSame('Posisi saldo kumulatif per 15 September 2026', $sheet->getCell('A2')->getValue());
+            $this->assertSame('Chart of Accounts', $sheet->getCell('A3')->getValue());
+            $this->assertSame('Saldo', $sheet->getCell('B3')->getValue());
+            $this->assertSame('FBAA19', $sheet->getStyle('A3')->getFill()->getStartColor()->getRGB());
+            $exportedLabels = [];
+            $totalRows = [];
+            for ($row = 1; $row <= $sheet->getHighestRow(); $row++) {
+                $label = $sheet->getCell('A'.$row)->getValue();
+                $exportedLabels[] = $label;
+                if (in_array($label, [
+                    'TOTAL ASET (TOTAL ASSETS)',
+                    'TOTAL LIABILITAS (TOTAL LIABILITIES)',
+                    'TOTAL EKUITAS (TOTAL EQUITIES)',
+                ], true)) {
+                    $totalRows[$label] = $row;
+                }
+            }
+            $this->assertNotContains('Balance Difference', $exportedLabels);
+            $this->assertNotContains('Balance Check', $exportedLabels);
+            $this->assertSame(500, (int) $sheet->getCell('B'.$totalRows['TOTAL ASET (TOTAL ASSETS)'])->getCalculatedValue());
+            $this->assertSame(200, (int) $sheet->getCell('B'.$totalRows['TOTAL LIABILITAS (TOTAL LIABILITIES)'])->getCalculatedValue());
+            $this->assertSame(300, (int) $sheet->getCell('B'.$totalRows['TOTAL EKUITAS (TOTAL EQUITIES)'])->getCalculatedValue());
+            $earningsSheet = $spreadsheet->getSheetByName('Perhitungan Laba Rugi');
+            $this->assertNotNull($earningsSheet);
+            $earningsRow = null;
+            for ($row = 4; $row <= $sheet->getHighestRow(); $row++) {
+                if ($sheet->getCell('A'.$row)->getValue() === 'Laba / (Rugi) Periode Berjalan') {
+                    $earningsRow = $row;
+                    break;
+                }
+            }
+            $this->assertNotNull($earningsRow);
+            $this->assertStringStartsWith("='Perhitungan Laba Rugi'!B", $sheet->getCell('B'.$earningsRow)->getValue());
+            $spreadsheet->disconnectWorksheets();
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+    }
+
+    public function test_date_range_uses_end_date_for_balance_sheet_snapshot(): void
+    {
+        $this->addDetail('2026-09-10', $this->accounts['asset'], 500, 0);
+        $this->addDetail('2026-09-10', $this->accounts['revenue'], 0, 500);
+        $this->addDetail('2026-09-20', $this->accounts['asset'], 200, 0);
+        $this->addDetail('2026-09-20', $this->accounts['revenue'], 0, 200);
+
+        $this->get(route('laporan.neraca', [
+            'tanggal_mulai' => '2026-09-10',
+            'tanggal_akhir' => '2026-09-20',
         ]))
             ->assertOk()
-            ->assertHeader('Content-Type', 'application/vnd.ms-excel; charset=UTF-8')
-            ->assertHeader('Content-Disposition', 'attachment; filename="neraca-2026-09.xls"')
-            ->assertSee('urn:schemas-microsoft-com:office:spreadsheet', false)
-            ->assertSee('Periode laporan: 1–15 September 2026')
-            ->assertSee('<Column ss:Width="520"/>', false)
-            ->assertSee('<Interior ss:Color="#FBAA19" ss:Pattern="Solid"/>', false)
-            ->assertSee('ss:ID="Amount"', false)
-            ->assertSee('ss:ID="Label1"', false)
-            ->assertSee('500.00', false)
-            ->assertSee('TOTAL LIABILITAS DAN EKUITAS');
+            ->assertSee('Posisi saldo kumulatif per 20 September 2026')
+            ->assertSee('10 September 2026')
+            ->assertSee('20 September 2026')
+            ->assertViewHas('tanggalMulai', '2026-09-10')
+            ->assertViewHas('tanggalAkhir', '2026-09-20')
+            ->assertViewHas('totals', fn (array $totals) => $totals['assets'] === 700.0);
     }
 
     private function createAccount(string $code, string $name, string $normalBalance, ?int $parentId = null): ChartOfAccount

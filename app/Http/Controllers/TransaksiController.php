@@ -31,6 +31,7 @@ class TransaksiController extends Controller
 
         $counterpartAccounts = ChartOfAccount::query()
             ->whereNotNull('id_ortu')
+            ->where('kode_akun', '!=', '1.120.250')
             ->whereDoesntHave('children')
             ->orderBy('kode_akun')
             ->get(['id_coa', 'kode_akun', 'nama_akun']);
@@ -38,13 +39,15 @@ class TransaksiController extends Controller
         $budgetItems = MasterDeskripsi::query()
             ->orderBy('urutan')
             ->orderBy('nama_deskripsi')
-            ->get(['id_deskripsi', 'nama_deskripsi', 'kategori']);
+            ->get(['id_deskripsi', 'id_coa', 'nama_deskripsi', 'kategori', 'lini_usaha']);
+        $businessLines = MasterDeskripsi::BUSINESS_LINES;
 
         return view('transaksi.index', compact(
             'cashSourceAccounts',
             'bankAccounts',
             'counterpartAccounts',
             'budgetItems',
+            'businessLines',
             'periodLocked'
         ));
     }
@@ -133,6 +136,7 @@ class TransaksiController extends Controller
         }
 
         $requiredHeaders = [
+            'no ref',
             'tanggal',
             'sumber',
             'jenis',
@@ -146,7 +150,7 @@ class TransaksiController extends Controller
             $position = array_search($header, $headers, true);
             if ($position === false) {
                 throw ValidationException::withMessages([
-                    'file' => 'Kolom wajib tidak lengkap. Gunakan kolom: '.implode(', ', $requiredHeaders).', pos rab (opsional).',
+                    'file' => 'Kolom wajib tidak lengkap. Gunakan kolom: '.implode(', ', $requiredHeaders).', pos anggaran (opsional; pos rab lama tetap diterima).',
                 ]);
             }
             $headerPositions[$header] = $position;
@@ -160,7 +164,10 @@ class TransaksiController extends Controller
                 'file' => 'Kolom kode coa sumber wajib tersedia dan berisi akun kas atau rekening bank sesuai sumber dana.',
             ]);
         }
-        $budgetPosition = array_search('pos rab', $headers, true);
+        $budgetPosition = array_search('pos anggaran', $headers, true);
+        if ($budgetPosition === false) {
+            $budgetPosition = array_search('pos rab', $headers, true);
+        }
 
         $accountsByCode = ChartOfAccount::query()->get(['id_coa', 'kode_akun'])->keyBy('kode_akun');
         $rows = [];
@@ -188,6 +195,7 @@ class TransaksiController extends Controller
 
             $rows[] = [
                 'transaction_date' => (string) $dateValue,
+                'no_ref' => trim((string) ($line[array_search('no ref', $headers, true)] ?? '')),
                 'fund_type' => $fundType,
                 'source_coa_id' => $accountsByCode->get($sourceCode)?->id_coa,
                 'type' => $transactionType,
@@ -233,7 +241,7 @@ class TransaksiController extends Controller
                     ->first();
                 if (! $budget) {
                     throw ValidationException::withMessages([
-                        'file' => "Pos RAB pada baris {$lineNumber} tidak ditemukan. Isi dengan nama pos yang tersedia atau kosongkan.",
+                        'file' => "Pos anggaran pada baris {$lineNumber} tidak ditemukan. Isi dengan nama pos yang tersedia atau kosongkan.",
                     ]);
                 }
                 $row['id_deskripsi'] = $budget->id_deskripsi;
@@ -303,9 +311,14 @@ class TransaksiController extends Controller
             ->pluck('id_coa')
             ->map(fn ($id) => (string) $id);
         $counterpartAccounts = $this->counterpartAccounts();
+        $budgetMappingsByCoa = MasterDeskripsi::query()
+            ->whereNotNull('id_coa')
+            ->get(['id_deskripsi', 'id_coa', 'kategori', 'lini_usaha'])
+            ->groupBy(fn (MasterDeskripsi $item) => $item->kategori.':'.$item->id_coa);
 
         $validator = Validator::make(['transactions' => $rows], [
             'transactions' => ['required', 'array', 'min:1', 'max:100'],
+            'transactions.*.no_ref' => ['required', 'string', 'max:100'],
             'transactions.*.transaction_date' => ['required', 'date', 'before_or_equal:today'],
             'transactions.*.fund_type' => ['required', 'in:cash,bank'],
             'transactions.*.source_coa_id' => ['required', 'integer'],
@@ -322,7 +335,7 @@ class TransaksiController extends Controller
             'transactions.*.amount.min' => 'Nominal harus lebih besar dari nol.',
         ]);
 
-        $validator->after(function ($validator) use ($rows, $cashSourceAccounts, $bankAccounts) {
+        $validator->after(function ($validator) use ($rows, $cashSourceAccounts, $bankAccounts, $budgetMappingsByCoa) {
             foreach ($rows as $index => $row) {
                 $sourceValue = $row['source_coa_id'] ?? null;
                 $sourceId = is_scalar($sourceValue) ? (string) $sourceValue : '';
@@ -331,12 +344,24 @@ class TransaksiController extends Controller
                     $validator->errors()->add("transactions.{$index}.source_coa_id", 'Akun sumber tidak sesuai dengan kategori kas/bank yang dipilih.');
                 }
 
+                $counterpartValue = $row['counterpart_coa_id'] ?? null;
+                if (
+                    $sourceId !== ''
+                    && is_scalar($counterpartValue)
+                    && $sourceId === (string) $counterpartValue
+                ) {
+                    $validator->errors()->add(
+                        "transactions.{$index}.counterpart_coa_id",
+                        'Akun sumber dan akun lawan transaksi tidak boleh sama.'
+                    );
+                }
+
                 $budgetId = $row['id_deskripsi'] ?? null;
+                $expectedCategory = ($row['type'] ?? null) === 'income' ? 'CASH_IN' : 'CASH_OUT';
                 if ($budgetId && isset($row['type'])) {
                     $budget = MasterDeskripsi::find($budgetId);
-                    $expectedCategory = $row['type'] === 'income' ? 'CASH_IN' : 'CASH_OUT';
                     if ($budget && $budget->kategori !== $expectedCategory) {
-                        $validator->errors()->add("transactions.{$index}.id_deskripsi", 'Pos RAB harus sesuai dengan jenis uang masuk/keluar.');
+                        $validator->errors()->add("transactions.{$index}.id_deskripsi", 'Pos anggaran harus sesuai dengan jenis uang masuk/keluar.');
                     }
                     if (
                         $budget
@@ -344,18 +369,35 @@ class TransaksiController extends Controller
                         && isset($row['counterpart_coa_id'])
                         && (int) $budget->id_coa !== (int) $row['counterpart_coa_id']
                     ) {
-                        $validator->errors()->add("transactions.{$index}.id_deskripsi", 'COA transaksi tidak sesuai dengan COA pada pos RAB yang dipilih.');
+                        $validator->errors()->add("transactions.{$index}.id_deskripsi", 'COA transaksi tidak sesuai dengan COA pada pos anggaran yang dipilih.');
                     }
+                }
+                if (
+                    ! $budgetId
+                    && isset($row['counterpart_coa_id'])
+                    && $budgetMappingsByCoa->get($expectedCategory.':'.$row['counterpart_coa_id'], collect())->count() > 1
+                ) {
+                    $validator->errors()->add(
+                        "transactions.{$index}.id_deskripsi",
+                        'COA ini digunakan oleh beberapa lini usaha. Pilih pos anggaran/lini usaha yang sesuai.'
+                    );
                 }
             }
         });
 
         $validated = $validator->validate()['transactions'];
+        $uniqueCoaMappings = MasterDeskripsi::uniqueCoaMappings();
 
-        return array_values(array_map(function ($row) {
+        return array_values(array_map(function ($row) use ($uniqueCoaMappings) {
             unset($row['_row_number']);
             $row['amount'] = (int) $row['amount'];
             $row['id_deskripsi'] = ($row['id_deskripsi'] ?? null) ?: null;
+
+            if ($row['id_deskripsi'] === null) {
+                $expectedCategory = $row['type'] === 'income' ? 'CASH_IN' : 'CASH_OUT';
+                $mapping = $uniqueCoaMappings[$expectedCategory.':'.$row['counterpart_coa_id']] ?? null;
+                $row['id_deskripsi'] = $mapping?->id_deskripsi;
+            }
 
             return $row;
         }, $validated));
@@ -407,6 +449,7 @@ class TransaksiController extends Controller
                 }
 
                 $transaksi = Transaksi::create([
+                    'no_ref' => trim($row['no_ref']),
                     'tgl_transaksi' => $row['transaction_date'],
                     'sumber_dana' => $row['fund_type'] === 'cash' ? 'kas' : 'bank',
                     'id_sumber_coa' => $row['source_coa_id'],

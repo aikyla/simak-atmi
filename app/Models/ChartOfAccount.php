@@ -20,6 +20,11 @@ class ChartOfAccount extends Model
         'id_ortu',
         'tipe_akun',
         'normal_balance',
+        'opening_balance',
+    ];
+
+    protected $casts = [
+        'opening_balance' => 'decimal:2',
     ];
 
     // Relasi ke Akun Induk

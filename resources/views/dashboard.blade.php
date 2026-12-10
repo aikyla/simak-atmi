@@ -143,6 +143,29 @@
 
     .period-lock-button.open { background: #166534; }
 
+    .allocation-panel {
+        margin-bottom: 25px;
+        padding: 16px 18px;
+        border: 1px solid #BFDBFE;
+        border-radius: 16px;
+        background: #EFF6FF;
+        box-shadow: 2px 4px 10px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .allocation-header { margin-bottom: 12px; }
+    .allocation-title { margin: 0; color: #111827; font-size: 16px; font-weight: 800; }
+    .allocation-ratios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .allocation-ratio { min-width: 0; padding: 11px 13px; border: 1px solid #BFDBFE; border-radius: 10px; background: #DBEAFE; }
+    .allocation-ratio-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .allocation-ratio-head strong { color: #1E3A8A; font-size: 12px; }
+    .allocation-status { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; font-size: 9px; font-weight: 800; }
+    .allocation-ratio.warning .allocation-status { color: #991B1B; background: #FEE2E2; }
+    .allocation-ratio.near .allocation-status { color: #92400E; background: #FEF3C7; }
+    .allocation-ratio.ok .allocation-status { color: #166534; background: #DCFCE7; }
+    .allocation-ratio.budget-only .allocation-status { color: #1D4ED8; background: #EFF6FF; }
+    .allocation-value { display: block; margin: 7px 0 4px; color: #0F172A; font-size: 25px; font-weight: 800; line-height: 1.1; }
+    .allocation-detail { display: block; color: #334155; font-size: 12px; line-height: 1.55; }
+
     .text-val-green { color: #047857; }
     .text-val-red   { color: #B91C1C; }
     .text-val-blue  { color: #1D4ED8; }
@@ -167,6 +190,10 @@
 
     @media (max-width: 1100px) {
         .content-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 700px) {
+        .allocation-header { align-items: flex-start; flex-direction: column; }
+        .allocation-ratios { grid-template-columns: 1fr; }
     }
 </style>
 
@@ -211,16 +238,58 @@
     </div>
 @endcan
 
+<section class="allocation-panel" aria-labelledby="allocation-title">
+    <div class="allocation-header">
+        <h2 class="allocation-title" id="allocation-title">Proporsi Biaya ({{ $monthName }})</h2>
+    </div>
+    <div class="allocation-ratios">
+        @foreach($allocationSummary as $sectionCode => $section)
+            <div class="allocation-ratio {{ $allocationStatuses[$sectionCode]['status'] }}">
+                <div class="allocation-ratio-head">
+                    <strong>{{ $section['label'] }}
+                    @if($sectionCode === 'OPERASIONAL') (maks. 60%)
+                    @elseif($sectionCode === 'OVERHEAD') (15-20%)
+                    @else (min. 15%)
+                    @endif
+                    </strong>
+                    @if($allocationStatuses[$sectionCode]['status_label'] !== '')
+                    <span class="allocation-status" role="{{ $allocationStatuses[$sectionCode]['status'] === 'warning' ? 'alert' : 'status' }}">{{ $allocationStatuses[$sectionCode]['status_label'] }}</span>
+                    @endif
+                </div>
+                <strong
+                    class="allocation-value"
+                    title="{{ $allocationActualPercentageAvailable ? 'Persentase realisasi biaya terpetakan' : 'Persentase tidak tersedia karena realisasi bersih tidak positif' }}"
+                >
+                    @if($allocationActualPercentageAvailable)
+                        {{ number_format($section['actual_percentage'], 1, ',', '.') }}%
+                    @else
+                        -
+                    @endif
+                </strong>
+                <span class="allocation-detail">Realisasi Rp{{ number_format($section['actual'], 0, ',', '.') }}</span>
+                <span class="allocation-detail">
+                    Anggaran:
+                    @if($allocationHasBudget)
+                        {{ number_format($section['budget_percentage'], 1, ',', '.') }}% | Rp{{ number_format($section['budget'], 0, ',', '.') }}
+                    @else
+                        -
+                    @endif
+                </span>
+            </div>
+        @endforeach
+    </div>
+</section>
+
 <div class="metrics-grid">
     <div class="floating-card metric-card metric-card-green">
         <div>
             <div class="card-title-container">
-                <span style="font-size: 11.5px; color: #065F46; font-weight: 700; display:block;">Total Realisasi Pendapatan ({{ $monthName }})</span>
+                <span style="font-size: 11.5px; color: #065F46; font-weight: 700; display:block;">Total Pendapatan Laba Rugi ({{ $monthName }})</span>
             </div>
             <h2 class="text-val-green" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">{{ $incomeCompact }}</h2>
         </div>
         <div class="card-footer-info">
-            <span>Target: <b style="color: #065F46;">Rp{{ number_format($incomeBudget, 0, ',', '.') }}</b></span>
+            <span>Anggaran: <b style="color: #065F46;">Rp{{ number_format($incomeBudget, 0, ',', '.') }}</b></span>
             <span>Sisa:
                 @if ($incomeRemaining < 0)
                     <b class="negative-amount">(Rp{{ number_format(abs($incomeRemaining), 0, ',', '.') }})</b>
@@ -234,19 +303,28 @@
     <div class="floating-card metric-card metric-card-red">
         <div>
             <div class="card-title-container">
-                <span style="font-size: 11.5px; color: #991B1B; font-weight: 700; display:block;">Total Realisasi Pengeluaran ({{ $monthName }})</span>
+                <span style="font-size: 11.5px; color: #991B1B; font-weight: 700; display:block;">Total Beban Laba Rugi ({{ $monthName }})</span>
             </div>
             <h2 class="text-val-red" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">{{ $expenseCompact }}</h2>
         </div>
         <div class="card-footer-info">
-            <span>Budget: <b style="color: #991B1B;">Rp{{ number_format($expenseBudget, 0, ',', '.') }}</b></span>
-            <span>Sisa:
-                @if ($expenseRemaining < 0)
-                    <b class="negative-amount">(Rp{{ number_format(abs($expenseRemaining), 0, ',', '.') }})</b>
-                @else
-                    <b style="color: #991B1B;">Rp{{ number_format($expenseRemaining, 0, ',', '.') }}</b>
-                @endif
+            <span>Anggaran: <b style="color: #991B1B;">Rp{{ number_format($expenseBudget, 0, ',', '.') }}</b></span>
+            <span>Serapan:
+                <b style="color: #991B1B;">{{ $expenseBudget > 0 ? $budgetAbsorption.'%' : '-' }}</b>
             </span>
+        </div>
+    </div>
+
+    <div class="floating-card metric-card metric-card-amber">
+        <div>
+            <div class="card-title-container">
+                <span style="font-size: 11.5px; color: #92400E; font-weight: 700; display:block;">Laba / Rugi Bersih ({{ $monthName }})</span>
+            </div>
+            <h2 class="{{ $profitLoss < 0 ? 'negative-amount' : 'text-val-green' }}" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">{{ $profitLossCompact }}</h2>
+        </div>
+        <div class="card-footer-info">
+            <span>Pendapatan: <b>Rp{{ number_format($income, 0, ',', '.') }}</b></span>
+            <span>Beban: <b>Rp{{ number_format($expense, 0, ',', '.') }}</b></span>
         </div>
     </div>
 
@@ -275,18 +353,6 @@
         </div>
     </div>
 
-    <div class="floating-card metric-card metric-card-amber">
-        <div>
-            <div class="card-title-container">
-                <span style="font-size: 11.5px; color: #92400E; font-weight: 700; display:block;">% Serapan Anggaran RAB ({{ $monthName }})</span>
-            </div>
-            <h2 class="text-val-amber" style="font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px;">{{ $budgetAbsorption }}%</h2>
-        </div>
-        <div class="card-footer-info">
-            <span>Terpakai: <b style="color: #92400E;">Rp{{ number_format($budgetRealizedExpense, 0, ',', '.') }}</b></span>
-            <span>Target: <b style="color: #92400E;">Rp{{ number_format($expenseBudget, 0, ',', '.') }}</b></span>
-        </div>
-    </div>
 </div>
 
 <div class="content-grid">
@@ -333,23 +399,28 @@
 
     <div class="floating-card chart-card">
         <h3 style="font-size: 14px; font-weight: 700; margin-bottom: 16px; color: #374151;">
-            Komparasi Anggaran RAB vs Realisasi Pengeluaran per Bulan ({{ $monthName }})
+            Ringkasan Laba Rugi Mingguan ({{ $monthName }})
         </h3>
         <div style="position: relative; height: 250px; width: 100%;">
-            <canvas id="rabChart"></canvas>
+            <canvas id="profitLossChart"></canvas>
         </div>
     </div>
 </div>
 
 <script>
-    const ctx = document.getElementById('rabChart').getContext('2d');
-    new Chart(ctx, {
+    (function () {
+        const canvas = document.getElementById('profitLossChart');
+        if (!canvas) {
+            return;
+        }
+        new Chart(canvas.getContext('2d'), {
         type: 'line',
         data: {
             labels: @json($chartLabels),
             datasets: [
-                { label: 'Anggaran RAB', data: @json($chartPlan), borderColor: '#09354C', backgroundColor: '#09354C', tension: 0.3, fill: false },
-                { label: 'Realisasi Pengeluaran', data: @json($chartActual), borderColor: '#FBAA19', backgroundColor: '#FBAA19', tension: 0.3, fill: false }
+                { label: 'Pendapatan', data: @json($chartIncome), borderColor: '#047857', backgroundColor: '#047857', tension: 0.3, fill: false },
+                { label: 'Beban', data: @json($chartExpenses), borderColor: '#B91C1C', backgroundColor: '#B91C1C', tension: 0.3, fill: false },
+                { label: 'Laba / Rugi Bersih', data: @json($chartProfitLoss), borderColor: '#074768', backgroundColor: '#074768', tension: 0.3, fill: false }
             ]
         },
         options: {
@@ -372,6 +443,7 @@
                 }
             }
         }
-    });
+        });
+    })();
 </script>
 @endsection

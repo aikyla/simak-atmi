@@ -350,9 +350,10 @@
 
 <!-- HEADER PAGE & TOMBOL DUA FITUR -->
 @php
-    $showBudgetActions = ($cashInItems->isNotEmpty() || $cashOutItems->isNotEmpty())
-        && auth()->user()->canAny(['manage-anggaran', 'delete-anggaran']);
     $periodActionsDisabled = $periodLocked && auth()->user()->cannot('manage-period-lock');
+    $showBudgetActions = ($cashInItems->isNotEmpty() || $cashOutItems->isNotEmpty())
+        && auth()->user()->hasRole('Admin')
+        && ! $periodActionsDisabled;
 @endphp
 <div class="header-section">
     <h1 class="page-title">Input Anggaran</h1>
@@ -361,10 +362,10 @@
         <button type="button" class="btn-add-deskripsi" onclick="openDeskripsiModal('add')" @disabled($periodActionsDisabled)>
             <i class="fa-solid fa-plus"></i> Tambah Pos Kegiatan
         </button>
-        <button type="button" class="btn-import-excel" style="background:#007B42;" onclick="document.getElementById('importExcelModal').classList.add('active')" @disabled($periodActionsDisabled)>
+        <button type="button" class="btn-import-excel" style="background:#007B42;" onclick="document.getElementById('importExcelModal').classList.add('active')" @disabled($periodActionsDisabled) hidden>
             <i class="fa-solid fa-file-import"></i> Import Excel
         </button>
-        <a href="{{ route('anggaran.template') }}" class="btn-import-excel" style="background:#09354C;">
+        <a href="{{ route('anggaran.template') }}" class="btn-import-excel" style="background:#09354C;" hidden>
             <i class="fa-solid fa-file-arrow-down"></i> Download Template
         </a>
         @endcan
@@ -456,6 +457,7 @@
                 </button>
                 @endcan
             </div>
+            <div class="scrollable-table-container" style="width: 100%; cursor: grab; overflow-x: auto; -webkit-overflow-scrolling: touch;">
             <table class="anggaran-table">
                 <thead>
                     <tr>
@@ -478,6 +480,7 @@
                     
                     @forelse($cashInItems as $item)
                         @php
+                            $budgetId = $existingBudgets[$item->id_deskripsi]['id_budget'] ?? null;
                             $m1 = $existingBudgets[$item->id_deskripsi]['minggu_1'] ?? 0;
                             $m2 = $existingBudgets[$item->id_deskripsi]['minggu_2'] ?? 0;
                             $m3 = $existingBudgets[$item->id_deskripsi]['minggu_3'] ?? 0;
@@ -489,6 +492,7 @@
                             </td>
                             <td style="padding-left: 12px;">
                                 <span style="font-weight: 700; color: #111827;">{{ $item->nama_deskripsi }}</span>
+                                <div style="font-size: 11px; color: #074768; margin-top: 2px;">{{ $businessLines[$item->lini_usaha] ?? $businessLines[\App\Models\MasterDeskripsi::DEFAULT_BUSINESS_LINE] }}</div>
                                 @if($item->coa)
                                     <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
                                 @endif
@@ -504,13 +508,14 @@
                                     data-id="{{ $item->id_deskripsi }}"
                                     data-nama="{{ $item->nama_deskripsi }}"
                                     data-coa="{{ $item->id_coa }}"
-                                    data-kategori="{{ $item->kategori }}">
+                                    data-kategori="{{ $item->kategori }}"
+                                    data-lini="{{ $item->lini_usaha }}">
                                     <i class="fa-regular fa-pen-to-square"></i>
                                 </button>
-                                <button type="button" class="btn-row-up" title="Naikkan Urutan" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first || $periodActionsDisabled) disabled @endif>
+                                <button type="button" class="btn-row-up" title="Naikkan Urutan" data-id="{{ $budgetId }}" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first || $periodActionsDisabled || ! $budgetId) disabled @endif>
                                     <i class="fa-solid fa-arrow-up"></i>
                                 </button>
-                                <button type="button" class="btn-row-down" title="Turunkan Urutan" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last || $periodActionsDisabled) disabled @endif>
+                                <button type="button" class="btn-row-down" title="Turunkan Urutan" data-id="{{ $budgetId }}" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last || $periodActionsDisabled || ! $budgetId) disabled @endif>
                                     <i class="fa-solid fa-arrow-down"></i>
                                 </button>
                                 @endcan
@@ -545,6 +550,7 @@
 
                     @forelse($cashOutItems as $item)
                         @php
+                            $budgetId = $existingBudgets[$item->id_deskripsi]['id_budget'] ?? null;
                             $m1 = $existingBudgets[$item->id_deskripsi]['minggu_1'] ?? 0;
                             $m2 = $existingBudgets[$item->id_deskripsi]['minggu_2'] ?? 0;
                             $m3 = $existingBudgets[$item->id_deskripsi]['minggu_3'] ?? 0;
@@ -556,6 +562,7 @@
                             </td>
                             <td style="padding-left: 12px;">
                                 <span style="font-weight: 700; color: #111827;">{{ $item->nama_deskripsi }}</span>
+                                <div style="font-size: 11px; color: #074768; margin-top: 2px;">{{ $businessLines[$item->lini_usaha] ?? $businessLines[\App\Models\MasterDeskripsi::DEFAULT_BUSINESS_LINE] }}</div>
                                 @if($item->coa)
                                     <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
                                 @endif
@@ -571,13 +578,14 @@
                                     data-id="{{ $item->id_deskripsi }}"
                                     data-nama="{{ $item->nama_deskripsi }}"
                                     data-coa="{{ $item->id_coa }}"
-                                    data-kategori="{{ $item->kategori }}">
+                                    data-kategori="{{ $item->kategori }}"
+                                    data-lini="{{ $item->lini_usaha }}">
                                     <i class="fa-regular fa-pen-to-square"></i>
                                 </button>
-                                <button type="button" class="btn-row-up" title="Naikkan Urutan" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first || $periodActionsDisabled) disabled @endif>
+                                <button type="button" class="btn-row-up" title="Naikkan Urutan" data-id="{{ $budgetId }}" onclick="submitUrutan(this.dataset.id, 'up')" @if($loop->first || $periodActionsDisabled || ! $budgetId) disabled @endif>
                                     <i class="fa-solid fa-arrow-up"></i>
                                 </button>
-                                <button type="button" class="btn-row-down" title="Turunkan Urutan" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last || $periodActionsDisabled) disabled @endif>
+                                <button type="button" class="btn-row-down" title="Turunkan Urutan" data-id="{{ $budgetId }}" onclick="submitUrutan(this.dataset.id, 'down')" @if($loop->last || $periodActionsDisabled || ! $budgetId) disabled @endif>
                                     <i class="fa-solid fa-arrow-down"></i>
                                 </button>
                                 @endcan
@@ -615,6 +623,7 @@
                     </tr>
                 </tbody>
             </table>
+            </div>
         </div>
 
         <div style="display: flex; justify-content: flex-end;">
@@ -661,6 +670,8 @@
         <form action="{{ route('anggaran.storeDeskripsi') }}" method="POST" id="formDeskripsi">
             @csrf
             <input type="hidden" name="_method" id="deskripsiMethod" value="POST">
+            <input type="hidden" name="month" value="{{ $bulan }}">
+            <input type="hidden" name="year" value="{{ $tahun }}">
             <input type="hidden" name="tahun" value="{{ $tahun }}">
             <input type="hidden" name="bulan" value="{{ $bulan }}">
 
@@ -684,6 +695,15 @@
                 <select name="kategori" id="inputKategori" class="input-nominal" style="text-align:left; width:100%; padding:8px;" required>
                     <option value="CASH_IN">Cash-In (Penerimaan)</option>
                     <option value="CASH_OUT">Cash-Out (Pengeluaran)</option>
+                </select>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Lini Usaha</label>
+                <select name="lini_usaha" id="inputLiniUsaha" class="input-nominal" style="text-align:left; width:100%; padding:8px;" required>
+                    @foreach($businessLines as $lineCode => $lineLabel)
+                        <option value="{{ $lineCode }}">{{ $lineLabel }}</option>
+                    @endforeach
                 </select>
             </div>
 
@@ -752,6 +772,7 @@
         const title = document.getElementById('deskripsiModalTitle');
         const inputNama = document.getElementById('inputNamaDeskripsi');
         const inputKategori = document.getElementById('inputKategori');
+        const inputLiniUsaha = document.getElementById('inputLiniUsaha');
 
         if (mode === 'edit' && el) {
             title.innerText = 'Edit Pos Kegiatan';
@@ -760,6 +781,7 @@
             inputNama.value = el.dataset.nama;
             inputCoaSelector.setValue(el.dataset.coa || '');
             inputKategori.value = el.dataset.kategori;
+            inputLiniUsaha.value = el.dataset.lini || 'EDUKASI';
         } else {
             title.innerText = 'Tambah Pos Kegiatan Baru';
             form.action = '{{ route('anggaran.storeDeskripsi') }}';
@@ -767,6 +789,7 @@
             inputNama.value = '';
             inputCoaSelector.clear();
             inputKategori.value = 'CASH_IN';
+            inputLiniUsaha.value = 'EDUKASI';
         }
 
         document.getElementById('deskripsiModal').classList.add('active');

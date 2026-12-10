@@ -68,6 +68,8 @@ class TransaksiTest extends TestCase
             $table->unsignedBigInteger('id_coa')->nullable();
             $table->string('nama_deskripsi');
             $table->enum('kategori', ['CASH_IN', 'CASH_OUT']);
+            $table->enum('lini_usaha', ['TRAINING', 'EDUKASI', 'PRODUKSI', 'ARS'])->default('EDUKASI');
+            $table->string('allocation_section', 20)->nullable();
             $table->integer('urutan')->default(0);
             $table->timestamps();
         });
@@ -175,6 +177,87 @@ class TransaksiTest extends TestCase
         ]);
     }
 
+    public function test_transaction_is_linked_to_the_unique_rab_position_for_its_coa(): void
+    {
+        $trainingExpense = MasterDeskripsi::create([
+            'id_coa' => $this->expenseAccount->id_coa,
+            'nama_deskripsi' => 'Biaya Training',
+            'kategori' => 'CASH_OUT',
+            'lini_usaha' => 'TRAINING',
+            'urutan' => 2,
+        ]);
+
+        $this->post(route('transaksi.store'), [
+            'input_mode' => 'single',
+            'transactions' => [[
+                'transaction_date' => '2026-09-28',
+                'fund_type' => 'cash',
+                'source_coa_id' => $this->cashAccount->id_coa,
+                'type' => 'expense',
+                'counterpart_coa_id' => $this->expenseAccount->id_coa,
+                'description' => 'Pengadaan training',
+                'amount' => '2500',
+            ]],
+        ])
+            ->assertRedirect(route('transaksi.index'));
+
+        $this->assertDatabaseHas('transaksi', [
+            'id_deskripsi' => $trainingExpense->id_deskripsi,
+            'deskripsi' => 'Pengadaan training',
+        ]);
+    }
+
+    public function test_transaction_requires_a_position_when_coa_maps_to_multiple_business_lines(): void
+    {
+        $positions = [];
+        foreach (['EDUKASI', 'PRODUKSI'] as $index => $line) {
+            $positions[$line] = MasterDeskripsi::create([
+                'id_coa' => $this->expenseAccount->id_coa,
+                'nama_deskripsi' => 'Pos biaya '.$line,
+                'kategori' => 'CASH_OUT',
+                'lini_usaha' => $line,
+                'urutan' => $index + 2,
+            ]);
+        }
+
+        $this->from(route('transaksi.index'))->post(route('transaksi.store'), [
+            'input_mode' => 'single',
+            'transactions' => [[
+                'transaction_date' => '2026-09-28',
+                'fund_type' => 'cash',
+                'source_coa_id' => $this->cashAccount->id_coa,
+                'type' => 'expense',
+                'counterpart_coa_id' => $this->expenseAccount->id_coa,
+                'description' => 'Biaya dengan COA ambigu',
+                'amount' => '2500',
+            ]],
+        ])
+            ->assertRedirect(route('transaksi.index'))
+            ->assertSessionHasErrors('transactions.0.id_deskripsi');
+
+        $this->assertDatabaseMissing('transaksi', ['deskripsi' => 'Biaya dengan COA ambigu']);
+
+        $this->post(route('transaksi.store'), [
+            'input_mode' => 'single',
+            'transactions' => [[
+                'transaction_date' => '2026-09-28',
+                'fund_type' => 'bank',
+                'source_coa_id' => $this->bankAccount->id_coa,
+                'type' => 'expense',
+                'counterpart_coa_id' => $this->expenseAccount->id_coa,
+                'description' => 'Biaya dengan COA ambigu',
+                'id_deskripsi' => $positions['PRODUKSI']->id_deskripsi,
+                'amount' => '2500',
+            ]],
+        ])
+            ->assertRedirect(route('transaksi.index'));
+
+        $this->assertDatabaseHas('transaksi', [
+            'id_deskripsi' => $positions['PRODUKSI']->id_deskripsi,
+            'deskripsi' => 'Biaya dengan COA ambigu',
+        ]);
+    }
+
     public function test_bank_ledger_displays_each_transaction_as_debit_or_credit_and_admin_can_manage_it(): void
     {
         $this->post(route('transaksi.bulk'), [
@@ -249,6 +332,119 @@ class TransaksiTest extends TestCase
         ])->assertRedirect();
         $this->assertDatabaseMissing('transaksi', ['id_transaksi' => $expense->id_transaksi]);
         $this->assertDatabaseHas('transaksi', ['id_transaksi' => $income->id_transaksi]);
+    }
+
+    public function test_bank_ledger_edit_can_assign_an_unmapped_transaction_to_a_business_line(): void
+    {
+        $productionPosition = MasterDeskripsi::create([
+            'id_coa' => $this->expenseAccount->id_coa,
+            'nama_deskripsi' => 'Biaya Produksi',
+            'kategori' => 'CASH_OUT',
+            'lini_usaha' => 'PRODUKSI',
+            'urutan' => 2,
+        ]);
+        MasterDeskripsi::create([
+            'id_coa' => $this->expenseAccount->id_coa,
+            'nama_deskripsi' => 'Biaya Edukasi',
+            'kategori' => 'CASH_OUT',
+            'lini_usaha' => 'EDUKASI',
+            'urutan' => 3,
+        ]);
+        $transaction = Transaksi::create([
+            'no_ref' => 'TRX-OLD-001',
+            'tgl_transaksi' => '2026-09-28',
+            'sumber_dana' => 'bank',
+            'id_sumber_coa' => $this->bankAccount->id_coa,
+            'id_deskripsi' => null,
+            'deskripsi' => 'Transaksi bank lama',
+            'created_by' => $this->user->id_user,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $this->bankAccount->id_coa,
+            'debit' => 0,
+            'kredit' => 2500,
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_coa' => $this->expenseAccount->id_coa,
+            'debit' => 2500,
+            'kredit' => 0,
+        ]);
+
+        $this->put(route('buku-kas.transactions.update', $transaction), [
+            'account' => $this->bankAccount->id_coa,
+            'month' => 9,
+            'year' => 2026,
+            'no_ref' => 'TRX-OLD-001',
+            'fund_type' => 'bank',
+            'source_coa_id' => $this->bankAccount->id_coa,
+            'transaction_date' => '2026-09-28',
+            'description' => 'Transaksi bank lama',
+            'amount' => '2500',
+            'type' => 'kredit',
+            'coa_id' => $this->expenseAccount->id_coa,
+            'id_deskripsi' => $productionPosition->id_deskripsi,
+        ])->assertRedirect(route('buku-kas.index'));
+
+        $this->assertDatabaseHas('transaksi', [
+            'id_transaksi' => $transaction->id_transaksi,
+            'id_deskripsi' => $productionPosition->id_deskripsi,
+        ]);
+
+        $this->get(route('laporan.laba-rugi', [
+            'bulan' => 9,
+            'tahun' => 2026,
+            'lini' => 'PRODUKSI',
+        ]))
+            ->assertOk()
+            ->assertSee('Biaya Produksi')
+            ->assertSee('Rp2.500');
+    }
+
+    public function test_general_ledger_parent_link_shows_transactions_posted_to_child_accounts(): void
+    {
+        $revenueParent = $this->createAccount('4.130.500', 'PENDAPATAN TRAINING');
+        $trainingRevenue = $this->createAccount('4.130.530', 'Training', $revenueParent->id_coa);
+        foreach ([
+            ['45 juta', 45000000],
+            ['2,5 juta', 2500000],
+        ] as [$description, $amount]) {
+            $transaction = Transaksi::create([
+                'no_ref' => 'TRX-'.$description,
+                'tgl_transaksi' => '2026-12-04',
+                'sumber_dana' => 'bank',
+                'id_sumber_coa' => $this->bankAccount->id_coa,
+                'deskripsi' => 'Pendapatan Training '.$description,
+                'created_by' => $this->user->id_user,
+            ]);
+            DetailTransaksi::create([
+                'id_transaksi' => $transaction->id_transaksi,
+                'id_coa' => $this->bankAccount->id_coa,
+                'debit' => $amount,
+                'kredit' => 0,
+            ]);
+            DetailTransaksi::create([
+                'id_transaksi' => $transaction->id_transaksi,
+                'id_coa' => $trainingRevenue->id_coa,
+                'debit' => 0,
+                'kredit' => $amount,
+            ]);
+        }
+
+        $this->get(route('buku-kas.index', [
+            'coa_id' => $revenueParent->id_coa,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-31',
+        ]))
+            ->assertOk()
+            ->assertSee('Buku Besar Akun')
+            ->assertSee('Pendapatan Training 45 juta')
+            ->assertSee('Pendapatan Training 2,5 juta')
+            ->assertSee('Rp47.500.000')
+            ->assertViewHas('transactions', fn ($transactions) => $transactions->getCollection()
+                ->whereNotNull('transactionId')
+                ->count() === 2);
     }
 
     public function test_budget_total_is_derived_from_weekly_amounts(): void
@@ -506,6 +702,23 @@ class TransaksiTest extends TestCase
         ]);
     }
 
+    public function test_adding_an_existing_coa_number_returns_a_clear_validation_message(): void
+    {
+        $this->from(route('coa.index'))
+            ->post(route('coa.store'), [
+                'kode_akun' => ' '.$this->expenseAccount->kode_akun.' ',
+                'nama_akun' => 'Akun Duplikat',
+            ])
+            ->assertRedirect(route('coa.index'))
+            ->assertSessionHasErrors([
+                'kode_akun' => 'No. COA ini sudah terdaftar. Silakan gunakan nomor COA lain agar tidak terjadi duplikasi.',
+            ]);
+
+        $this->assertDatabaseMissing('coa', [
+            'nama_akun' => 'Akun Duplikat',
+        ]);
+    }
+
     public function test_input_page_shows_cash_and_bank_accounts_from_the_coa(): void
     {
         $this->get(route('transaksi.index'))
@@ -517,7 +730,13 @@ class TransaksiTest extends TestCase
             ->assertDontSee('BNI (5778577872)')
             ->assertSee('1.110.210 - Kas Besar Politeknik')
             ->assertSee('1.110.220 - Advance Kas Besar Politeknik')
+            ->assertSee('8.190.000 - Pendapatan (Beban) Hasil Rekonsiliasi')
             ->assertSee('Kode & Nama COA', false)
+            ->assertSee('transaction-counterpart-select', false)
+            ->assertSee('transaction-coa-search-input', false)
+            ->assertDontSee('TomSelect', false)
+            ->assertDontSee('tom-select@', false)
+            ->assertSee('Pos menghubungkan realisasi ke lini usaha')
             ->assertSee('Pendapatan Kuliah')
             ->assertSee('Sumber Kas / Rekening Bank')
             ->assertDontSee('Tanggal Transaksi Default')

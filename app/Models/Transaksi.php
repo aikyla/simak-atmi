@@ -13,6 +13,7 @@ class Transaksi extends Model
     protected $primaryKey = 'id_transaksi';
 
     protected $fillable = [
+        'no_ref',
         'tgl_transaksi',
         'sumber_dana',
         'id_sumber_coa',
