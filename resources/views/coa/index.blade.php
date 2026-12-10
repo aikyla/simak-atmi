@@ -445,7 +445,13 @@
 
             <div class="form-group">
                 <label>Kode Akun</label>
-                <input type="text" name="kode_akun" id="inputKodeAkun" class="form-control" required placeholder="Contoh: 1.110.130">
+                <input type="text" name="kode_akun" id="inputKodeAkun" class="form-control" required placeholder="Contoh: 1.110.130" aria-describedby="kodeAkunHelp">
+                <small id="kodeAkunHelp" style="display:block; margin-top:6px; color:#6B7280;">
+                    Nomor COA harus unik. Nomor yang sudah terdaftar tidak dapat digunakan kembali.
+                </small>
+                @error('kode_akun')
+                    <small role="alert" style="display:block; margin-top:6px; color:#B91C1C;">{{ $message }}</small>
+                @enderror
             </div>
 
             <div class="form-group">
@@ -609,5 +615,13 @@
             e.target.classList.remove('active');
         }
     });
+
+    @if ($errors->any() && old('kode_akun') !== null)
+        openFormModal('add');
+        document.getElementById('inputKodeAkun').value = @json(old('kode_akun'));
+        document.getElementById('inputNamaAkun').value = @json(old('nama_akun'));
+        document.getElementById('selectIdOrtu').value = @json(old('id_ortu'));
+        document.getElementById('inputOpeningBalance').value = @json(old('opening_balance', '0'));
+    @endif
 </script>
 @endsection

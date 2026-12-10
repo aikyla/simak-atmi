@@ -139,11 +139,6 @@ class LabaRugiExport
             ],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
-        foreach (['B3' => '7E57C2', 'C3' => 'EC4899'] as $cell => $color) {
-            $sheet->getStyle($cell)->getFill()->getStartColor()->setRGB($color);
-            $sheet->getStyle($cell)->getFont()->getColor()->setRGB('FFFFFF');
-        }
-
         $lineDetailRows = [];
         $lineSubtotalRows = [];
         $currentSection = null;
@@ -190,6 +185,12 @@ class LabaRugiExport
                 $sheet->setCellValue($column.$rowNumber, (float) $row[$key]);
                 $sheet->getStyle($column.$rowNumber)->getNumberFormat()->setFormatCode(self::ACCOUNTING_FORMAT);
                 $sheet->getStyle($column.$rowNumber)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+                if ($row['type'] === 'detail') {
+                    $fill = $column === 'B' ? 'F3E8FF' : 'FCE7F3';
+                    $sheet->getStyle($column.$rowNumber)->getFill()
+                        ->setFillType(Fill::FILL_SOLID)
+                        ->getStartColor()->setRGB($fill);
+                }
 
                 if ($row[$key] < 0) {
                     $sheet->getStyle($column.$rowNumber)->getFont()->setBold(true)->getColor()->setARGB('FFDC2626');

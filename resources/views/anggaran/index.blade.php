@@ -362,10 +362,10 @@
         <button type="button" class="btn-add-deskripsi" onclick="openDeskripsiModal('add')" @disabled($periodActionsDisabled)>
             <i class="fa-solid fa-plus"></i> Tambah Pos Kegiatan
         </button>
-        <button type="button" class="btn-import-excel" style="background:#007B42;" onclick="document.getElementById('importExcelModal').classList.add('active')" @disabled($periodActionsDisabled)>
+        <button type="button" class="btn-import-excel" style="background:#007B42;" onclick="document.getElementById('importExcelModal').classList.add('active')" @disabled($periodActionsDisabled) hidden>
             <i class="fa-solid fa-file-import"></i> Import Excel
         </button>
-        <a href="{{ route('anggaran.template') }}" class="btn-import-excel" style="background:#09354C;">
+        <a href="{{ route('anggaran.template') }}" class="btn-import-excel" style="background:#09354C;" hidden>
             <i class="fa-solid fa-file-arrow-down"></i> Download Template
         </a>
         @endcan

@@ -386,10 +386,8 @@
     .business-line-table .row-final { background: #D1D5DB; font-weight: 800; }
     .business-line-table .row-detail:nth-child(even) { background: #FAFAFA; }
     .business-line-table td.amount-cell { text-align: right; white-space: nowrap; }
-    .business-line-table th:nth-child(2) { background: #EDE9FE; }
-    .business-line-table th:nth-child(3) { background: #FCE7F3; }
-    .business-line-table td:nth-child(2) { background: #F5F3FF; }
-    .business-line-table td:nth-child(3) { background: #FDF2F8; }
+    .business-line-table .row-detail td:nth-child(2) { background: #F3E8FF; }
+    .business-line-table .row-detail td:nth-child(3) { background: #FCE7F3; }
     .coa-code { display: block; margin-bottom: 2px; color: #6B7280; font-size: 11px; }
     .table-note { margin-top: 10px; color: #6B7280; font-size: 11px; }
 

@@ -516,9 +516,23 @@ class LabaRugiTest extends TestCase
         $path = tempnam(sys_get_temp_dir(), 'laba-rugi-ars-');
         try {
             file_put_contents($path, $export->streamedContent());
-            $sheet = IOFactory::load($path)->getActiveSheet();
+            $spreadsheet = IOFactory::load($path);
+            $sheet = $spreadsheet->getActiveSheet();
             $this->assertSame('ARS (ATMI Recycle Studio)', $sheet->getTitle());
             $this->assertSame('Laporan Laba Rugi - ARS (ATMI Recycle Studio)', $sheet->getCell('A1')->getValue());
+            $this->assertSame('FBAA19', $sheet->getStyle('A3')->getFill()->getStartColor()->getRGB());
+            $this->assertSame('FBAA19', $sheet->getStyle('B3')->getFill()->getStartColor()->getRGB());
+            $detailRow = null;
+            for ($row = 4; $row <= $sheet->getHighestRow(); $row++) {
+                if (str_contains((string) $sheet->getCell('A'.$row)->getValue(), 'Pos Pendapatan ARS')) {
+                    $detailRow = $row;
+                    break;
+                }
+            }
+            $this->assertNotNull($detailRow);
+            $this->assertSame('F3E8FF', $sheet->getStyle('B'.$detailRow)->getFill()->getStartColor()->getRGB());
+            $this->assertSame('FCE7F3', $sheet->getStyle('C'.$detailRow)->getFill()->getStartColor()->getRGB());
+            $spreadsheet->disconnectWorksheets();
         } finally {
             unlink($path);
         }

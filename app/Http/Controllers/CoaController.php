@@ -122,14 +122,19 @@ class CoaController extends Controller
      */
     public function store(Request $request)
     {
+        if (is_string($request->input('kode_akun'))) {
+            $request->merge(['kode_akun' => trim($request->input('kode_akun'))]);
+        }
         $request->merge([
             'opening_balance' => $this->normalizeOpeningBalance($request->input('opening_balance')),
         ]);
         $request->validate([
-            'kode_akun' => 'required|unique:coa,kode_akun',
+            'kode_akun' => 'required|string|max:255|unique:coa,kode_akun',
             'nama_akun' => 'required|string|max:255',
             'id_ortu'   => 'nullable|exists:coa,id_coa',
             'opening_balance' => 'nullable|numeric',
+        ], [
+            'kode_akun.unique' => 'No. COA ini sudah terdaftar. Silakan gunakan nomor COA lain agar tidak terjadi duplikasi.',
         ]);
 
         // Otomatisasi Tipe Akun & Saldo Normal dari digit pertama kode COA

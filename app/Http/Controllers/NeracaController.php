@@ -51,24 +51,7 @@ class NeracaController extends Controller
         $sheet->mergeCells('A2:B2');
         $sheet->setCellValue('A2', $report['period']);
         $sheet->getStyle('A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $summaryLabels = [
-            3 => ['Total Aset', 'TOTAL ASET (TOTAL ASSETS)'],
-            4 => ['Total Liabilities', 'TOTAL LIABILITAS (TOTAL LIABILITIES)'],
-            5 => ['Total Equities', 'TOTAL EKUITAS (TOTAL EQUITIES)'],
-        ];
-        foreach ($summaryLabels as $rowNumber => [$label]) {
-            $sheet->setCellValue('A'.$rowNumber, $label);
-            $sheet->getStyle('A'.$rowNumber)->getFont()->setBold(true);
-        }
-        $sheet->setCellValue('A6', 'Balance Difference');
-        $sheet->setCellValue('B6', '=ROUND(B3-B4-B5,2)');
-        $sheet->setCellValue('A7', 'Balance Check');
-        $sheet->setCellValue('B7', '=IF(B6=0,"BALANCED","NOT BALANCED")');
-        $sheet->getStyle('A6:A7')->getFont()->setBold(true);
-        $sheet->getStyle('B3:B6')->getNumberFormat()->setFormatCode('"Rp" #,##0.00;[Red]("Rp" #,##0.00)');
-        $sheet->getStyle('B3:B6')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-
-        $headerRow = 8;
+        $headerRow = 3;
         $sheet->fromArray(['Chart of Accounts', 'Saldo'], null, 'A'.$headerRow);
         $sheet->getStyle("A{$headerRow}:B{$headerRow}")->applyFromArray([
             'font' => ['bold' => true],
@@ -192,18 +175,6 @@ class NeracaController extends Controller
 
         if ($currentEarningsRow !== null) {
             $sheet->setCellValue('B'.$currentEarningsRow, "='Perhitungan Laba Rugi'!B{$earningsTotalRow}");
-        }
-        foreach ($summaryLabels as $rowNumber => [, $totalLabel]) {
-            $totalRow = null;
-            foreach ($report['allRows'] as $index => $row) {
-                if ($row['label'] === $totalLabel) {
-                    $totalRow = $dataStartRow + $index;
-                    break;
-                }
-            }
-            if ($totalRow !== null) {
-                $sheet->setCellValue('B'.$rowNumber, '=B'.$totalRow);
-            }
         }
         $sheet->getStyle('A1:B'.($dataStartRow + count($report['allRows']) - 1))
             ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);

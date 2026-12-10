@@ -702,6 +702,23 @@ class TransaksiTest extends TestCase
         ]);
     }
 
+    public function test_adding_an_existing_coa_number_returns_a_clear_validation_message(): void
+    {
+        $this->from(route('coa.index'))
+            ->post(route('coa.store'), [
+                'kode_akun' => ' '.$this->expenseAccount->kode_akun.' ',
+                'nama_akun' => 'Akun Duplikat',
+            ])
+            ->assertRedirect(route('coa.index'))
+            ->assertSessionHasErrors([
+                'kode_akun' => 'No. COA ini sudah terdaftar. Silakan gunakan nomor COA lain agar tidak terjadi duplikasi.',
+            ]);
+
+        $this->assertDatabaseMissing('coa', [
+            'nama_akun' => 'Akun Duplikat',
+        ]);
+    }
+
     public function test_input_page_shows_cash_and_bank_accounts_from_the_coa(): void
     {
         $this->get(route('transaksi.index'))

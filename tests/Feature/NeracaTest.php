@@ -178,18 +178,31 @@ class NeracaTest extends TestCase
             $spreadsheet = IOFactory::load($path);
             $sheet = $spreadsheet->getActiveSheet();
             $this->assertSame('Posisi saldo kumulatif per 15 September 2026', $sheet->getCell('A2')->getValue());
-            $this->assertSame('=ROUND(B3-B4-B5,2)', $sheet->getCell('B6')->getValue());
-            $this->assertSame('=IF(B6=0,"BALANCED","NOT BALANCED")', $sheet->getCell('B7')->getValue());
-            $this->assertSame('FBAA19', $sheet->getStyle('A8')->getFill()->getStartColor()->getRGB());
-            $this->assertSame(500, (int) $sheet->getCell('B3')->getCalculatedValue());
-            $this->assertSame(200, (int) $sheet->getCell('B4')->getCalculatedValue());
-            $this->assertSame(300, (int) $sheet->getCell('B5')->getCalculatedValue());
-            $this->assertSame('BALANCED', $sheet->getCell('B7')->getCalculatedValue());
-            $this->assertStringStartsWith('=B', $sheet->getCell('B3')->getValue());
+            $this->assertSame('Chart of Accounts', $sheet->getCell('A3')->getValue());
+            $this->assertSame('Saldo', $sheet->getCell('B3')->getValue());
+            $this->assertSame('FBAA19', $sheet->getStyle('A3')->getFill()->getStartColor()->getRGB());
+            $exportedLabels = [];
+            $totalRows = [];
+            for ($row = 1; $row <= $sheet->getHighestRow(); $row++) {
+                $label = $sheet->getCell('A'.$row)->getValue();
+                $exportedLabels[] = $label;
+                if (in_array($label, [
+                    'TOTAL ASET (TOTAL ASSETS)',
+                    'TOTAL LIABILITAS (TOTAL LIABILITIES)',
+                    'TOTAL EKUITAS (TOTAL EQUITIES)',
+                ], true)) {
+                    $totalRows[$label] = $row;
+                }
+            }
+            $this->assertNotContains('Balance Difference', $exportedLabels);
+            $this->assertNotContains('Balance Check', $exportedLabels);
+            $this->assertSame(500, (int) $sheet->getCell('B'.$totalRows['TOTAL ASET (TOTAL ASSETS)'])->getCalculatedValue());
+            $this->assertSame(200, (int) $sheet->getCell('B'.$totalRows['TOTAL LIABILITAS (TOTAL LIABILITIES)'])->getCalculatedValue());
+            $this->assertSame(300, (int) $sheet->getCell('B'.$totalRows['TOTAL EKUITAS (TOTAL EQUITIES)'])->getCalculatedValue());
             $earningsSheet = $spreadsheet->getSheetByName('Perhitungan Laba Rugi');
             $this->assertNotNull($earningsSheet);
             $earningsRow = null;
-            for ($row = 9; $row <= $sheet->getHighestRow(); $row++) {
+            for ($row = 4; $row <= $sheet->getHighestRow(); $row++) {
                 if ($sheet->getCell('A'.$row)->getValue() === 'Laba / (Rugi) Periode Berjalan') {
                     $earningsRow = $row;
                     break;
