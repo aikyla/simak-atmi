@@ -34,12 +34,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-bank-transactions', fn (User $user) => $user->hasRole('Admin'));
         Gate::define('manage-period-lock', fn (User $user) => $user->hasRole('Admin'));
         
-        if (str_contains(request()->getHost(), 'ngrok')) {
+        if (
+            config('app.env') === 'production' ||
+            str_contains(request()->getHost(), 'ngrok') ||
+            str_contains(request()->getHost(), 'railway.app')
+        ) {
             URL::forceScheme('https');
-        }
-
-        if (app()->environment('production')) {
-        URL::forceScheme('https');
         }
     }
 }
