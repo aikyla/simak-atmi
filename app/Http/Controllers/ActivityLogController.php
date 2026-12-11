@@ -42,8 +42,7 @@ class ActivityLogController extends Controller
             })
             ->orderByDesc('created_at')
             ->orderByDesc('id_log')
-            ->paginate(15)
-            ->withQueryString();
+            ->get();
 
         return view('activity-log.index', [
             'activities' => $activities,

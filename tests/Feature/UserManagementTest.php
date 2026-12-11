@@ -87,6 +87,9 @@ class UserManagementTest extends TestCase
             ->assertSee('name=Admin%20Utama', false)
             ->assertSee('Avatar Admin Utama', false)
             ->assertSee('>Admin</span>', false)
+            ->assertSee('data-workspace-mode="standalone"', false)
+            ->assertDontSee('class="workspace-tabs"', false)
+            ->assertSee('Kelola Pengguna')
             ->assertDontSee('Jane Doe');
     }
 

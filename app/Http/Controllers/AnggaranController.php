@@ -6,13 +6,17 @@ use App\Models\ActivityLog;
 use App\Models\MasterDeskripsi;
 use App\Models\Budget;
 use App\Models\ChartOfAccount;
-use App\Imports\RabImport;
+use App\Models\PeriodLock;
+use App\Imports\AnggaranMultiSheetImport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Maatwebsite\Excel\Cache\CacheManager;
+use Maatwebsite\Excel\Excel as ExcelReader;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Settings;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -23,20 +27,26 @@ class AnggaranController extends Controller
         $tahun = (int) $request->get('tahun', date('Y'));
         $bulan = (int) $request->get('bulan', date('n'));
 
+        $rawBudgets = Budget::where('tahun', $tahun)
+            ->where('bulan', $bulan)
+            ->get();
+
         $deskripsis = MasterDeskripsi::with('coa')
             ->orderBy('urutan', 'asc')
             ->get();
 
         $cashInItems = $deskripsis->where('kategori', 'CASH_IN');
         $cashOutItems = $deskripsis->where('kategori', 'CASH_OUT');
-
-        $rawBudgets = Budget::where('tahun', $tahun)
-            ->where('bulan', $bulan)
-            ->get();
+        $periodLocked = PeriodLock::query()
+            ->where('month', $bulan)
+            ->where('year', $tahun)
+            ->where('is_closed', true)
+            ->exists();
 
         $existingBudgets = [];
         foreach ($rawBudgets as $b) {
             $existingBudgets[$b->id_deskripsi] = [
+                'id_budget' => $b->id_budget,
                 'minggu_1' => $b->minggu_1,
                 'minggu_2' => $b->minggu_2,
                 'minggu_3' => $b->minggu_3,
@@ -44,7 +54,7 @@ class AnggaranController extends Controller
             ];
         }
 
-        if ($request->filled('copy_from_bulan') && $request->filled('copy_from_tahun')) {
+        if ($request->filled('copy_from_bulan') && $request->filled('copy_from_tahun') && Gate::allows('create-anggaran')) {
             $sourceBudgets = Budget::where('tahun', (int) $request->get('copy_from_tahun'))
                 ->where('bulan', (int) $request->get('copy_from_bulan'))
                 ->get();
@@ -52,6 +62,7 @@ class AnggaranController extends Controller
             foreach ($sourceBudgets as $b) {
                 if (! isset($existingBudgets[$b->id_deskripsi])) {
                     $existingBudgets[$b->id_deskripsi] = [
+                        'id_budget' => null,
                         'minggu_1' => $b->minggu_1,
                         'minggu_2' => $b->minggu_2,
                         'minggu_3' => $b->minggu_3,
@@ -59,12 +70,14 @@ class AnggaranController extends Controller
                     ];
                 }
             }
+
         }
 
         $coas = ChartOfAccount::whereNotNull('id_ortu')
             ->where('kode_akun', '!=', '1.120.250')
             ->orderBy('kode_akun', 'asc')
             ->get();
+        $businessLines = MasterDeskripsi::BUSINESS_LINES;
 
         return view('anggaran.index', compact(
             'cashInItems',
@@ -72,7 +85,9 @@ class AnggaranController extends Controller
             'existingBudgets',
             'tahun',
             'bulan',
-            'coas'
+            'coas',
+            'periodLocked',
+            'businessLines'
         ));
     }
 
@@ -81,18 +96,83 @@ class AnggaranController extends Controller
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
 
-        $sheet->setTitle('Oktober');
-        $sheet->fromArray([
-            ['Deskripsi / Pos Kegiatan Operasional', 'Minggu 1', 'Minggu 2', 'Minggu 3', 'Minggu 4'],
+        $sheet->setTitle('RAB Template');
+
+        $header = [
+            'Deskripsi / Pos Kegiatan Operasional',
+            'Minggu 1 Planing',
+            'Minggu 2 Planing',
+            'Minggu 3 Planing',
+            'Minggu 4 Planing'
+        ];
+
+        $data = [
+            $header,
+            ['SALDO', 0, 0, 0, 0],
+            ['PENERIMAAN UANG TUNAI (CASH-IN)', '', '', '', ''],
             ['Tuition Mahasiswa', 0, 0, 0, 0],
             ['Kegiatan Operasional', 0, 0, 0, 0],
-        ], null, 'A1');
+            ['Lain-lain', 0, 0, 0, 0],
+            ['TOTAL PENERIMAAN UANG TUNAI', 0, 0, 0, 0],
+            ['PENGELUARAN UANG TUNAI (CASH OUT)', '', '', '', ''],
+            ['Gaji & Honorarium', 0, 0, 0, 0],
+            ['Operasional Kantor', 0, 0, 0, 0],
+            ['Pembelian Aset', 0, 0, 0, 0],
+            ['Lain-lain', 0, 0, 0, 0],
+            ['TOTAL PENGELUARAN UANG TUNAI', 0, 0, 0, 0],
+            ['SALDO AKHIR', 0, 0, 0, 0],
+        ];
+
+        $sheet->fromArray($data, null, 'A1');
 
         foreach (range('A', 'E') as $col) {
-            $sheet->getColumnDimension($col)->setWidth(38);
+            $sheet->getColumnDimension($col)->setWidth(40);
         }
-        foreach (range(1, 2) as $row) {
-            $sheet->getStyle("A{$row}:E{$row}")->getFont()->setBold(true);
+        $sheet->getColumnDimension('A')->setWidth(50);
+
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '2F5496']],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A1:E1')->applyFromArray($headerStyle);
+
+        $subHeaderStyle = [
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D6E4F0']],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A3:E3')->applyFromArray($subHeaderStyle);
+        $sheet->getStyle('A8:E8')->applyFromArray($subHeaderStyle);
+
+        $totalStyle = [
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FFF2CC']],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A7:E7')->applyFromArray($totalStyle);
+        $sheet->getStyle('A12:E12')->applyFromArray($totalStyle);
+
+        $saldoStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '548235']],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A2:E2')->applyFromArray($saldoStyle);
+        $sheet->getStyle('A13:E13')->applyFromArray($saldoStyle);
+
+        $dataStyle = [
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A4:E6')->applyFromArray($dataStyle);
+        $sheet->getStyle('A9:E11')->applyFromArray($dataStyle);
+
+        for ($row = 4; $row <= 6; $row++) {
+            $sheet->getStyle("B{$row}:E{$row}")->getNumberFormat()->setFormatCode('#,##0');
+        }
+        for ($row = 9; $row <= 11; $row++) {
+            $sheet->getStyle("B{$row}:E{$row}")->getNumberFormat()->setFormatCode('#,##0');
         }
 
         $fileName = 'Template-RAB-Anggaran.xlsx';
@@ -114,32 +194,41 @@ class AnggaranController extends Controller
 
         $tahun = (int) $request->input('tahun');
 
-        $import = new RabImport($tahun);
-        Excel::import($import, $request->file('file'));
+        $cacheManager = app(CacheManager::class);
+        $cacheManager->forgetDrivers();
+        $cellCache = $cacheManager->driver(CacheManager::DRIVER_MEMORY);
+        $cellCache->clear();
+        Settings::setCache($cellCache);
 
-        $updatedBudgets = $import->updatedBudgets;
-        $createdPos = $import->createdPos;
-        $unmatched = $import->unmatched;
-        $skippedRows = $import->skippedRows;
+        $import = new AnggaranMultiSheetImport($tahun);
+        $readerType = strtolower($request->file('file')->getClientOriginalExtension()) === 'xlsx'
+            ? ExcelReader::XLSX
+            : ExcelReader::XLS;
+
+        Excel::import($import, $request->file('file'), null, $readerType);
+
+        $import->collectResults();
+
+        $totalUpdated = $import->totalUpdated;
+        $totalSheets = $import->totalSheets;
+
+        $sheetDetails = [];
+        foreach ($import->sheetResults as $sheetName => $count) {
+            if ($count > 0) {
+                $sheetDetails[] = "{$sheetName}: {$count} baris";
+            }
+        }
+
+        $detailMsg = $sheetDetails ? ' (' . implode(', ', $sheetDetails) . ')' : '';
 
         ActivityLog::record(
             'update',
-            "Import Excel RAB tahun {$tahun}: {$updatedBudgets} baris anggaran diperbarui"
-            . (count($createdPos) ? ', ' . count($createdPos) . ' pos baru dibuat' : '') . '.'
+            "Import Excel RAB tahun {$tahun}: {$totalUpdated} baris anggaran diperbarui{$detailMsg}."
         );
 
-        $messages = ["Import Excel berhasil. {$updatedBudgets} baris anggaran diperbarui."];
-        if (count($createdPos)) {
-            $messages[] = count($createdPos) . ' pos kegiatan baru didaftarkan otomatis (COA default).';
-        }
-        if (count($unmatched)) {
-            $messages[] = count($unmatched) . ' baris dilewati (tidak ada COA penampung): ' . implode(', ', array_slice($unmatched, 0, 5));
-        }
-        if ($skippedRows) {
-            $messages[] = "{$skippedRows} baris dilewati karena seluruh nominal kosong.";
-        }
+        $message = "Import Excel berhasil. {$totalUpdated} baris anggaran diperbarui dari {$totalSheets} sheet{$detailMsg}.";
 
-        return $this->redirectToAnggaran($request)->with('success', implode(' ', $messages));
+        return $this->redirectToAnggaran($request)->with('success', $message);
     }
 
     public function store(Request $request)
@@ -168,39 +257,6 @@ class AnggaranController extends Controller
             'anggaran.*.minggu_3' => 'nullable|numeric|min:0',
             'anggaran.*.minggu_4' => 'nullable|numeric|min:0',
         ]);
-
-        if (Gate::denies('manage-anggaran')) {
-            foreach ($request->anggaran as $idDeskripsi => $weeks) {
-                $existingBudget = Budget::query()
-                    ->where('id_deskripsi', $idDeskripsi)
-                    ->where('tahun', $request->tahun)
-                    ->where('bulan', $request->bulan)
-                    ->first();
-
-                if (! $existingBudget) {
-                    continue;
-                }
-
-                $submittedWeeks = [
-                    round((float) ($weeks['minggu_1'] ?? 0), 2),
-                    round((float) ($weeks['minggu_2'] ?? 0), 2),
-                    round((float) ($weeks['minggu_3'] ?? 0), 2),
-                    round((float) ($weeks['minggu_4'] ?? 0), 2),
-                ];
-                $savedWeeks = [
-                    round((float) $existingBudget->minggu_1, 2),
-                    round((float) $existingBudget->minggu_2, 2),
-                    round((float) $existingBudget->minggu_3, 2),
-                    round((float) $existingBudget->minggu_4, 2),
-                ];
-
-                if ($submittedWeeks !== $savedWeeks) {
-                    throw ValidationException::withMessages([
-                        'anggaran' => 'Staf hanya dapat menambahkan anggaran baru dan tidak dapat mengubah anggaran yang sudah tersimpan.',
-                    ]);
-                }
-            }
-        }
 
         $tahun = (int) $request->tahun;
         $bulan = (int) $request->bulan;
@@ -255,9 +311,23 @@ class AnggaranController extends Controller
 
                 $activityType = $anggaranTersimpan ? 'update' : 'create';
                 $verb = $anggaranTersimpan ? 'Memperbarui' : 'Menambahkan';
+                $periode = "bulan {$this->namaBulan($bulan)} {$tahun}";
+                $rincianBaru = $this->formatRincianMingguan([$m1, $m2, $m3, $m4]);
+                $rincianLama = $anggaranTersimpan
+                    ? $this->formatRincianMingguan([
+                        (float) $anggaranTersimpan->minggu_1,
+                        (float) $anggaranTersimpan->minggu_2,
+                        (float) $anggaranTersimpan->minggu_3,
+                        (float) $anggaranTersimpan->minggu_4,
+                    ])
+                    : null;
+                $detailPerubahan = $rincianLama
+                    ? " dari {$rincianLama} menjadi {$rincianBaru}"
+                    : " dengan rincian {$rincianBaru}";
                 ActivityLog::record(
                     $activityType,
-                    "{$verb} anggaran RAB untuk {$deskripsiNama->get($idDeskripsi)} sebesar Rp ".number_format($total, 0, ',', '.').'.'
+                    "{$verb} anggaran RAB {$periode} untuk {$deskripsiNama->get($idDeskripsi)}"
+                    ." sebesar Rp ".number_format($total, 0, ',', '.').$detailPerubahan.'.'
                 );
 
                 $anggaranTersimpan ? $jumlahDiperbarui++ : $jumlahTersimpan++;
@@ -295,20 +365,75 @@ class AnggaranController extends Controller
         return round((float) $value, 2);
     }
 
+    private function namaBulan(int $bulan): string
+    {
+        return [
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
+        ][$bulan] ?? (string) $bulan;
+    }
+
+    private function formatRincianMingguan(array $mingguan): string
+    {
+        $rincian = [];
+        foreach ($mingguan as $index => $nilai) {
+            $rincian[] = 'M'.($index + 1).' Rp'.number_format((float) $nilai, 0, ',', '.');
+        }
+
+        return implode(', ', $rincian);
+    }
+
     public function storeDeskripsi(Request $request)
     {
+        $request->merge([
+            'bulan' => $request->input('month', $request->input('bulan')),
+            'tahun' => $request->input('year', $request->input('tahun')),
+        ]);
         $request->validate([
             'nama_deskripsi' => 'required|string|max:255',
             'id_coa'         => 'required|exists:coa,id_coa',
             'kategori'       => 'required|in:CASH_IN,CASH_OUT',
+            'lini_usaha'     => 'nullable|in:'.implode(',', array_keys(MasterDeskripsi::BUSINESS_LINES)),
+            'bulan'          => 'required|integer|between:1,12',
+            'tahun'          => 'required|integer|between:2000,2100',
         ]);
 
-        $item = MasterDeskripsi::create([
-            'nama_deskripsi' => trim($request->nama_deskripsi),
-            'id_coa'         => $request->id_coa,
-            'kategori'       => $request->kategori,
-            'urutan'         => (int) MasterDeskripsi::max('urutan') + 1,
-        ]);
+        [$item, $budget] = DB::transaction(function () use ($request) {
+            $item = MasterDeskripsi::create([
+                'nama_deskripsi' => trim($request->nama_deskripsi),
+                'id_coa'         => $request->id_coa,
+                'kategori'       => $request->kategori,
+                'lini_usaha'     => $request->input('lini_usaha') ?: MasterDeskripsi::DEFAULT_BUSINESS_LINE,
+                'urutan'         => (int) MasterDeskripsi::max('urutan') + 1,
+            ]);
+
+            $budget = Budget::updateOrCreate(
+                [
+                    'id_deskripsi' => $item->id_deskripsi,
+                    'bulan' => (int) $request->bulan,
+                    'tahun' => (int) $request->tahun,
+                ],
+                [
+                    'minggu_1' => 0,
+                    'minggu_2' => 0,
+                    'minggu_3' => 0,
+                    'minggu_4' => 0,
+                    'created_by' => Auth::id(),
+                ]
+            );
+
+            return [$item, $budget];
+        });
 
         $this->reindexUrutan();
 
@@ -329,6 +454,7 @@ class AnggaranController extends Controller
             'nama_deskripsi' => 'required|string|max:255',
             'id_coa'         => 'required|exists:coa,id_coa',
             'kategori'       => 'required|in:CASH_IN,CASH_OUT',
+            'lini_usaha'     => 'nullable|in:'.implode(',', array_keys(MasterDeskripsi::BUSINESS_LINES)),
         ]);
 
         $previousName = $deskripsi->nama_deskripsi;
@@ -336,6 +462,7 @@ class AnggaranController extends Controller
             'nama_deskripsi' => trim($request->nama_deskripsi),
             'id_coa'         => $request->id_coa,
             'kategori'       => $request->kategori,
+            'lini_usaha'     => $request->input('lini_usaha') ?: ($deskripsi->lini_usaha ?: MasterDeskripsi::DEFAULT_BUSINESS_LINE),
         ]);
 
         $this->reindexUrutan();
@@ -354,14 +481,30 @@ class AnggaranController extends Controller
     public function updateUrutan(Request $request)
     {
         $request->validate([
-            'id'   => 'required|exists:master_deskripsi,id_deskripsi',
+            'id'   => 'required|exists:budgets,id_budget',
             'arah' => 'required|in:up,down',
+            'tahun' => 'required|integer',
+            'bulan' => 'required|integer|between:1,12',
         ]);
 
-        $item = MasterDeskripsi::findOrFail($request->id);
+        $budget = Budget::query()
+            ->whereKey($request->id)
+            ->where('tahun', $request->tahun)
+            ->where('bulan', $request->bulan)
+            ->firstOrFail();
+        $item = MasterDeskripsi::findOrFail($budget->id_deskripsi);
 
-        $semua = MasterDeskripsi::orderBy('urutan')->orderBy('id_deskripsi')->pluck('id_deskripsi')->all();
-        $sekelompok = MasterDeskripsi::where('kategori', $item->kategori)
+        $periodDescriptionIds = Budget::query()
+            ->where('tahun', $request->tahun)
+            ->where('bulan', $request->bulan)
+            ->pluck('id_deskripsi');
+        $semua = MasterDeskripsi::whereIn('id_deskripsi', $periodDescriptionIds)
+            ->orderBy('urutan')
+            ->orderBy('id_deskripsi')
+            ->pluck('id_deskripsi')
+            ->all();
+        $sekelompok = MasterDeskripsi::whereIn('id_deskripsi', $periodDescriptionIds)
+            ->where('kategori', $item->kategori)
             ->orderBy('urutan')
             ->orderBy('id_deskripsi')
             ->pluck('id_deskripsi')
@@ -404,14 +547,37 @@ class AnggaranController extends Controller
     {
         $deskripsi = MasterDeskripsi::findOrFail($id);
         $deleted = DB::transaction(function () use ($deskripsi) {
-            $deskripsi->newQuery()
+            $deskripsi = $deskripsi->newQuery()
                 ->whereKey($deskripsi->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($deskripsi->budgets()->exists() || $deskripsi->transaksi()->exists()) {
+            if ($deskripsi->transaksi()->exists()) {
                 return false;
             }
+
+            $budgets = $deskripsi->budgets()->lockForUpdate()->get([
+                'id_budget',
+                'minggu_1',
+                'minggu_2',
+                'minggu_3',
+                'minggu_4',
+            ]);
+
+            $hasNonZeroBudget = $budgets->contains(function (Budget $budget): bool {
+                return collect([
+                    $budget->minggu_1,
+                    $budget->minggu_2,
+                    $budget->minggu_3,
+                    $budget->minggu_4,
+                ])->contains(fn ($amount): bool => (float) $amount !== 0.0);
+            });
+
+            if ($hasNonZeroBudget) {
+                return false;
+            }
+
+            $deskripsi->budgets()->delete();
 
             return $deskripsi->delete();
         });
@@ -445,8 +611,12 @@ class AnggaranController extends Controller
 
     private function redirectToAnggaran(Request $request)
     {
-        $tahun = $request->filled('tahun') ? (int) $request->tahun : (int) date('Y');
-        $bulan = $request->filled('bulan') ? (int) $request->bulan : (int) date('n');
+        $tahun = $request->filled('year')
+            ? (int) $request->year
+            : ($request->filled('tahun') ? (int) $request->tahun : (int) date('Y'));
+        $bulan = $request->filled('month')
+            ? (int) $request->month
+            : ($request->filled('bulan') ? (int) $request->bulan : (int) date('n'));
         $bulan = max(1, min(12, $bulan));
 
         return redirect()->route('anggaran.index', ['tahun' => $tahun, 'bulan' => $bulan]);

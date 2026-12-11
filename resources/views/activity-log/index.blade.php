@@ -310,24 +310,9 @@
         </table>
     </div>
 
-    <!-- PAGINASI NAVIGASI -->
     <div class="pagination-container">
         <div>
-            Menampilkan {{ $activities->firstItem() ?? 0 }} - {{ $activities->lastItem() ?? 0 }}
-            dari {{ $activities->total() }} aktivitas
-        </div>
-        <div class="pagination-controls">
-            @if ($activities->onFirstPage())
-                <span class="btn-page btn-page-disabled" aria-disabled="true"><i class="fa-solid fa-chevron-left"></i></span>
-            @else
-                <a class="btn-page btn-page-link" href="{{ $activities->previousPageUrl() }}" aria-label="Halaman sebelumnya"><i class="fa-solid fa-chevron-left"></i></a>
-            @endif
-            <span class="page-number">{{ $activities->currentPage() }} / {{ $activities->lastPage() }}</span>
-            @if ($activities->hasMorePages())
-                <a class="btn-page btn-page-link" href="{{ $activities->nextPageUrl() }}" aria-label="Halaman berikutnya"><i class="fa-solid fa-chevron-right"></i></a>
-            @else
-                <span class="btn-page btn-page-disabled" aria-disabled="true"><i class="fa-solid fa-chevron-right"></i></span>
-            @endif
+            Menampilkan {{ $activities->count() }} aktivitas
         </div>
     </div>
 </div>

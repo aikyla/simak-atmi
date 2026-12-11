@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         
         $middleware->alias([
             'role' => \App\Http\Middleware\CheckRole::class, 
+            'period.lock' => \App\Http\Middleware\CheckPeriodLock::class,
         ]);
 
     })

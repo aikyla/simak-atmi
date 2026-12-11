@@ -16,7 +16,7 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
-    private const ROLES = ['Admin', 'Staf', 'Supervisor', 'Staff Finance', 'Kepala Bagian'];
+    private const ROLES = ['Admin', 'Staf', 'Supervisor'];
 
     public function index(Request $request): View
     {
@@ -31,8 +31,7 @@ class UserController extends Controller
                 });
             })
             ->orderBy('nama')
-            ->paginate(12)
-            ->withQueryString();
+            ->get();
 
         return view('users.index', compact('users', 'search'));
     }

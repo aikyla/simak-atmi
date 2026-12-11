@@ -212,21 +212,78 @@
     outline: none; 
     }
 
-    .search-cell { 
-    position: relative; 
+    .transaction-coa-search {
+        position: relative;
+        width: 100%;
     }
 
-    .search-cell input { 
-    padding-right: 28px; 
+    .transaction-coa-search-input {
+        width: 100%;
+        min-height: 46px;
+        padding: 12px 16px;
+        border: 1px solid #E5E7EB;
+        border-radius: 10px;
+        color: #1F2937;
+        background: #EFEFEF;
+        font-size: 14px;
+        outline: none;
     }
 
-    .search-cell i { 
-    position: absolute; 
-    right: 10px; 
-    top: 50%; 
-    transform: translateY(-50%); 
-    color: #4B5563; 
-    pointer-events: none; 
+    .transaction-coa-search-input:focus {
+        border-color: #09354C;
+        background: #FFF;
+    }
+
+    .bulk-table .transaction-coa-search-input {
+        min-height: 35px;
+        padding: 8px;
+        border-color: #D1D5DB;
+        border-radius: 6px;
+        background: #FFF;
+        font-size: 12.5px;
+    }
+
+    .transaction-coa-options {
+        position: fixed;
+        z-index: 3001;
+        display: none;
+        max-height: 260px;
+        overflow-y: auto;
+        border: 1px solid #D1D5DB;
+        border-radius: 8px;
+        background: #FFF;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, .16);
+    }
+
+    .transaction-coa-options.is-open {
+        display: block;
+    }
+
+    .transaction-coa-option {
+        display: block;
+        width: 100%;
+        padding: 9px 12px;
+        border: 0;
+        background: #FFF;
+        color: #1F2937;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .transaction-coa-option:hover,
+    .transaction-coa-option.is-active {
+        background: #EAF3F8;
+    }
+
+    .transaction-coa-empty {
+        padding: 10px 12px;
+        color: #6B7280;
+        font-size: 13px;
+    }
+
+    .transaction-coa-native-select {
+        display: none;
     }
 
     .btn-add-row { 
@@ -285,6 +342,20 @@
     background: #FEE2E2; 
     border: 1px solid #FECACA; 
     }
+    .period-lock-alert {
+        background-color: #FEF3C7;
+        color: #92400E;
+        padding: 12px 16px;
+        border: 1px solid #FBAA19;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+    .period-date-input.period-locked {
+        border-color: #DC2626 !important;
+        box-shadow: 0 0 0 1px #DC2626;
+    }
 
     .success-alert { 
     color: #166534; 
@@ -322,6 +393,9 @@
 </style>
 
 @can('manage-transaksi')
+@php
+    $periodActionsDisabled = false;
+@endphp
 <div class="header-section">
     <h1 class="page-title">Input Transaksi</h1>
     <div class="btn-action-row">
@@ -329,10 +403,15 @@
             <button type="button" class="tab-btn active" id="tabSingleBtn" onclick="switchTab('single')">Single Input</button>
             <button type="button" class="tab-btn" id="tabBulkBtn" onclick="switchTab('bulk')">Bulk Input (Tabel)</button>
         </div>
-        <button type="button" class="btn-import-excel" onclick="openImportModal()">
+        <button type="button" class="btn-import-excel" onclick="openImportModal()" @disabled($periodActionsDisabled)>
             <i class="fa-solid fa-file-excel"></i> Import Excel
         </button>
     </div>
+</div>
+
+<div class="period-lock-alert" id="periodLockAlert" role="status" hidden>
+        <i class="fa-solid fa-lock"></i>
+        Periode bulan ini telah dikunci oleh Admin, data tidak dapat ditambah atau diubah.
 </div>
 
 @if(session('success'))
@@ -354,7 +433,12 @@
             <input type="hidden" name="input_mode" value="single">
             <div class="form-group-transaksi">
                 <label class="form-label-transaksi" for="singleDate">Tanggal transaksi</label>
-                <input type="date" class="input-gray" id="singleDate" name="transactions[0][transaction_date]" value="{{ old('transactions.0.transaction_date', date('Y-m-d')) }}" required>
+                <input type="date" class="input-gray period-date-input" id="singleDate" name="transactions[0][transaction_date]" value="{{ old('transactions.0.transaction_date', date('Y-m-d')) }}" max="{{ date('Y-m-d') }}" required>
+            </div>
+
+            <div class="form-group-transaksi">
+                <label class="form-label-transaksi" for="singleNoRef">No. Ref</label>
+                <input type="text" class="input-gray" id="singleNoRef" name="transactions[0][no_ref]" value="{{ old('transactions.0.no_ref') }}" maxlength="100" required>
             </div>
 
             <div class="form-group-transaksi">
@@ -383,12 +467,17 @@
 
             <div class="form-group-transaksi">
                 <label class="form-label-transaksi" for="singleCounterpartSearch">Kode & Nama COA</label>
-                <div class="input-icon-wrapper">
-                    <input type="text" class="input-gray" id="singleCounterpartSearch" list="singleCounterpartOptions" placeholder="Pilih / cari kode atau nama COA" autocomplete="off" required style="padding-right:42px;">
-                    <datalist id="singleCounterpartOptions"></datalist>
-                    <input type="hidden" id="singleCounterpartId" name="transactions[0][counterpart_coa_id]" value="{{ old('transactions.0.counterpart_coa_id') }}">
-                    <i class="fa-solid fa-magnifying-glass icon-inside"></i>
+                <div class="transaction-coa-search">
+                    <select class="input-gray transaction-counterpart-select" id="singleCounterpartId" name="transactions[0][counterpart_coa_id]" required>
+                        <option value="">Ketik kode atau nama COA...</option>
+                        @foreach ($counterpartAccounts as $counterpartAccount)
+                            <option value="{{ $counterpartAccount->id_coa }}" @selected((string) old('transactions.0.counterpart_coa_id') === (string) $counterpartAccount->id_coa)>
+                                {{ $counterpartAccount->kode_akun }} - {{ $counterpartAccount->nama_akun }}
+                            </option>
+                        @endforeach
+                    </select>
                 </div>
+                <div id="singleCircularAccountError" class="field-error" hidden>Akun sumber dan akun lawan transaksi tidak boleh sama.</div>
                 @error('transactions.0.counterpart_coa_id')<div class="field-error">{{ $message }}</div>@enderror
             </div>
 
@@ -398,11 +487,11 @@
             </div>
 
             <div class="form-group-transaksi">
-                <label class="form-label-transaksi" for="singleBudgetItem">Pos RAB (opsional)</label>
+                <label class="form-label-transaksi" for="singleBudgetItem">Pos anggaran / lini usaha</label>
                 <select class="input-gray custom-select-arrow" id="singleBudgetItem" name="transactions[0][id_deskripsi]" data-old-value="{{ old('transactions.0.id_deskripsi') }}">
-                    <option value="">Tidak dikaitkan ke pos RAB</option>
+                    <option value="">Tidak dikaitkan ke pos anggaran</option>
                 </select>
-                <div class="helper-text">Pilih pos agar transaksi dapat masuk ke laporan realisasi RAB.</div>
+                <div class="helper-text" id="singleBudgetHelper">Pos menghubungkan realisasi ke lini usaha di Laporan Laba Rugi per lini dan Laporan Rekap RAB. Jurnal dan Laba Rugi Umum tetap mengikuti COA.</div>
             </div>
 
             <div class="form-group-transaksi">
@@ -410,7 +499,7 @@
                 <input type="text" class="input-gray" id="singleAmount" name="transactions[0][amount]" value="{{ old('transactions.0.amount') }}" placeholder="Rp 0" inputmode="numeric" required>
             </div>
 
-            <button type="submit" class="btn-simpan-transaksi">Simpan Transaksi</button>
+            <button type="submit" class="btn-simpan-transaksi period-submit-button">Simpan Transaksi</button>
         </form>
     </div>
 </div>
@@ -420,18 +509,19 @@
         <form action="{{ route('transaksi.bulk') }}" method="POST" id="bulkForm">
             @csrf
             <input type="hidden" name="input_mode" value="bulk">
-            <div style="overflow-x:auto;">
+            <div class="scrollable-table-container" style="width: 100%; cursor: grab; overflow-x: auto; -webkit-overflow-scrolling: touch;">
                 <table class="bulk-table">
                     <thead>
                         <tr>
                             <th style="width:50px;">No</th>
+                            <th style="width:150px;">No. Ref</th>
                             <th style="width:140px;">Tanggal</th>
                             <th style="width:120px;">Sumber</th>
                             <th style="width:230px;">Sumber Kas / Rekening Bank</th>
                             <th style="width:130px;">Jenis</th>
                             <th style="width:240px;">Kode & Nama COA</th>
                             <th>Deskripsi</th>
-                            <th style="width:200px;">Pos RAB (opsional)</th>
+                            <th style="width:200px;">Pos anggaran (opsional)</th>
                             <th style="width:150px;">Nominal (Rp)</th>
                             <th style="width:50px;">#</th>
                         </tr>
@@ -440,8 +530,8 @@
                 </table>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
-                <button type="button" class="btn-add-row" onclick="addNewRow()"><i class="fa-solid fa-plus"></i> Tambah Baris Transaksi</button>
-                <button type="submit" class="btn-simpan-transaksi" style="width:auto; padding:12px 36px; margin:0;">Simpan Semua Transaksi</button>
+                <button type="button" class="btn-add-row" onclick="addNewRow()" @disabled($periodActionsDisabled)><i class="fa-solid fa-plus"></i> Tambah Baris Transaksi</button>
+                <button type="submit" class="btn-simpan-transaksi period-submit-button" style="width:auto; padding:12px 36px; margin:0;">Simpan Semua Transaksi</button>
             </div>
         </form>
     </div>
@@ -450,7 +540,8 @@
 <template id="bulkRowTemplate">
     <tr>
         <td data-row-number style="text-align:center; font-weight:700;"></td>
-        <td><input type="date" class="input-table-cell" data-field="transaction_date" required></td>
+        <td><input type="text" class="input-table-cell" data-field="no_ref" maxlength="100" required></td>
+        <td><input type="date" class="input-table-cell period-date-input" data-field="transaction_date" max="{{ date('Y-m-d') }}" required></td>
         <td>
             <select class="input-table-cell" data-field="fund_type">
                 <option value="cash">Buku Kas</option>
@@ -469,12 +560,9 @@
             </select>
         </td>
         <td>
-            <div class="search-cell">
-                <input type="text" class="input-table-cell" data-search="counterpart" placeholder="Pilih / cari kode atau nama COA" autocomplete="off" required>
-                <datalist></datalist>
-                <input type="hidden" data-field="counterpart_coa_id">
-                <i class="fa-solid fa-magnifying-glass"></i>
-            </div>
+            <select class="input-table-cell transaction-counterpart-select" data-field="counterpart_coa_id" required>
+                <option value="">Ketik kode atau nama COA...</option>
+            </select>
         </td>
         <td><input type="text" class="input-table-cell" data-field="description" placeholder="Keterangan transaksi" maxlength="2000" required></td>
         <td><select class="input-table-cell" data-field="id_deskripsi"><option value="">Tidak dikaitkan</option></select></td>
@@ -487,61 +575,371 @@
     <div class="modal-box">
         <h2 id="importModalTitle" style="font-size:18px; font-weight:800; color:#111827; margin-bottom:16px;">Import Excel Transaksi</h2>
         <p style="font-size:13px; color:#6B7280; margin-bottom:10px;">Unggah .xls, .xlsx, atau .csv. Baris pertama harus berisi judul kolom:</p>
-        <p style="font-size:12px; color:#374151; margin-bottom:16px;">tanggal, sumber, kode coa sumber (akun kas/rekening bank sesuai sumber), jenis, kode coa lawan, deskripsi, nominal, pos rab (opsional)</p>
+        <p style="font-size:12px; color:#374151; margin-bottom:16px;">no ref, tanggal, sumber, kode coa sumber (akun kas/rekening bank sesuai sumber), jenis, kode coa lawan, deskripsi, nominal, pos anggaran (opsional; pos rab masih diterima)</p>
         <form action="{{ route('transaksi.import') }}" method="POST" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="input_mode" value="import">
             <input type="file" class="input-gray" name="file" accept=".xls,.xlsx,.csv" required>
             <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:24px;">
                 <button type="button" style="background:#E5E7EB; border:0; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer;" onclick="closeModal('importModal')">Batal</button>
-                <button type="submit" class="btn-import-excel">Validasi & Import</button>
+                <button type="submit" class="btn-import-excel" @disabled($periodActionsDisabled)>Validasi & Import</button>
             </div>
         </form>
     </div>
 </div>
+
+@php
+    $transactionBudgetOptions = $budgetItems->map(fn ($item) => [
+        'id' => $item->id_deskripsi,
+        'coa' => $item->id_coa,
+        'label' => $item->nama_deskripsi,
+        'category' => $item->kategori,
+        'line' => $businessLines[$item->lini_usaha] ?? $businessLines[\App\Models\MasterDeskripsi::DEFAULT_BUSINESS_LINE],
+    ])->values();
+@endphp
 
 <script>
     const transactionAccounts = {
         cashSource: @json($cashSourceAccounts->map(fn ($account) => ['id' => $account->id_coa, 'label' => $account->kode_akun.' - '.$account->nama_akun])->values()),
         bank: @json($bankAccounts->map(fn ($account) => ['id' => $account->id_coa, 'label' => $account->kode_akun.' - '.$account->nama_akun])->values()),
         counterpart: @json($counterpartAccounts->map(fn ($account) => ['id' => $account->id_coa, 'label' => $account->kode_akun.' - '.$account->nama_akun])->values()),
-        budget: @json($budgetItems->map(fn ($item) => ['id' => $item->id_deskripsi, 'label' => $item->nama_deskripsi, 'category' => $item->kategori])->values())
+        budget: @json($transactionBudgetOptions)
     };
 
-    function setDatalist(list, accounts) {
-        list.replaceChildren();
-        accounts.forEach(account => {
-            const option = document.createElement('option');
-            option.value = account.label;
-            list.append(option);
+    let transactionCoaSearchSequence = 0;
+
+    function initializeCoaSearch(select) {
+        if (select.dataset.coaSearchReady === 'true') {
+            return;
+        }
+
+        const wrapper = select.closest('.transaction-coa-search') || document.createElement('div');
+        if (!select.closest('.transaction-coa-search')) {
+            wrapper.className = 'transaction-coa-search';
+            select.parentNode.insertBefore(wrapper, select);
+            wrapper.append(select);
+        }
+
+        const input = document.createElement('input');
+        const searchId = `transaction-coa-search-${++transactionCoaSearchSequence}`;
+        input.type = 'search';
+        input.className = 'transaction-coa-search-input';
+        input.id = searchId;
+        input.placeholder = 'Ketik kode atau nama COA...';
+        input.autocomplete = 'off';
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-expanded', 'false');
+        input.setAttribute('aria-label', 'Cari kode atau nama COA');
+        input.required = select.required;
+        if (select.id === 'singleCounterpartId') {
+            input.id = 'singleCounterpartSearch';
+        }
+
+        const options = document.createElement('div');
+        options.className = 'transaction-coa-options';
+        options.setAttribute('role', 'listbox');
+        wrapper.insertBefore(input, select);
+        wrapper.insertBefore(options, select);
+        select.classList.add('transaction-coa-native-select');
+        select.required = false;
+        select.dataset.coaSearchReady = 'true';
+        input.value = select.selectedOptions[0]?.value ? select.selectedOptions[0].textContent.trim() : '';
+
+        let activeIndex = -1;
+        let filteredOptions = [];
+
+        function positionOptions() {
+            const rect = input.getBoundingClientRect();
+            const availableBelow = window.innerHeight - rect.bottom - 8;
+            const placeAbove = availableBelow < 150 && rect.top > availableBelow;
+            const maxHeight = Math.max(100, Math.min(260, placeAbove ? rect.top - 8 : availableBelow));
+            options.style.left = `${rect.left}px`;
+            options.style.width = `${rect.width}px`;
+            options.style.maxHeight = `${maxHeight}px`;
+            options.style.top = placeAbove
+                ? `${Math.max(8, rect.top - Math.min(260, maxHeight))}px`
+                : `${rect.bottom}px`;
+        }
+
+        function closeOptions() {
+            options.classList.remove('is-open');
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+            activeIndex = -1;
+        }
+
+        function selectOption(option) {
+            select.value = option.value;
+            input.value = option.textContent;
+            input.setCustomValidity('');
+            closeOptions();
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function renderOptions() {
+            const keyword = input.value.trim().toLocaleLowerCase('id-ID');
+            filteredOptions = Array.from(select.options)
+                .filter(option => option.value !== '')
+                .filter(option => option.textContent.trim().toLocaleLowerCase('id-ID').includes(keyword));
+            options.replaceChildren();
+            activeIndex = -1;
+
+            if (filteredOptions.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'transaction-coa-empty';
+                empty.textContent = 'COA tidak ditemukan.';
+                options.append(empty);
+            } else {
+                filteredOptions.forEach((option, index) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'transaction-coa-option';
+                    button.id = `${searchId}-option-${index}`;
+                    button.setAttribute('role', 'option');
+                    button.setAttribute('aria-selected', 'false');
+                    button.textContent = option.textContent.trim();
+                    button.addEventListener('mousedown', event => event.preventDefault());
+                    button.addEventListener('click', () => selectOption(option));
+                    options.append(button);
+                });
+            }
+
+            positionOptions();
+            options.classList.add('is-open');
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function setActiveOption(index) {
+            const buttons = options.querySelectorAll('.transaction-coa-option');
+            if (buttons.length === 0) {
+                return;
+            }
+            activeIndex = (index + buttons.length) % buttons.length;
+            buttons.forEach((button, buttonIndex) => {
+                const isActive = buttonIndex === activeIndex;
+                button.classList.toggle('is-active', isActive);
+                button.setAttribute('aria-selected', String(isActive));
+            });
+            input.setAttribute('aria-activedescendant', buttons[activeIndex].id);
+            buttons[activeIndex].scrollIntoView({ block: 'nearest' });
+        }
+
+        input.addEventListener('focus', renderOptions);
+        input.addEventListener('input', () => {
+            const selectedText = select.selectedOptions[0]?.textContent.trim() || '';
+            if (input.value.trim() !== selectedText) {
+                select.value = '';
+                input.setCustomValidity(input.value.trim() ? 'Pilih COA dari daftar hasil pencarian.' : '');
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            renderOptions();
+        });
+        input.addEventListener('keydown', event => {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setActiveOption(activeIndex + 1);
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                setActiveOption(activeIndex < 0 ? filteredOptions.length - 1 : activeIndex - 1);
+            } else if (event.key === 'Enter' && activeIndex >= 0) {
+                event.preventDefault();
+                selectOption(filteredOptions[activeIndex]);
+            } else if (event.key === 'Escape') {
+                closeOptions();
+            }
+        });
+        input.addEventListener('blur', () => {
+            window.setTimeout(closeOptions, 120);
+        });
+        select.addEventListener('change', () => {
+            const selectedOption = select.selectedOptions[0];
+            if (selectedOption?.value) {
+                input.value = selectedOption.textContent.trim();
+                input.setCustomValidity('');
+            }
         });
     }
 
-    function bindAccountSearch(input, hidden, list, getAccounts) {
-        const sync = () => {
-            const match = getAccounts().find(account => account.label === input.value);
-            hidden.value = match ? match.id : '';
+    document.querySelectorAll('.transaction-counterpart-select').forEach(initializeCoaSearch);
+
+    const periodLockAlert = document.getElementById('periodLockAlert');
+    const periodLockEndpoint = @json(route('transaksi.check-period-lock'));
+    const today = @json(date('Y-m-d'));
+    const singleForm = document.querySelector('#viewSingleInput form');
+    const singleSubmitButton = singleForm.querySelector('.period-submit-button');
+    const bulkSubmitButton = document.querySelector('#bulkForm .period-submit-button');
+    let singlePeriodLocked = false;
+    let bulkPeriodLocked = false;
+
+    function updatePeriodLockAlert() {
+        periodLockAlert.hidden = !(singlePeriodLocked || bulkPeriodLocked);
+    }
+
+    function periodFromInput(input) {
+        if (!input?.value) return null;
+        const date = new Date(`${input.value}T00:00:00`);
+        if (Number.isNaN(date.getTime()) || date > new Date(`${today}T23:59:59`)) return null;
+        return {
+            month: date.getMonth() + 1,
+            year: date.getFullYear(),
+            key: `${date.getFullYear()}-${date.getMonth() + 1}`,
         };
-        input.addEventListener('input', () => { hidden.value = ''; });
-        input.addEventListener('change', sync);
-        input.addEventListener('blur', sync);
-        setDatalist(list, getAccounts());
     }
 
-    function updateBudgetOptions(select, type) {
-        const selected = select.value;
-        select.replaceChildren(new Option('Tidak dikaitkan', ''));
-        const category = type === 'income' ? 'CASH_IN' : 'CASH_OUT';
-        transactionAccounts.budget.filter(item => item.category === category).forEach(item => {
-            select.add(new Option(item.label, item.id));
+    async function isPeriodLocked(period) {
+        const response = await fetch(
+            `${periodLockEndpoint}?month=${period.month}&year=${period.year}`,
+            { headers: { 'Accept': 'application/json' } }
+        );
+        if (!response.ok) throw new Error(`Pengecekan periode gagal (${response.status}).`);
+        const result = await response.json();
+        return result.locked === true;
+    }
+
+    function setSingleFormDisabled(disabled) {
+        singleForm.querySelectorAll('input, select, textarea, button').forEach(element => {
+            if (element !== document.getElementById('singleDate')) element.disabled = disabled;
         });
-        if ([...select.options].some(option => option.value === selected)) select.value = selected;
+        singleSubmitButton.disabled = disabled;
+    }
+
+    async function checkSingleLock() {
+        const period = periodFromInput(document.getElementById('singleDate'));
+        if (!period) {
+            singlePeriodLocked = false;
+            setSingleFormDisabled(false);
+            validateSingleAccountPair();
+            updatePeriodLockAlert();
+            return;
+        }
+
+        try {
+            singlePeriodLocked = await isPeriodLocked(period);
+        } catch (error) {
+            console.error('Pengecekan periode Single gagal:', error);
+            singlePeriodLocked = false;
+        }
+        setSingleFormDisabled(singlePeriodLocked);
+        validateSingleAccountPair();
+        updatePeriodLockAlert();
+    }
+
+    async function checkBulkLock() {
+        const dateInputs = [...document.querySelectorAll('#bulkTableBody .period-date-input')];
+        const periods = [...new Map(
+            dateInputs.map(input => periodFromInput(input))
+                .filter(Boolean)
+                .map(period => [period.key, period])
+        ).values()];
+        const lockedPeriods = new Set();
+
+        dateInputs.forEach(input => input.classList.remove('period-locked'));
+        try {
+            const results = await Promise.all(periods.map(async period => ({
+                period,
+                locked: await isPeriodLocked(period),
+            })));
+            results.filter(result => result.locked).forEach(result => lockedPeriods.add(result.period.key));
+        } catch (error) {
+            console.error('Pengecekan periode Bulk gagal:', error);
+            bulkPeriodLocked = false;
+            bulkSubmitButton.disabled = false;
+            updatePeriodLockAlert();
+            return;
+        }
+
+        dateInputs.forEach(input => {
+            const period = periodFromInput(input);
+            if (period && lockedPeriods.has(period.key)) input.classList.add('period-locked');
+        });
+        bulkPeriodLocked = lockedPeriods.size > 0;
+        bulkSubmitButton.disabled = bulkPeriodLocked;
+        updatePeriodLockAlert();
+    }
+
+    document.addEventListener('change', event => {
+        if (event.target.id === 'singleDate') checkSingleLock();
+        if (event.target.matches('#bulkTableBody .period-date-input')) checkBulkLock();
+        if (event.target.id === 'singleSourceAccount' || event.target.id === 'singleCounterpartId') validateSingleAccountPair();
+        if (event.target.matches('#bulkTableBody [data-field="source_coa_id"], #bulkTableBody [data-field="counterpart_coa_id"]')) validateBulkAccountPairs();
+        if (event.target.id === 'singleCounterpartId') {
+            const type = document.querySelector('input[name="transactions[0][type]"]:checked').value;
+            updateBudgetOptions(singleBudget, type, event.target.value);
+        }
+        if (event.target.matches('#bulkTableBody [data-field="counterpart_coa_id"]')) {
+            const row = event.target.closest('tr');
+            updateBudgetOptions(
+                row.querySelector('[data-field="id_deskripsi"]'),
+                row.querySelector('[data-field="type"]').value,
+                event.target.value
+            );
+        }
+    });
+    document.addEventListener('input', event => {
+        if (event.target.id === 'singleDate') checkSingleLock();
+        if (event.target.matches('#bulkTableBody .period-date-input')) checkBulkLock();
+    });
+
+    function updateBudgetOptions(select, type, counterpartCoaId = '') {
+        const selected = select.value;
+        const category = type === 'income' ? 'CASH_IN' : 'CASH_OUT';
+        const categoryItems = transactionAccounts.budget.filter(item => item.category === category);
+        const matchingItems = counterpartCoaId
+            ? categoryItems.filter(item => String(item.coa) === String(counterpartCoaId))
+            : categoryItems;
+        select.replaceChildren(new Option(
+            matchingItems.length > 1 ? 'Pilih pos anggaran / lini usaha' : 'Tidak dikaitkan',
+            ''
+        ));
+        select.required = Boolean(counterpartCoaId && matchingItems.length > 1);
+        const helper = select.id === 'singleBudgetItem' ? document.getElementById('singleBudgetHelper') : null;
+        if (helper) {
+            helper.textContent = !counterpartCoaId
+                ? 'Pos menghubungkan realisasi ke lini usaha di Laporan Laba Rugi per lini dan Laporan Rekap RAB. Jurnal dan Laba Rugi Umum tetap mengikuti COA.'
+                : matchingItems.length > 1
+                    ? 'COA ini digunakan oleh beberapa pos/lini usaha. Pilih pos yang sesuai agar transaksi muncul pada laporan lini yang benar.'
+                    : matchingItems.length === 0
+                        ? 'COA ini belum memiliki pemetaan lini usaha. Tambahkan pemetaan di halaman Pemetaan COA & Lini Usaha.'
+                        : 'Pos anggaran akan dipilih otomatis karena COA ini memiliki satu pemetaan lini usaha.';
+        }
+        matchingItems.forEach(item => {
+            select.add(new Option(`${item.label} · ${item.line}`, item.id));
+        });
+        if ([...select.options].some(option => option.value === selected)) {
+            select.value = selected;
+        } else if (counterpartCoaId && matchingItems.length === 1) {
+            select.value = matchingItems[0].id;
+        }
     }
 
     const singleSourceAccount = document.getElementById('singleSourceAccount');
+    const singleCounterpartId = document.getElementById('singleCounterpartId');
+    const singleCircularAccountError = document.getElementById('singleCircularAccountError');
     const singleBudget = document.getElementById('singleBudgetItem');
     const singleTypeInputs = document.querySelectorAll('input[name="transactions[0][type]"]');
     const fundInputs = document.querySelectorAll('input[name="transactions[0][fund_type]"]');
+
+    function validateSingleAccountPair() {
+        const sameAccount = singleSourceAccount.value !== ''
+            && singleSourceAccount.value === singleCounterpartId.value;
+        singleCircularAccountError.hidden = !sameAccount;
+        singleSubmitButton.disabled = sameAccount || singlePeriodLocked;
+        return !sameAccount;
+    }
+
+    function validateBulkAccountPairs() {
+        let hasCircularAccount = false;
+        document.querySelectorAll('#bulkTableBody tr').forEach(row => {
+            const source = row.querySelector('[data-field="source_coa_id"]')?.value || '';
+            const counterpart = row.querySelector('[data-field="counterpart_coa_id"]')?.value || '';
+            const invalid = source !== '' && source === counterpart;
+            row.classList.toggle('period-locked', invalid);
+            hasCircularAccount = hasCircularAccount || invalid;
+        });
+        bulkSubmitButton.disabled = hasCircularAccount || bulkPeriodLocked;
+        return !hasCircularAccount;
+    }
 
     function sourceAccountsFor(fundType) {
         return fundType === 'bank' ? transactionAccounts.bank : transactionAccounts.cashSource;
@@ -566,26 +964,15 @@
     fundInputs.forEach(input => input.addEventListener('change', () => {
         updateSourceSelect(singleSourceAccount, input.value);
     }));
-    bindAccountSearch(
-        document.getElementById('singleCounterpartSearch'),
-        document.getElementById('singleCounterpartId'),
-        document.getElementById('singleCounterpartOptions'),
-        () => transactionAccounts.counterpart
-    );
-    singleTypeInputs.forEach(input => input.addEventListener('change', () => updateBudgetOptions(singleBudget, input.value)));
-    updateBudgetOptions(singleBudget, document.querySelector('input[name="transactions[0][type]"]:checked').value);
+    singleSourceAccount.addEventListener('change', validateSingleAccountPair);
+    singleCounterpartId.addEventListener('change', validateSingleAccountPair);
+    singleForm.addEventListener('submit', event => {
+        if (!validateSingleAccountPair()) event.preventDefault();
+    });
+    singleTypeInputs.forEach(input => input.addEventListener('change', () => updateBudgetOptions(singleBudget, input.value, singleCounterpartId.value)));
+    updateBudgetOptions(singleBudget, document.querySelector('input[name="transactions[0][type]"]:checked').value, singleCounterpartId.value);
     const oldSingleBudget = singleBudget.dataset.oldValue;
     if (oldSingleBudget) singleBudget.value = oldSingleBudget;
-
-    function restoreAccountSearch(input, hidden, accounts) {
-        const match = accounts.find(account => String(account.id) === hidden.value);
-        if (match) input.value = match.label;
-    }
-    restoreAccountSearch(
-        document.getElementById('singleCounterpartSearch'),
-        document.getElementById('singleCounterpartId'),
-        transactionAccounts.counterpart
-    );
 
     function formatAmount(input) {
         const digits = input.value.replace(/\D/g, '');
@@ -609,28 +996,28 @@
 
         const sourceSelect = row.querySelector('[data-field="source_coa_id"]');
 
-        const counterpartInput = row.querySelector('[data-search="counterpart"]');
-        const counterpartHidden = row.querySelector('[data-field="counterpart_coa_id"]');
-        const counterpartList = row.querySelector('td:nth-child(6) datalist');
-        counterpartList.id = `bulkCounterpartList${index}`;
-        counterpartInput.setAttribute('list', counterpartList.id);
+        const counterpartSelect = row.querySelector('[data-field="counterpart_coa_id"]');
+        transactionAccounts.counterpart.forEach(account => {
+            counterpartSelect.add(new Option(account.label, account.id));
+        });
 
         const fundSelect = row.querySelector('[data-field="fund_type"]');
         const typeSelect = row.querySelector('[data-field="type"]');
         const budgetSelect = row.querySelector('[data-field="id_deskripsi"]');
         fundSelect.value = values.fund_type || 'cash';
         typeSelect.value = values.type || 'income';
-        row.querySelector('[data-field="transaction_date"]').value = values.transaction_date || '';
+        const dateInput = row.querySelector('[data-field="transaction_date"]');
+        dateInput.value = values.transaction_date || '';
+        dateInput.max = today;
         row.querySelector('[data-field="description"]').value = values.description || '';
         row.querySelector('[data-field="amount"]').value = values.amount || '';
-        counterpartHidden.value = values.counterpart_coa_id || '';
-        bindAccountSearch(counterpartInput, counterpartHidden, counterpartList, () => transactionAccounts.counterpart);
+        counterpartSelect.value = values.counterpart_coa_id || '';
+        initializeCoaSearch(counterpartSelect);
         updateSourceSelect(sourceSelect, fundSelect.value, values.source_coa_id);
         fundSelect.addEventListener('change', () => updateSourceSelect(sourceSelect, fundSelect.value));
-        typeSelect.addEventListener('change', () => updateBudgetOptions(budgetSelect, typeSelect.value));
-        updateBudgetOptions(budgetSelect, typeSelect.value);
-        budgetSelect.value = values.id_deskripsi || '';
-        restoreAccountSearch(counterpartInput, counterpartHidden, transactionAccounts.counterpart);
+        typeSelect.addEventListener('change', () => updateBudgetOptions(budgetSelect, typeSelect.value, counterpartSelect.value));
+        updateBudgetOptions(budgetSelect, typeSelect.value, counterpartSelect.value);
+        budgetSelect.value = values.id_deskripsi || budgetSelect.value;
         row.querySelector('[data-field="amount"]').addEventListener('input', event => formatAmount(event.target));
         row.querySelector('[data-remove-row]').addEventListener('click', () => {
             if (document.querySelectorAll('#bulkTableBody tr').length > 1) {
@@ -683,6 +1070,10 @@
     }
     if (oldMode === 'bulk') switchTab('bulk');
     if (oldMode === 'import') openImportModal();
+    window.addEventListener('load', () => {
+        checkSingleLock();
+        checkBulkLock();
+    });
 </script>
 @else
 <div class="header-section">

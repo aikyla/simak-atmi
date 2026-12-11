@@ -51,8 +51,8 @@
 </style>
 @php
     $formatSaldo = fn ($amount) => $amount < 0
-        ? '(Rp '.number_format(abs($amount), 0, ',', '.').')'
-        : 'Rp '.number_format($amount, 0, ',', '.');
+        ? '(Rp'.number_format(abs($amount), 0, ',', '.').')'
+        : 'Rp'.number_format($amount, 0, ',', '.');
 @endphp
 <div class="print-toolbar"><button type="button" onclick="window.print()">Cetak / Simpan PDF</button></div>
 <div class="print-heading">
@@ -63,8 +63,8 @@
     <table class="summary-table">
         <tr><td>Rekening</td><td>{{ $account->nama_akun }}</td></tr>
         <tr><td>Saldo Awal</td><td>{{ $formatSaldo($openingBalance) }}</td></tr>
-        <tr><td>{{ $generalLedger ? 'Total Debit' : 'Total Uang Masuk' }}</td><td>Rp {{ number_format(abs($totalIncome), 0, ',', '.') }}</td></tr>
-        <tr><td>{{ $generalLedger ? 'Total Kredit' : 'Total Uang Keluar' }}</td><td>Rp {{ number_format(abs($totalExpense), 0, ',', '.') }}</td></tr>
+        <tr><td>{{ $generalLedger ? 'Total Debit' : 'Total Uang Masuk' }}</td><td>Rp{{ number_format(abs($totalIncome), 0, ',', '.') }}</td></tr>
+        <tr><td>{{ $generalLedger ? 'Total Kredit' : 'Total Uang Keluar' }}</td><td>Rp{{ number_format(abs($totalExpense), 0, ',', '.') }}</td></tr>
         <tr>
             <td>Saldo saat ini</td>
             <td class="{{ $currentBalance < 0 ? 'text-red-600' : '' }}">
@@ -84,8 +84,8 @@
                     <td>{{ $transaction->date }}</td>
                     <td>{{ $transaction->counterpartCode }}</td>
                     <td>{{ $transaction->description }}</td>
-                    <td>{{ $transaction->debit ? 'Rp '.number_format(abs($transaction->debit), 0, ',', '.') : '-' }}</td>
-                    <td>{{ $transaction->credit ? 'Rp '.number_format(abs($transaction->credit), 0, ',', '.') : '-' }}</td>
+                    <td>{{ $transaction->debit ? 'Rp'.number_format(abs($transaction->debit), 0, ',', '.') : '-' }}</td>
+                    <td>{{ $transaction->credit ? 'Rp'.number_format(abs($transaction->credit), 0, ',', '.') : '-' }}</td>
                     <td class="{{ $transaction->balance < 0 ? 'text-red-600' : '' }}">{{ $formatSaldo($transaction->balance) }}</td>
                 </tr>
             @empty
@@ -95,8 +95,8 @@
         <tfoot>
             <tr>
                 <td colspan="4">TOTAL MUTASI PERIODE INI</td>
-                <td>Rp {{ number_format(abs($totalIncome), 0, ',', '.') }}</td>
-                <td>Rp {{ number_format(abs($totalExpense), 0, ',', '.') }}</td>
+                <td>Rp{{ number_format(abs($totalIncome), 0, ',', '.') }}</td>
+                <td>Rp{{ number_format(abs($totalExpense), 0, ',', '.') }}</td>
                 <td class="{{ $currentBalance < 0 ? 'text-red-600' : '' }}">{{ $formatSaldo($currentBalance) }}</td>
             </tr>
         </tfoot>

@@ -57,6 +57,9 @@ class ActivityLogTest extends TestCase
             ->assertSee('Staff Finance')
             ->assertSee('23/09/2026 16:15:22')
             ->assertSee('Menambahkan transaksi SPP')
+            ->assertSee('data-workspace-mode="standalone"', false)
+            ->assertDontSee('class="workspace-tabs"', false)
+            ->assertSee('Riwayat Aktivitas')
             ->assertDontSee('390 aktivitas');
     }
 

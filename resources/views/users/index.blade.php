@@ -392,8 +392,6 @@
     @endforelse
 </div>
 
-<div class="mt-4">{{ $users->links() }}</div>
-
 @can('manage-users')
 <div class="modal-overlay" id="userFormModal" aria-hidden="true">
     <div class="modal-box-user" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">

@@ -4,6 +4,9 @@
 
 @section('content')
 <style>
+    .font-weight-bold { font-weight: 800 !important; }
+    .font-weight-normal { font-weight: 400 !important; }
+
     /* PAGE HEADER CONTAINER */
     .header-section {
         margin-bottom: 24px;
@@ -74,6 +77,17 @@
 
     .btn-import-excel:hover, .btn-add-coa:hover {
         opacity: 0.9;
+    }
+
+    .period-lock-alert {
+        background-color: #FEF3C7;
+        color: #92400E;
+        padding: 12px 16px;
+        border: 1px solid #FBAA19;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        font-weight: 600;
     }
 
     /* CARD CONTAINER UTAMA */
@@ -356,20 +370,18 @@
 
     <!-- TABEL COA DINAMIS -->
     <div class="table-container">
-        @php
-            $showCoaActions = $coas->isNotEmpty()
-                && auth()->user()->canAny(['manage-coa', 'delete-coa']);
-        @endphp
+        <div class="scrollable-table-container" style="width: 100%; cursor: grab; overflow-x: auto; -webkit-overflow-scrolling: touch;">
         <table class="coa-table">
             <thead>
                 <tr>
                     <th style="width: 160px;">Kode Akun</th>
                     <th>Nama Akun</th>
+                    <th style="width: 150px;">Saldo Akhir</th>
                     <th style="width: 140px;">Tipe Akun</th>
                     <th style="width: 140px;">Target Laporan</th>
                     <th style="width: 100px;">Sifat</th>
                     @if ($showCoaActions)
-                    <th style="width: 100px;">Aksi</th>
+                    <th style="width: 100px; min-width: 120px; white-space: nowrap;">Aksi</th>
                     @endif
                 </tr>
             </thead>
@@ -383,54 +395,41 @@
                         $paddingLeft = $isHeader ? 'padding-left: 14px;' : 'padding-left: 38px;';
                     @endphp
                     <tr>
-                        <td style="{{ $fontWeight }} text-align: center;">
-                            {{ $coa->kode_akun }}
+                        <td class="{{ $isHeader ? 'font-weight-bold' : 'font-weight-normal' }}" style="{{ $fontWeight }} text-align: center;">
+                            <span class="{{ $isHeader ? 'font-weight-bold' : 'font-weight-normal' }}">{{ $coa->kode_akun }}</span>
                         </td>
-                        <td style="{{ $fontWeight }} {{ $paddingLeft }}">
-                            @if(!$isHeader) ↳ @endif {{ $coa->nama_akun }}
+                        <td class="{{ $isHeader ? 'font-weight-bold' : 'font-weight-normal' }}" style="{{ $fontWeight }} {{ $paddingLeft }}">
+                            <span class="{{ $isHeader ? 'font-weight-bold' : 'font-weight-normal' }}">{{ $coa->nama_akun }}</span>
+                        </td>
+                        <td style="text-align: right; {{ $isHeader ? 'font-weight: 800;' : '' }}">
+                            Rp{{ number_format((float) ($coa->ending_balance ?? 0), 2, ',', '.') }}
                         </td>
                         <td style="text-align: center;">{{ $coa->tipe_akun }}</td>
                         <td style="text-align: center;">{{ $targetLaporan }}</td>
                         <td style="text-align: center;">{{ $isHeader ? 'Header' : 'Detail' }}</td>
                         @if ($showCoaActions)
-                        <td style="text-align: center;">
-                            @can('manage-coa')
-                            <button type="button" class="btn-action-edit" onclick="openFormModal('edit', '{{ $coa->id_coa }}', '{{ $coa->kode_akun }}', '{{ $coa->nama_akun }}', '{{ $coa->id_ortu }}')">
+                        <td style="text-align: center; min-width: 120px; white-space: nowrap;">
+                            @if(auth()->user()->hasRole('Admin'))
+                            <button type="button" class="btn-action-edit" onclick="openFormModal('edit', '{{ $coa->id_coa }}', '{{ $coa->kode_akun }}', '{{ $coa->nama_akun }}', '{{ $coa->id_ortu }}', '{{ $coa->opening_balance }}')">
                                 <i class="fa-regular fa-pen-to-square"></i>
                             </button>
-                            @endcan
-                            @can('delete-coa')
                             <button type="button" class="btn-action-delete" onclick="openDeleteModal('{{ route('coa.destroy', $coa->id_coa) }}')">
                                 <i class="fa-regular fa-trash-can"></i>
                             </button>
-                            @endcan
+                            @endif
                         </td>
                         @endif
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="{{ $showCoaActions ? 6 : 5 }}" style="text-align: center; padding: 20px;">Data Chart of Accounts tidak ditemukan.</td>
+                        <td colspan="{{ $showCoaActions ? 7 : 6 }}" style="text-align: center; padding: 20px;">Data Chart of Accounts tidak ditemukan.</td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; font-size: 13px; color: #6B7280;">
-            <div>
-                Menampilkan <b>{{ $coas->firstItem() ?? 0 }}</b> sampai <b>{{ $coas->lastItem() ?? 0 }}</b> dari <b>{{ $coas->total() }}</b> akun
-            </div>
-            <div style="display: flex; gap: 8px;">
-                @if ($coas->onFirstPage())
-                    <span style="padding: 6px 12px; background: #F3F4F6; border-radius: 6px; color: #9CA3AF; cursor: not-allowed;">&laquo; Sebelumnya</span>
-                @else
-                    <a href="{{ $coas->previousPageUrl() }}" style="padding: 6px 12px; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; text-decoration: none; font-weight: 600;">&laquo; Sebelumnya</a>
-                @endif
-            
-                @if ($coas->hasMorePages())
-                    <a href="{{ $coas->nextPageUrl() }}" style="padding: 6px 12px; background: #FFFFFF; border: 1px solid #D1D5DB; border-radius: 6px; color: #374151; text-decoration: none; font-weight: 600;">Selanjutnya &raquo;</a>
-                @else
-                    <span style="padding: 6px 12px; background: #F3F4F6; border-radius: 6px; color: #9CA3AF; cursor: not-allowed;">Selanjutnya &raquo;</span>
-                @endif
-            </div>
+        </div>
+        <div style="margin-top: 20px; font-size: 13px; color: #6B7280;">
+            Menampilkan <b>{{ $coas->count() }}</b> akun
         </div>
 </div>
 
@@ -446,7 +445,13 @@
 
             <div class="form-group">
                 <label>Kode Akun</label>
-                <input type="text" name="kode_akun" id="inputKodeAkun" class="form-control" required placeholder="Contoh: 1.110.130">
+                <input type="text" name="kode_akun" id="inputKodeAkun" class="form-control" required placeholder="Contoh: 1.110.130" aria-describedby="kodeAkunHelp">
+                <small id="kodeAkunHelp" style="display:block; margin-top:6px; color:#6B7280;">
+                    Nomor COA harus unik. Nomor yang sudah terdaftar tidak dapat digunakan kembali.
+                </small>
+                @error('kode_akun')
+                    <small role="alert" style="display:block; margin-top:6px; color:#B91C1C;">{{ $message }}</small>
+                @enderror
             </div>
 
             <div class="form-group">
@@ -464,6 +469,11 @@
                         </option>
                     @endforeach
                 </select>
+            </div>
+
+            <div class="form-group">
+                <label>Saldo Awal</label>
+                <input type="text" name="opening_balance" id="inputOpeningBalance" class="form-control rupiah-input" inputmode="numeric" value="0" placeholder="0">
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px;">
@@ -524,7 +534,7 @@
         document.getElementById('filterPopup').classList.remove('active');
     }
 
-    function openFormModal(mode, id = '', kode = '', nama = '', idOrtu = '') {
+    function openFormModal(mode, id = '', kode = '', nama = '', idOrtu = '', openingBalance = '0') {
         const title = document.getElementById('formModalTitle');
         const form = document.getElementById('coaForm');
         const methodInput = document.getElementById('formMethod');
@@ -538,6 +548,7 @@
             methodInput.value = 'PUT';
             document.getElementById('inputKodeAkun').value = kode;
             document.getElementById('inputNamaAkun').value = nama;
+            document.getElementById('inputOpeningBalance').value = openingBalance || '0';
             selectOrtu.value = idOrtu || '';
 
             const currentOpt = selectOrtu.querySelector(`option[value="${id}"]`);
@@ -548,10 +559,43 @@
             methodInput.value = 'POST';
             document.getElementById('inputKodeAkun').value = '';
             document.getElementById('inputNamaAkun').value = '';
+            document.getElementById('inputOpeningBalance').value = '0';
             selectOrtu.value = '';
+        }
+        updateOpeningBalanceState();
+        const openingBalanceInput = document.getElementById('inputOpeningBalance');
+        if (!openingBalanceInput.disabled) {
+            openingBalanceInput.value = Number(openingBalanceInput.value || 0).toLocaleString('id-ID');
         }
         document.getElementById('formModal').classList.add('active');
     }
+
+    function updateOpeningBalanceState() {
+        const openingBalance = document.getElementById('inputOpeningBalance');
+        const isHeader = document.getElementById('selectIdOrtu').value === '';
+        openingBalance.disabled = isHeader;
+        openingBalance.readOnly = isHeader;
+        if (isHeader) {
+            openingBalance.value = '0';
+        }
+    }
+
+    function formatOpeningBalance(input) {
+        const digits = input.value.replace(/\D/g, '');
+        input.value = digits ? Number(digits).toLocaleString('id-ID') : '0';
+    }
+
+    document.getElementById('selectIdOrtu').addEventListener('change', updateOpeningBalanceState);
+    document.getElementById('inputOpeningBalance').addEventListener('input', function () {
+        if (!this.disabled) {
+            formatOpeningBalance(this);
+        }
+    });
+    document.getElementById('coaForm').addEventListener('submit', function () {
+        const openingBalance = document.getElementById('inputOpeningBalance');
+        openingBalance.disabled = false;
+        openingBalance.value = openingBalance.value.replace(/\./g, '').replace(',', '.') || '0';
+    });
 
     function openImportModal() {
         document.getElementById('importModal').classList.add('active');
@@ -571,5 +615,13 @@
             e.target.classList.remove('active');
         }
     });
+
+    @if ($errors->any() && old('kode_akun') !== null)
+        openFormModal('add');
+        document.getElementById('inputKodeAkun').value = @json(old('kode_akun'));
+        document.getElementById('inputNamaAkun').value = @json(old('nama_akun'));
+        document.getElementById('selectIdOrtu').value = @json(old('id_ortu'));
+        document.getElementById('inputOpeningBalance').value = @json(old('opening_balance', '0'));
+    @endif
 </script>
 @endsection
