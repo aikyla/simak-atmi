@@ -24,6 +24,7 @@
         gap: 12px;
         align-items: center;
     }
+    .btn-action-row [hidden] { display: none !important; }
 
     .btn-add-deskripsi {
         background-color: #09354C;
@@ -497,10 +498,10 @@
                                     <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
                                 @endif
                             </td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal in-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal in-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal in-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal in-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal in-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" oninput="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal in-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" oninput="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal in-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" oninput="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal in-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" oninput="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
                             @if ($showBudgetActions)
                             <td style="text-align: center; white-space: nowrap;">
                                 @can('manage-anggaran')
@@ -567,10 +568,10 @@
                                     <div style="font-size: 11px; color: #6B7280; margin-top: 2px;">({{ $item->coa->nama_akun }})</div>
                                 @endif
                             </td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal out-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal out-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal out-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
-                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal out-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" onkeyup="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_1]" class="input-nominal out-m1" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_1", number_format($m1, 0, ',', '.')) }}" oninput="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_2]" class="input-nominal out-m2" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_2", number_format($m2, 0, ',', '.')) }}" oninput="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_3]" class="input-nominal out-m3" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_3", number_format($m3, 0, ',', '.')) }}" oninput="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
+                            <td><input type="text" name="anggaran[{{ $item->id_deskripsi }}][minggu_4]" class="input-nominal out-m4" value="{{ old("anggaran.{$item->id_deskripsi}.minggu_4", number_format($m4, 0, ',', '.')) }}" oninput="formatAndCalculate(this)" @if($periodActionsDisabled) readonly @endif></td>
                             @if ($showBudgetActions)
                             <td style="text-align: center; white-space: nowrap;">
                                 @can('manage-anggaran')
@@ -892,7 +893,7 @@
 
     function getNominalGrid() {
         const rows = Array.from(document.querySelectorAll('.anggaran-table tbody tr.budget-row'))
-            .filter(function (r) { return r.style.display !== 'none'; });
+            .filter(function (r) { return getComputedStyle(r).display !== 'none'; });
         return rows.map(function (row) {
             return Array.from(row.querySelectorAll('input.input-nominal'))
                 .filter(function (inp) { return /minggu_[1-4]/.test(inp.name); });
@@ -902,6 +903,7 @@
     document.addEventListener('keydown', function (e) {
         const target = e.target;
         if (!target.matches || !target.matches('input.input-nominal[name*="minggu_"]')) return;
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
 
         const grid = getNominalGrid();
         let r = -1, c = -1;
@@ -915,8 +917,8 @@
         switch (e.key) {
             case 'ArrowUp':    nr = Math.max(0, r - 1); break;
             case 'ArrowDown':  nr = Math.min(grid.length - 1, r + 1); break;
-            case 'ArrowLeft':  if (target.selectionStart === 0 || target.selectionStart === target.selectionEnd) nc = Math.max(0, c - 1); else return; break;
-            case 'ArrowRight': if (target.selectionStart === target.value.length) nc = Math.min(grid[r].length - 1, c + 1); else return; break;
+            case 'ArrowLeft':  if (target.selectionStart === 0) nc = Math.max(0, c - 1); else return; break;
+            case 'ArrowRight': if (target.selectionEnd === target.value.length) nc = Math.min(grid[r].length - 1, c + 1); else return; break;
             case 'Enter':      nr = Math.min(grid.length - 1, r + 1); break;
             default: return;
         }

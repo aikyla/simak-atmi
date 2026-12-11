@@ -23,6 +23,7 @@ class UserManagementTest extends TestCase
             $table->string('nama');
             $table->string('username')->unique();
             $table->string('sandi');
+            $table->rememberToken();
             $table->string('peran');
             $table->timestamps();
         });
@@ -111,6 +112,21 @@ class UserManagementTest extends TestCase
             'tipe_aktivitas' => 'create',
             'deskripsi' => 'Menambahkan pengguna Pengguna Baru dengan peran Staff Finance.',
         ]);
+    }
+
+    public function test_login_with_remember_me_sets_a_persistent_login_token(): void
+    {
+        $user = $this->createUser('Pengguna Ingat', 'pengguna-ingat', 'Staf');
+
+        $this->post(route('login.post'), [
+            'username' => $user->username,
+            'password' => 'password',
+            'remember' => 'on',
+        ])
+            ->assertRedirect('/dashboard')
+            ->assertCookie($this->app['auth']->guard()->getRecallerName());
+
+        $this->assertNotEmpty($user->fresh()->remember_token);
     }
 
     public function test_admin_can_update_profile_and_leave_password_unchanged(): void

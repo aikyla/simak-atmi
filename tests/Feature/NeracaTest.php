@@ -220,6 +220,8 @@ class NeracaTest extends TestCase
 
     public function test_date_range_uses_end_date_for_balance_sheet_snapshot(): void
     {
+        $this->addDetail('2026-09-01', $this->accounts['asset'], 300, 0);
+        $this->addDetail('2026-09-01', $this->accounts['revenue'], 0, 300);
         $this->addDetail('2026-09-10', $this->accounts['asset'], 500, 0);
         $this->addDetail('2026-09-10', $this->accounts['revenue'], 0, 500);
         $this->addDetail('2026-09-20', $this->accounts['asset'], 200, 0);
@@ -230,12 +232,13 @@ class NeracaTest extends TestCase
             'tanggal_akhir' => '2026-09-20',
         ]))
             ->assertOk()
+            ->assertSee('Tanggal mulai tidak membatasi saldo Neraca.')
             ->assertSee('Posisi saldo kumulatif per 20 September 2026')
             ->assertSee('10 September 2026')
             ->assertSee('20 September 2026')
             ->assertViewHas('tanggalMulai', '2026-09-10')
             ->assertViewHas('tanggalAkhir', '2026-09-20')
-            ->assertViewHas('totals', fn (array $totals) => $totals['assets'] === 700.0);
+            ->assertViewHas('totals', fn (array $totals) => $totals['assets'] === 1000.0);
     }
 
     private function createAccount(string $code, string $name, string $normalBalance, ?int $parentId = null): ChartOfAccount

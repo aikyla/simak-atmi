@@ -245,7 +245,7 @@
         @endif
     </form>
 
-    <p class="period-label">Posisi saldo kumulatif per <strong>{{ \App\Support\FinancialReportPeriod::formatDate($tanggalAkhir) }}</strong>.</p>
+    <p class="period-label">Posisi saldo kumulatif per <strong>{{ \App\Support\FinancialReportPeriod::formatDate($tanggalAkhir) }}</strong>. Tanggal mulai tidak membatasi saldo Neraca.</p>
 
     <div class="metrics-grid-4">
         <div class="metric-item-card metric-card-green">
